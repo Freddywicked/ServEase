@@ -236,19 +236,19 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
     },
     scrollContent: {
-        paddingHorizontal: 25,
-        paddingTop: 29,
-        paddingBottom: 32,
+        paddingHorizontal: 29,
+        paddingTop: 33,
+        paddingBottom: 37,
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 22,
+        marginBottom: 25,
     },
     headerTextWrap: {
         flex: 1,
-        marginRight: 12,
+        marginRight: 14,
     },
     welcomeText: {
         fontSize: 35,
@@ -257,31 +257,31 @@ const styles = StyleSheet.create({
         color: '#021E79',
     },
     subtitle: {
-        fontSize: 14,
-        lineHeight: 16,
+        fontSize: 15,
+        lineHeight: 20,
         fontWeight: '700',
         color: '#000000',
         opacity: 0.7,
-        marginTop: 8,
+        marginTop: 9,
     },
     bellButton: {
-        marginTop: 6,
-        marginRight: 10,
+        marginTop: 7,
+        marginRight: 12,
     },
     pendingBanner: {
         borderWidth: 1,
         borderColor: '#E0E0E0',
         borderRadius: 12,
         backgroundColor: '#F9F9F9',
-        padding: 14,
-        marginBottom: 16,
+        padding: 16,
+        marginBottom: 18,
     },
     pendingBannerText: {
-        fontSize: 13,
+        fontSize: 15,
         color: '#555555',
     },
     createRequestButton: {
-        height: 46,
+        minHeight: 54,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: 'rgba(0, 0, 0, 0.3)',
@@ -297,13 +297,13 @@ const styles = StyleSheet.create({
     divider: {
         height: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        marginTop: 23,
+        marginTop: 26,
     },
     firstSection: {
-        marginTop: 32,
+        marginTop: 37,
     },
     nextSection: {
-        marginTop: 10,
+        marginTop: 12,
     },
 });
 

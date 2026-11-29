@@ -599,9 +599,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
     },
     scrollContent: {
-        paddingHorizontal: 25,
-        paddingTop: 29,
-        paddingBottom: 32,
+        paddingHorizontal: 29,
+        paddingTop: 33,
+        paddingBottom: 37,
     },
     headerRow: {
         flexDirection: 'row',
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
     },
     headerTextWrap: {
         flex: 1,
-        marginRight: 12,
+        marginRight: 14,
     },
     welcomeText: {
         fontSize: 35,
@@ -619,32 +619,32 @@ const styles = StyleSheet.create({
         color: '#021E79',
     },
     subtitle: {
-        fontSize: 14,
-        lineHeight: 16,
+        fontSize: 15,
+        lineHeight: 20,
         fontWeight: '700',
         color: '#000000',
         opacity: 0.7,
-        marginTop: 8,
+        marginTop: 9,
     },
     bellButton: {
-        marginTop: 6,
-        marginRight: 10,
+        marginTop: 7,
+        marginRight: 12,
     },
     pendingBanner: {
         borderWidth: 1,
         borderColor: '#E0E0E0',
         borderRadius: 12,
         backgroundColor: '#F9F9F9',
-        padding: 14,
-        marginTop: 12,
+        padding: 16,
+        marginTop: 14,
     },
     pendingBannerText: {
-        fontSize: 13,
+        fontSize: 15,
         color: '#555555',
     },
     statsRow: {
         flexDirection: 'row',
-        marginTop: 20,
+        marginTop: 23,
     },
     statCard: {
         flex: 1,
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     statCardSpacing: {
-        marginRight: 10,
+        marginRight: 12,
     },
     statValue: {
         fontSize: 18,
@@ -664,17 +664,17 @@ const styles = StyleSheet.create({
         color: '#111111',
     },
     statLabel: {
-        fontSize: 12,
-        lineHeight: 16,
+        fontSize: 14,
+        lineHeight: 19,
         color: '#333333',
         marginTop: 2,
     },
     calendarButton: {
-        height: 46,
+        minHeight: 54,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: 'rgba(0, 0, 0, 0.3)',
-        marginTop: 12,
+        marginTop: 14,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -686,34 +686,34 @@ const styles = StyleSheet.create({
     divider: {
         height: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        marginTop: 18,
+        marginTop: 21,
     },
     firstSection: {
-        marginTop: 14,
+        marginTop: 16,
     },
     nextSection: {
-        marginTop: 10,
+        marginTop: 12,
     },
     earningsSection: {
         minHeight: 104,
     },
     earningsRow: {
         flexDirection: 'row',
-        marginTop: 12,
+        marginTop: 14,
     },
     earningsItem: {
         flex: 1,
         alignItems: 'center',
     },
     earningsAmount: {
-        fontSize: 15,
-        lineHeight: 26,
+        fontSize: 16,
+        lineHeight: 28,
         fontWeight: '700',
         color: '#3D3D3D',
     },
     earningsLabel: {
-        fontSize: 10,
-        lineHeight: 14,
+        fontSize: 13,
+        lineHeight: 18,
         color: '#666666',
     },
     requestRow: {
@@ -721,14 +721,14 @@ const styles = StyleSheet.create({
         borderColor: '#C9C2C2',
         borderRadius: 14,
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
-        paddingVertical: 9,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
     },
     requestRowFirst: {
-        marginTop: 12,
+        marginTop: 14,
     },
     requestRowNext: {
-        marginTop: 8,
+        marginTop: 9,
     },
     requestRowHeader: {
         flexDirection: 'row',
@@ -737,42 +737,42 @@ const styles = StyleSheet.create({
     },
     requestRowTitle: {
         flex: 1,
-        marginRight: 8,
-        fontSize: 12,
-        lineHeight: 18,
+        marginRight: 9,
+        fontSize: 14,
+        lineHeight: 21,
         fontWeight: '700',
         color: '#3D3D3D',
     },
     requestRowStatus: {
         flexShrink: 0,
         maxWidth: '45%',
-        fontSize: 11,
-        lineHeight: 16,
+        fontSize: 13,
+        lineHeight: 19,
         fontWeight: '400',
         color: '#484040',
     },
     requestRowSummary: {
-        fontSize: 11,
-        lineHeight: 16,
+        fontSize: 13,
+        lineHeight: 19,
         color: '#484040',
     },
     modalBackdrop: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.45)',
         justifyContent: 'center',
-        paddingHorizontal: 20,
+        paddingHorizontal: 23,
     },
     modalCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
-        padding: 18,
+        padding: 21,
         maxHeight: '90%',
     },
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: 14,
     },
     modalTitle: {
         fontSize: 18,
@@ -782,17 +782,17 @@ const styles = StyleSheet.create({
     modalClose: {
         fontSize: 18,
         color: '#555555',
-        paddingHorizontal: 4,
+        paddingHorizontal: 5,
     },
     monthRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     monthArrow: {
-        paddingHorizontal: 14,
-        paddingVertical: 4,
+        paddingHorizontal: 16,
+        paddingVertical: 5,
     },
     monthArrowText: {
         fontSize: 24,
@@ -800,18 +800,18 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     monthLabel: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '700',
         color: '#222222',
     },
     weekRow: {
         flexDirection: 'row',
-        marginBottom: 4,
+        marginBottom: 5,
     },
     weekLabel: {
         width: '14.2857%',
         textAlign: 'center',
-        fontSize: 11,
+        fontSize: 13,
         color: '#888888',
         fontWeight: '600',
     },
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#0255AF',
     },
     dayText: {
-        fontSize: 13,
+        fontSize: 15,
         color: '#222222',
     },
     dayTextPast: {
@@ -860,13 +860,13 @@ const styles = StyleSheet.create({
     legendRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 10,
+        marginTop: 12,
     },
     legendDot: {
         width: 12,
         height: 12,
         borderRadius: 6,
-        marginRight: 6,
+        marginRight: 7,
     },
     legendDotUnavailable: {
         backgroundColor: '#FDE4E4',
@@ -874,9 +874,9 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     legendText: {
-        fontSize: 12,
+        fontSize: 14,
         color: '#555555',
-        marginRight: 12,
+        marginRight: 14,
     },
     legendDotPartial: {
         backgroundColor: '#FFFFFF',
@@ -884,11 +884,11 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     selectTimeTitle: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: '700',
         color: '#111111',
-        marginTop: 16,
-        marginBottom: 10,
+        marginTop: 18,
+        marginBottom: 12,
     },
     timeRow: {
         flexDirection: 'row',
@@ -899,10 +899,10 @@ const styles = StyleSheet.create({
         borderColor: '#B8AFAF',
         backgroundColor: '#FFFFFF',
         borderRadius: 10,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        marginRight: 8,
-        marginBottom: 8,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        marginRight: 9,
+        marginBottom: 9,
     },
     timeChipSelected: {
         backgroundColor: '#2B2B2B',
@@ -912,7 +912,7 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     timeChipText: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '700',
         color: '#333333',
     },
@@ -923,11 +923,11 @@ const styles = StyleSheet.create({
         color: '#C62828',
     },
     selectedInfo: {
-        fontSize: 13,
+        fontSize: 15,
         color: '#333333',
         textAlign: 'center',
-        marginTop: 14,
-        marginBottom: 12,
+        marginTop: 16,
+        marginBottom: 14,
     },
     actionRow: {
         flexDirection: 'row',
@@ -935,9 +935,9 @@ const styles = StyleSheet.create({
     actionButton: {
         flex: 1,
         borderRadius: 10,
-        paddingVertical: 12,
+        paddingVertical: 14,
         alignItems: 'center',
-        marginHorizontal: 4,
+        marginHorizontal: 5,
     },
     availableButton: {
         backgroundColor: '#2E7D32',
@@ -950,7 +950,7 @@ const styles = StyleSheet.create({
     },
     actionButtonText: {
         color: '#FFFFFF',
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: '700',
     },
 });
