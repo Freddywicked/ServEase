@@ -304,7 +304,7 @@ const IncomingServiceRequest = ({ navigation }) => {
                     </View>
                     {isQuoted ? (
                         <View style={styles.statusPill}>
-                            <Text style={styles.statusPillText}>{statusLabel}</Text>
+                            <Text style={styles.statusPillText} numberOfLines={1}>{statusLabel}</Text>
                         </View>
                     ) : null}
                 </View>
@@ -567,8 +567,11 @@ const styles = StyleSheet.create({
         color: '#5B5959',
     },
     statusPill: {
-        width: 79,
-        height: 21,
+        minWidth: 79,
+        minHeight: 21,
+        paddingVertical: 2,
+        paddingHorizontal: 10,
+        flexShrink: 0,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 20,
