@@ -1285,9 +1285,9 @@ const styles = StyleSheet.create({
     },
     statusTabText: {
         fontFamily: FONTS.quicksand,
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '500',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#414141',
         includeFontPadding: false,
     },
