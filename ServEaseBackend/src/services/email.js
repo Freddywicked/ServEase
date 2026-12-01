@@ -6,6 +6,7 @@
  */
 const { Resend } = require('resend');
 const config = require('../config');
+const ApiError = require('../utils/api_error');
 
 let client = null;
 const getClient = () => {
@@ -13,11 +14,9 @@ const getClient = () => {
   return client;
 };
 
-const httpError = (status, message) => {
-  const error = new Error(message);
-  error.status = status;
-  return error;
-};
+// These messages are deliberate and safe to show in production. ApiError keeps
+// the global error handler from replacing them with "Something went wrong."
+const httpError = (status, message) => new ApiError(status, message);
 
 const sendPasswordResetEmail = async (to, code) => {
   const minutes = config.otp.ttlMinutes;

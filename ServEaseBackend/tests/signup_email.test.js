@@ -50,15 +50,17 @@ test('production reports missing email configuration without sending', async () 
   sendEmail = async () => { called = true; return { error: null }; };
 
   await assert.rejects(sendSignupOtpEmail('user@example.com', '123456'), {
+    name: 'ApiError',
     status: 500,
     message: 'Email is not configured (RESEND_API_KEY / RESEND_FROM_EMAIL).',
   });
   assert.equal(called, false);
 });
 
-test('production surfaces a Resend delivery failure as a 502', async () => {
+test('production surfaces a Resend delivery failure as a safe operational error', async () => {
   sendEmail = async () => ({ error: { message: 'Rejected' } });
   await assert.rejects(sendSignupOtpEmail('user@example.com', '123456'), {
+    name: 'ApiError',
     status: 502,
     message: 'Failed to send the verification code.',
   });
