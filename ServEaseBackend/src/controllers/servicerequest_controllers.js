@@ -544,15 +544,14 @@ const recommendedProviders = asyncHandler(async (req, res) => {
   //   2. free on the requested date/time (explicit calendar blocks and existing jobs)
   //   3. HOME request: offers home service
   //   4. within the customer's search radius and, for a HOME request, within the provider's own
-  //      home-service range. With a pin on the request, a provider whose distance cannot be
-  //      measured is NOT shown (we cannot prove they are in reach).
+  //      home-service range when distance can be measured. If geocoding is unavailable, keep the
+  //      provider eligible just as the mobile endpoint does; the other hard filters still apply.
   const hidden = { category: 0, unavailable: 0, noHomeService: 0, outOfRange: 0, unknownDistance: 0 };
   const visible = list.filter((p) => {
     if (wanted && !p.matchesCategory) return hidden.category++, false;
     if (!p.available) return hidden.unavailable++, false;
     if (locationType === 'home' && !p.offersHomeServices) return hidden.noHomeService++, false;
-    if (hasPin) {
-      if (p.distanceKm === null) return hidden.unknownDistance++, false;
+    if (hasPin && p.distanceKm !== null) {
       if (p.distanceKm > radiusKm) return hidden.outOfRange++, false;
       if (locationType === 'home' && p.distanceKm > (p.homeServiceRadiusKm ?? DEFAULT_PROVIDER_RADIUS_KM)) {
         return hidden.outOfRange++, false;

@@ -300,9 +300,18 @@ export const cancelDraftRequest = (requestId) =>
 export const resolveServiceRequest = (requestId) =>
   request(`/service-requests/${encodeURIComponent(requestId)}/resolve`, { method: 'POST' });
 
-// Verified providers for this request, category matches first -> { providers: [...] }.
-export const getRecommendedProviders = (requestId) =>
-  request(`/service-requests/${encodeURIComponent(requestId)}/providers`);
+// Verified providers for this request -> { providers, radiusKm, serviceLocationType, schedule, hidden }.
+// An optional radius override is used by the step-3 slider and saved on the draft by the backend.
+export const getRecommendedProviders = (requestId, { radiusKm } = {}) => {
+  const params = new URLSearchParams();
+  if (radiusKm !== undefined && radiusKm !== null && radiusKm !== '') {
+    params.set('radiusKm', radiusKm);
+  }
+  const query = params.toString();
+  return request(
+    `/service-requests/${encodeURIComponent(requestId)}/providers${query ? `?${query}` : ''}`
+  );
+};
 
 // Sends the request to the chosen providers (max 5); it shows up in their
 // Incoming Service Requests list -> { request: {...} }.
