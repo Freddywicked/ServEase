@@ -34,6 +34,9 @@ const call = async (path, { method = 'GET', body } = {}) => {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
+      if (res.status === 401) {
+        throw new Error('PayMongo authentication failed. Check the configured secret API key.');
+      }
       const detail = data?.errors?.[0]?.detail || data?.errors?.[0]?.code || `HTTP ${res.status}`;
       throw new Error(`PayMongo: ${detail}`);
     }

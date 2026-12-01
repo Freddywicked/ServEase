@@ -830,7 +830,18 @@ const respondToQuotation = asyncHandler(async (req, res) => {
 
   const recipients = await Request.listRecipients(row.request_id);
   const quoted = recipients.find((r) => r.status === 'quoted');
-  if (!quoted) throw new ApiError(409, 'There is no open quotation for this request');
+  if (!quoted) {
+    // A successful approval changes quoted -> accepted. Treat a repeated approval of
+    // that same quotation as success so a retry after a timeout can continue to the
+    // initial-payment step instead of showing a misleading "no quotation" error.
+    const accepted = recipients.find(
+      (r) => r.status === 'accepted' && r.provider_id === row.provider_id
+    );
+    if (approve && row.request_status === 'Approved' && accepted) {
+      return res.json({ ok: true, approved: true, alreadyApproved: true });
+    }
+    throw new ApiError(409, 'There is no open quotation for this request');
+  }
 
   const customerName = await customerNameOf(row);
   if (approve) {

@@ -42,8 +42,12 @@ const errorHandler = (err, req, res, next) => {
   const status = err.status || err.statusCode || 500;
   if (status >= 500) console.error(err);
 
+  // ApiError messages are deliberate, user-safe operational errors (for example,
+  // a PayMongo authentication failure). Keep those useful in production while
+  // still hiding unexpected exception details such as stack traces or SQL text.
+  const isOperationalError = err.name === 'ApiError' || err.expose === true;
   const message =
-    status >= 500 && process.env.NODE_ENV === 'production'
+    status >= 500 && process.env.NODE_ENV === 'production' && !isOperationalError
       ? 'Something went wrong.'
       : err.message || 'Something went wrong.';
 
