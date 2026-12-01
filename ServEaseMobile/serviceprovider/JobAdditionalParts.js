@@ -98,7 +98,7 @@ const JobAdditionalParts = ({ navigation, route }) => {
                     accessibilityRole="button"
                 >
                     <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                    {sending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.gradientButtonText}>Send Request</Text>}
+                    {sending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.gradientButtonText} numberOfLines={1}>Send Request</Text>}
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -147,12 +147,13 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 10,
+        paddingHorizontal: 8,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
     },
     // Figma gradient button: the LinearGradient fills it, the label sits on top.
-    gradientButtonText: { fontSize: 12, lineHeight: 20, fontWeight: '700', color: '#FFFFFF' },
+    gradientButtonText: { alignSelf: 'stretch', textAlign: 'center', fontSize: 12, lineHeight: 20, fontWeight: '700', color: '#FFFFFF' },
     buttonDisabled: { opacity: 0.55 },
 });
 

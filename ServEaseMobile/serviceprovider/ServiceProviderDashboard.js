@@ -760,19 +760,19 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.45)',
         justifyContent: 'center',
-        paddingHorizontal: 23,
+        paddingHorizontal: 20,
     },
     modalCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
-        padding: 21,
+        padding: 18,
         maxHeight: '90%',
     },
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 14,
+        marginBottom: 12,
     },
     modalTitle: {
         fontSize: 18,
@@ -782,17 +782,17 @@ const styles = StyleSheet.create({
     modalClose: {
         fontSize: 18,
         color: '#555555',
-        paddingHorizontal: 5,
+        paddingHorizontal: 4,
     },
     monthRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 12,
+        marginBottom: 10,
     },
     monthArrow: {
-        paddingHorizontal: 16,
-        paddingVertical: 5,
+        paddingHorizontal: 14,
+        paddingVertical: 4,
     },
     monthArrowText: {
         fontSize: 24,
@@ -800,18 +800,18 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     monthLabel: {
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '700',
         color: '#222222',
     },
     weekRow: {
         flexDirection: 'row',
-        marginBottom: 5,
+        marginBottom: 4,
     },
     weekLabel: {
         width: '14.2857%',
         textAlign: 'center',
-        fontSize: 13,
+        fontSize: 11,
         color: '#888888',
         fontWeight: '600',
     },
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#0255AF',
     },
     dayText: {
-        fontSize: 15,
+        fontSize: 13,
         color: '#222222',
     },
     dayTextPast: {
@@ -860,13 +860,13 @@ const styles = StyleSheet.create({
     legendRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 12,
+        marginTop: 10,
     },
     legendDot: {
         width: 12,
         height: 12,
         borderRadius: 6,
-        marginRight: 7,
+        marginRight: 6,
     },
     legendDotUnavailable: {
         backgroundColor: '#FDE4E4',
@@ -874,9 +874,9 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     legendText: {
-        fontSize: 14,
+        fontSize: 12,
         color: '#555555',
-        marginRight: 14,
+        marginRight: 12,
     },
     legendDotPartial: {
         backgroundColor: '#FFFFFF',
@@ -884,11 +884,11 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     selectTimeTitle: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '700',
         color: '#111111',
-        marginTop: 18,
-        marginBottom: 12,
+        marginTop: 16,
+        marginBottom: 10,
     },
     timeRow: {
         flexDirection: 'row',
@@ -899,10 +899,10 @@ const styles = StyleSheet.create({
         borderColor: '#B8AFAF',
         backgroundColor: '#FFFFFF',
         borderRadius: 10,
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        marginRight: 9,
-        marginBottom: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+        marginRight: 8,
+        marginBottom: 8,
     },
     timeChipSelected: {
         backgroundColor: '#2B2B2B',
@@ -912,7 +912,7 @@ const styles = StyleSheet.create({
         borderColor: '#C62828',
     },
     timeChipText: {
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: '700',
         color: '#333333',
     },
@@ -923,11 +923,11 @@ const styles = StyleSheet.create({
         color: '#C62828',
     },
     selectedInfo: {
-        fontSize: 15,
+        fontSize: 13,
         color: '#333333',
         textAlign: 'center',
-        marginTop: 16,
-        marginBottom: 14,
+        marginTop: 14,
+        marginBottom: 12,
     },
     actionRow: {
         flexDirection: 'row',
@@ -935,9 +935,9 @@ const styles = StyleSheet.create({
     actionButton: {
         flex: 1,
         borderRadius: 10,
-        paddingVertical: 14,
+        paddingVertical: 12,
         alignItems: 'center',
-        marginHorizontal: 5,
+        marginHorizontal: 4,
     },
     availableButton: {
         backgroundColor: '#2E7D32',
@@ -950,7 +950,7 @@ const styles = StyleSheet.create({
     },
     actionButtonText: {
         color: '#FFFFFF',
-        fontSize: 15,
+        fontSize: 13,
         fontWeight: '700',
     },
 });

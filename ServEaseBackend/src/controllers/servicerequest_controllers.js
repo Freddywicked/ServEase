@@ -458,7 +458,7 @@ const resolve = asyncHandler(async (req, res) => {
   res.json({ request: await customerView(updated) });
 });
 
-// GET /api/service-requests/:requestId/providers -> { providers: [...] }
+// GET /api/service-requests/:requestId/providers[?radiusKm=] -> { providers: [...] }
 // Web step 3 (RecommendServiceProvider.jsx). Verified providers for a SAVED draft, ranked: the
 // request's category first, then rating (highest first), then distance. Every provider carries what
 // the cards show — verified, available (can they take the request's preferred date/time?), rating,
@@ -477,7 +477,22 @@ const recommendedProviders = asyncHandler(async (req, res) => {
   const locationType = toLocationTypeOrNull(row.service_location_type); // 'home' | 'shop' | null
   // The radius the customer set on the map in step 1. If it was never saved on the draft the
   // default is used and `radiusSaved` is false, so the problem is visible in the response.
-  const radiusKm = clampRadiusKm(row.search_radius_km, DEFAULT_CUSTOMER_RADIUS_KM);
+  // The "Search radius" slider on RecommendServiceProvider.jsx sends ?radiusKm=, which overrides the
+  // saved value (clamped to the allowed range) and is saved back on the draft, the same way the
+  // mobile app keeps draft.searchRadiusKm, so later steps and reloads use the customer's last choice.
+  const hasRadiusOverride = req.query.radiusKm !== undefined && req.query.radiusKm !== '';
+  const radiusKm = clampRadiusKm(
+    hasRadiusOverride ? req.query.radiusKm : row.search_radius_km,
+    DEFAULT_CUSTOMER_RADIUS_KM
+  );
+  if (hasRadiusOverride && row.request_status === 'New' && Number(row.search_radius_km) !== radiusKm) {
+    try {
+      await Request.update(row.request_number, { search_radius_km: radiusKm });
+    } catch (err) {
+      // Best-effort: failing to remember the radius must never break the recommendations.
+      console.error('[recommendedProviders] could not save the search radius:', err.message);
+    }
+  }
 
   const providers = await Request.listVerifiedProviders();
   const candidates = providers.filter((p) => p.user_id !== req.user.user_id);
@@ -558,7 +573,7 @@ const recommendedProviders = asyncHandler(async (req, res) => {
   res.json({
     providers: visible,
     radiusKm,
-    radiusSaved: row.search_radius_km !== null && row.search_radius_km !== undefined,
+    radiusSaved: hasRadiusOverride || (row.search_radius_km !== null && row.search_radius_km !== undefined),
     serviceLocationType: locationType,
     schedule: { date: scheduledDate, time: row.time || null },
     hidden,

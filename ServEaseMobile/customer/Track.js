@@ -1196,9 +1196,9 @@ const badgeShape = {
 };
 const badgeTextBase = {
     fontFamily: FONTS.quicksand,
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: '500',
-    lineHeight: 22,
+    lineHeight: 17,
     color: '#FFFFFF',
 };
 
@@ -1263,7 +1263,7 @@ const styles = StyleSheet.create({
     },
     statusTabRow: {
         flexDirection: 'row',
-        marginBottom: 23,
+        marginBottom: 20,
     },
     statusTabWrap: {
         flex: 1, // four equal pills across the 346px row (Figma)
@@ -1272,7 +1272,7 @@ const styles = StyleSheet.create({
         marginLeft: TAB_GAP,
     },
     statusTab: {
-        minHeight: 34,
+        height: 29,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 20,
@@ -1298,18 +1298,18 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: -6,
         right: -2,
-        minWidth: 18,
-        height: 18,
-        borderRadius: 9,
+        minWidth: 14,
+        height: 14,
+        borderRadius: 7,
         paddingHorizontal: 3,
         backgroundColor: '#C62828',
         alignItems: 'center',
         justifyContent: 'center',
     },
     tabBadgeText: {
-        fontSize: 12,
+        fontSize: 9,
         fontWeight: '700',
-        lineHeight: 16,
+        lineHeight: 11,
         color: '#FFFFFF',
         includeFontPadding: false,
     },
@@ -1412,9 +1412,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#577FBB',
         minHeight: 18, // Figma: 18px tall
         height: 18,
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         maxWidth: '100%',
-        marginBottom: 5,
+        marginBottom: 4,
     },
     badgeBlueText: {
         ...badgeTextBase,
@@ -1428,9 +1428,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#BB8157',
         minHeight: 18,
         height: 18,
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         maxWidth: '100%',
-        marginBottom: 5,
+        marginBottom: 4,
     },
     badgeNegotiationText: {
         ...badgeTextBase,
@@ -1441,14 +1441,14 @@ const styles = StyleSheet.create({
     divider: {
         height: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        marginTop: 7,
-        marginBottom: 7,
+        marginTop: 6,
+        marginBottom: 6,
     },
     cardDivider: {
         height: 1,
         backgroundColor: '#E0E0E0',
-        marginTop: 14,
-        marginBottom: 14,
+        marginTop: 12,
+        marginBottom: 12,
     },
     lineItemRow: {
         flexDirection: 'row',
@@ -1456,26 +1456,26 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     lineItemLabel: {
-        fontSize: 11,
+        fontSize: 8,
         fontWeight: '600',
-        lineHeight: 19,
+        lineHeight: 14,
         color: '#292727',
     },
     lineItemAmount: {
-        fontSize: 12,
-        lineHeight: 19,
+        fontSize: 8,
+        lineHeight: 14,
         color: '#5B5959',
     },
     lineItemLabelBold: {
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '700',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#191818',
     },
     lineItemAmountBold: {
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '700',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#5B5959',
     },
     scheduleDateTime: {
@@ -1534,37 +1534,37 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        marginBottom: 9,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        marginBottom: 8,
     },
     paymentNoticeTextWrap: {
         flex: 1,
-        marginRight: 12,
+        marginRight: 10,
     },
     paymentNoticeTitle: {
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '700',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#BB8157',
     },
     paymentNoticeReason: {
-        fontSize: 12,
-        lineHeight: 17,
+        fontSize: 7,
+        lineHeight: 12,
         color: '#292727',
     },
     paymentNoticeAmountWrap: {
         alignItems: 'flex-end',
     },
     paymentNoticeAmount: {
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '700',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#292727',
     },
     paymentNoticeCaption: {
-        fontSize: 12,
-        lineHeight: 17,
+        fontSize: 7,
+        lineHeight: 12,
         color: '#292727',
     },
     paymentActionRow: {
@@ -1572,9 +1572,9 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     paymentActionButton: {
-        minHeight: 35,
-        minWidth: 90,
-        marginLeft: 12,
+        width: 90,
+        marginLeft: 10,
+        height: 30,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 10,
@@ -1591,9 +1591,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#C62828',
     },
     paymentActionText: {
-        fontSize: 13,
+        fontSize: 10,
         fontWeight: '700',
-        lineHeight: 22,
+        lineHeight: 17,
         color: '#FFFFFF',
     },
     messageButton: {

@@ -2,13 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import ExitRequestControl from '../components/ExitRequestControl.jsx';
+import RadiusSlider, { FALLBACK_MAX_RADIUS_KM, FALLBACK_MIN_RADIUS_KM } from '../components/RadiusSlider.jsx';
 import starIcon from '../assets/icon_star.png';
 import {
   clearDraftRequestId,
   getDraftRequestId,
   getRecommendedProviders,
+  getServiceRequestOptions,
   submitServiceRequest,
 } from '../api/client';
+
+// How long the slider must rest before the backend is asked again (same 500 ms as the mobile app),
+// so dragging doesn't fire a request for every step.
+const RADIUS_DEBOUNCE_MS = 500;
 
 // Step progress: four 85px x 9px segments with a 4px gap (Figma). This screen is step 3 of 4.
 function StepProgress({ activeStep, totalSteps = 4 }) {
@@ -34,7 +40,7 @@ function CheckBadgeIcon({ size = 22 }) {
   );
 }
 
-// Live data: GET /api/service-requests/:requestId/providers — verified providers,
+// Live data: GET /api/service-requests/:requestId/providers[?radiusKm=] — verified providers,
 // those matching the draft request's category first (matchesCategory). Each provider carries
 // { id, name, photoUrl, specializations, rating, reviewCount, experience, locationName,
 //   distanceKm, availabilitySchedule, offersHomeServices, verified, available, recommended }.
@@ -121,6 +127,78 @@ export default function RecommendServiceProvider() {
   // radius, the requested date/time and how many providers were left out and why.
   const [scope, setScope] = useState({ radiusKm: null, schedule: null, hidden: null });
 
+  // ---- Search radius slider (same behaviour as RecommendServiceProvider.js on mobile) ----
+  // Starts at the radius the customer set on the map in CreateServiceRequest (the backend sends it back
+  // as `radiusKm`); null until the first response. The slider can widen or narrow it at any time.
+  const [searchRadiusKm, setSearchRadiusKm] = useState(null);
+  const [radiusLimits, setRadiusLimits] = useState({
+    minKm: FALLBACK_MIN_RADIUS_KM,
+    maxKm: FALLBACK_MAX_RADIUS_KM,
+  });
+  const [isWidening, setIsWidening] = useState(false);
+  const [radiusMessage, setRadiusMessage] = useState('');
+
+  const isMountedRef = useRef(true);
+  const radiusKmRef = useRef(null); // the radius the next request should use (null = the draft's saved one)
+  const radiusDebounceRef = useRef(null);
+  const providersRef = useRef([]);
+  const isLoadingRef = useRef(true);
+  const widenIdRef = useRef(0); // bumped on every slider change so an older merge can't overwrite a newer one
+  const latestLoadIdRef = useRef(0); // bumped on every full search so a slow, older response is ignored
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (radiusDebounceRef.current) clearTimeout(radiusDebounceRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    providersRef.current = providers;
+  }, [providers]);
+
+  useEffect(() => {
+    isLoadingRef.current = status === 'loading';
+  }, [status]);
+
+  // The slider's range comes from the backend (the same limits every endpoint enforces), so web and
+  // mobile can never disagree. If the call fails the 5-100 km fallback matches the backend.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const options = await getServiceRequestOptions();
+        const range = options?.searchRadius ?? options?.options?.searchRadius;
+        if (!cancelled && Number.isFinite(range?.minKm) && Number.isFinite(range?.maxKm)) {
+          setRadiusLimits({ minKm: range.minKm, maxKm: range.maxKm });
+        }
+      } catch {
+        /* keep the fallback range */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // One call to the backend for the ranked list, already narrowed by the same safety net as before.
+  // `radiusOverride` (km) is the slider's value; without it the backend uses the draft's saved radius.
+  const fetchRanked = useCallback(
+    async (radiusOverride) => {
+      const data = await getRecommendedProviders(
+        requestId,
+        radiusOverride ? { radiusKm: radiusOverride } : undefined
+      );
+      const serverRadius = Number(data?.radiusKm);
+      const radiusKm = Number.isFinite(serverRadius) && serverRadius > 0 ? serverRadius : null;
+      const filters = { radiusKm, locationType: data?.serviceLocationType ?? null };
+      const ranked = (data?.providers ?? []).map(toProviderCard).filter((p) => isEligible(p, filters));
+      return { ranked, radiusKm, schedule: data?.schedule ?? null, hidden: data?.hidden ?? null };
+    },
+    [requestId]
+  );
+
   // Always re-fetches from the backend: the ranked list (category match first,
   // then rating, then distance, with availability for the request's preferred
   // schedule) is computed server-side for this draft request. With findAnother,
@@ -129,19 +207,20 @@ export default function RecommendServiceProvider() {
   const loadProviders = useCallback(
     async ({ findAnother = false } = {}) => {
       if (!requestId) return;
+      const loadId = ++latestLoadIdRef.current;
       setStatus('loading');
       setNotice('');
+      setRadiusMessage('');
+      setIsWidening(false);
       try {
-        const data = await getRecommendedProviders(requestId);
-        const radiusKm = Number(data?.radiusKm);
-        const filters = {
-          radiusKm: Number.isFinite(radiusKm) && radiusKm > 0 ? radiusKm : null,
-          locationType: data?.serviceLocationType ?? null,
-        };
-        setScope({ radiusKm: filters.radiusKm, schedule: data?.schedule ?? null, hidden: data?.hidden ?? null });
-        const ranked = (data?.providers ?? [])
-          .map(toProviderCard)
-          .filter((p) => isEligible(p, filters));
+        const { ranked, radiusKm, schedule, hidden } = await fetchRanked(radiusKmRef.current);
+        if (!isMountedRef.current || loadId !== latestLoadIdRef.current) return;
+
+        if (radiusKm) {
+          radiusKmRef.current = radiusKm;
+          setSearchRadiusKm(radiusKm);
+        }
+        setScope({ radiusKm, schedule, hidden });
         if (!findAnother) seenIdsRef.current.clear();
 
         let next = findAnother ? ranked.filter((p) => !seenIdsRef.current.has(p.id)) : ranked;
@@ -161,15 +240,90 @@ export default function RecommendServiceProvider() {
         }
         setStatus('done');
       } catch {
-        setStatus('error');
+        if (isMountedRef.current && loadId === latestLoadIdRef.current) setStatus('error');
       }
     },
-    [requestId]
+    [requestId, fetchRanked]
   );
 
   useEffect(() => {
     loadProviders();
   }, [loadProviders]);
+
+  // Applies the slider's radius WITHOUT replacing the list (same as mobile):
+  //   1. providers already displayed stay, except any now farther than a smaller radius;
+  //   2. the backend is asked for providers inside the new radius;
+  //   3. the ones that are new are appended, so widening 5 km -> 50 km turns 2 providers into
+  //      2 + every provider found between 5 and 50 km.
+  const applyRadius = useCallback(
+    async (km) => {
+      // A full search is still running (it may have started with the old radius): just redo it.
+      if (isLoadingRef.current) {
+        loadProviders();
+        return;
+      }
+      const loadId = latestLoadIdRef.current;
+      const widenId = ++widenIdRef.current;
+      const isCurrent = () =>
+        isMountedRef.current && loadId === latestLoadIdRef.current && widenId === widenIdRef.current;
+
+      const previous = providersRef.current;
+      const kept = previous.filter((p) => p.distanceKm === null || p.distanceKm <= km);
+      setIsWidening(true);
+      setRadiusMessage('');
+      try {
+        const { ranked, radiusKm, schedule, hidden } = await fetchRanked(km);
+        if (!isCurrent()) return;
+
+        const keptIds = new Set(kept.map((p) => p.id));
+        const added = ranked.filter((p) => !keptIds.has(p.id));
+        const merged = [...kept, ...added];
+        merged.forEach((p) => seenIdsRef.current.add(p.id));
+
+        setProviders(merged);
+        // Keep the customer's picks that survived; if none did, fall back to the recommended ones.
+        setSelectedIds((current) => {
+          const mergedIds = new Set(merged.map((p) => p.id));
+          const next = new Set([...current].filter((id) => mergedIds.has(id)));
+          if (next.size === 0) merged.filter((p) => p.recommended).forEach((p) => next.add(p.id));
+          return next;
+        });
+        setScope({ radiusKm: radiusKm ?? km, schedule, hidden });
+        // The backend clamps the radius to its allowed range: show the value it really used.
+        if (radiusKm && radiusKm !== km) {
+          radiusKmRef.current = radiusKm;
+          setSearchRadiusKm(radiusKm);
+        }
+
+        const shownKm = radiusKm ?? km;
+        if (merged.length === 0) {
+          setRadiusMessage(`No service providers within ${shownKm} km. Increase the radius to see more.`);
+        } else if (added.length > 0) {
+          setRadiusMessage(
+            `Added ${added.length} service provider${added.length === 1 ? '' : 's'} within ${shownKm} km.`
+          );
+        } else if (merged.length < previous.length) {
+          setRadiusMessage(`Showing service providers within ${shownKm} km.`);
+        } else {
+          setRadiusMessage(`No additional service providers within ${shownKm} km.`);
+        }
+      } catch {
+        if (isCurrent()) setRadiusMessage('Could not search the wider area. Please try again.');
+      } finally {
+        if (isCurrent()) setIsWidening(false);
+      }
+    },
+    [fetchRanked, loadProviders]
+  );
+
+  // Slider: remember the new radius, then merge once the customer pauses (debounced so dragging
+  // doesn't fire a backend request for every step). The backend saves it on the draft request.
+  const handleRadiusChange = (km) => {
+    radiusKmRef.current = km;
+    setSearchRadiusKm(km);
+    if (radiusDebounceRef.current) clearTimeout(radiusDebounceRef.current);
+    radiusDebounceRef.current = setTimeout(() => applyRadius(km), RADIUS_DEBOUNCE_MS);
+  };
 
   if (!requestId) return <Navigate to="/customer/requests/new" replace />;
 
@@ -186,7 +340,8 @@ export default function RecommendServiceProvider() {
   // Sends the draft request to the chosen providers (POST /:id/submit); it then
   // shows up in their Incoming Service Requests list.
   const handleSubmit = async () => {
-    if (submitting || selectedIds.size === 0) return;
+    if (submitting || status === 'loading' || selectedIds.size === 0) return;
+    if (radiusDebounceRef.current) clearTimeout(radiusDebounceRef.current);
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -242,16 +397,23 @@ export default function RecommendServiceProvider() {
           </p>
         )}
         {status === 'error' && (
-          <p role="alert" className="m-0 mt-10 font-[Roboto] text-[14px] text-[#B91C1C]">
-            Could not load recommended providers. Please try again.
-          </p>
+          <div role="alert" className="mt-10 font-[Roboto] text-[14px] text-[#B91C1C]">
+            <p className="m-0">Could not load recommended providers. Please try again.</p>
+            <button
+              type="button"
+              onClick={() => loadProviders()}
+              className="mt-2 cursor-pointer border-0 bg-transparent p-0 font-[Quicksand] text-[16px] font-medium text-[#3C3A3A] underline"
+            >
+              Try again
+            </button>
+          </div>
         )}
         {status === 'done' && providers.length === 0 && (
           <div className="mt-10 max-w-[520px] font-[Roboto] text-[14px] text-[#817C7C]">
             <p className="m-0">
               No service providers match your request right now. Only providers within your search radius,
-              available on your preferred schedule and specialized in this category are shown. Try a larger
-              radius or a different date or time.
+              available on your preferred schedule and specialized in this category are shown. Try increasing
+              the search radius below, or go back and choose a different date or time.
             </p>
             {scope.hidden && (
               <ul className="m-0 mt-2 list-disc pl-5 text-[13px]">
@@ -274,80 +436,82 @@ export default function RecommendServiceProvider() {
           </div>
         )}
 
-        <div className="mt-[41px] overflow-x-auto">
-          <div className="grid max-w-[927px] grid-cols-1 gap-x-[31px] gap-y-[21px] xl:grid-cols-2">
-            {providers.map((provider) => {
-              const selected = selectedIds.has(provider.id);
-              return (
-                <button
-                  key={provider.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => toggleProvider(provider.id)}
-                  className={`relative box-border block h-[187px] w-full min-w-[448px] cursor-pointer rounded-[10px] border bg-white p-0 text-left font-[SF_Pro,system-ui,sans-serif] text-[#484040] ${
-                    selected
-                      ? 'border-[#689494] shadow-[inset_0_0_0_1px_#689494]'
-                      : 'border-[#818080]'
-                  }`}
-                >
-                  {provider.avatarUrl ? (
-                    <img
-                      src={provider.avatarUrl}
-                      alt={provider.name}
-                      className="absolute left-[9px] top-[18px] h-[54px] w-[54px] rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="absolute left-[9px] top-[18px] h-[54px] w-[54px] rounded-full bg-[#D9D9D9]" />
-                  )}
+        {status !== 'loading' && (
+          <div className="mt-[41px] overflow-x-auto">
+            <div className="grid max-w-[927px] grid-cols-1 gap-x-[31px] gap-y-[21px] xl:grid-cols-2">
+              {providers.map((provider) => {
+                const selected = selectedIds.has(provider.id);
+                return (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleProvider(provider.id)}
+                    className={`relative box-border block h-[187px] w-full min-w-[448px] cursor-pointer rounded-[10px] border bg-white p-0 text-left font-[SF_Pro,system-ui,sans-serif] text-[#484040] ${
+                      selected
+                        ? 'border-[#689494] shadow-[inset_0_0_0_1px_#689494]'
+                        : 'border-[#818080]'
+                    }`}
+                  >
+                    {provider.avatarUrl ? (
+                      <img
+                        src={provider.avatarUrl}
+                        alt={provider.name}
+                        className="absolute left-[9px] top-[18px] h-[54px] w-[54px] rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="absolute left-[9px] top-[18px] h-[54px] w-[54px] rounded-full bg-[#D9D9D9]" />
+                    )}
 
-                  <p className="absolute left-[77px] top-[22px] m-0 text-[13px] font-bold leading-[16px]">
-                    {provider.name}
-                  </p>
-                  {provider.category && (
-                    <p className="absolute left-[77px] top-[46px] m-0 text-[12px] leading-[14px]">
-                      {provider.category}
+                    <p className="absolute left-[77px] top-[22px] m-0 text-[13px] font-bold leading-[16px]">
+                      {provider.name}
                     </p>
-                  )}
-
-                  <div className="absolute right-[14px] top-[22px] flex gap-2">
-                    {provider.verified && (
-                      <span className="flex h-[28px] w-[118px] items-center rounded-[10px] bg-[rgba(87,127,187,0.46)] pl-1 text-[12px] leading-[14px] text-[#0255AF]">
-                        <CheckBadgeIcon />
-                        <span className="ml-[11px]">Verified</span>
-                      </span>
+                    {provider.category && (
+                      <p className="absolute left-[77px] top-[46px] m-0 text-[12px] leading-[14px]">
+                        {provider.category}
+                      </p>
                     )}
-                    {provider.available && (
-                      <span className="flex h-[28px] w-[110px] items-center justify-center rounded-[10px] bg-[#86FF8A] text-[12px] leading-[14px] text-[#167713]">
-                        Available
-                      </span>
-                    )}
-                  </div>
 
-                  <div className="absolute left-[72px] top-[72px] flex items-center text-[12px] leading-[14px]">
-                    <img src={starIcon} alt="" className="h-[27px] w-[27px]" />
-                    <div className="ml-2 flex -translate-y-[2px] items-center">
-                      <span>{provider.rating}</span>
-                      <span className="ml-[31px]">{provider.reviewCount} reviews</span>
-                      <span className="ml-[35px]">{provider.yearsExperience} years experience</span>
+                    <div className="absolute right-[14px] top-[22px] flex gap-2">
+                      {provider.verified && (
+                        <span className="flex h-[28px] w-[118px] items-center rounded-[10px] bg-[rgba(87,127,187,0.46)] pl-1 text-[12px] leading-[14px] text-[#0255AF]">
+                          <CheckBadgeIcon />
+                          <span className="ml-[11px]">Verified</span>
+                        </span>
+                      )}
+                      {provider.available && (
+                        <span className="flex h-[28px] w-[110px] items-center justify-center rounded-[10px] bg-[#86FF8A] text-[12px] leading-[14px] text-[#167713]">
+                          Available
+                        </span>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="absolute left-[76px] top-[109px] text-[12px] leading-[14px]">
-                    <p className="m-0">
-                      <span className="font-bold">Specialities:</span> {provider.specialities}
-                    </p>
-                    <p className="m-0">
-                      <span className="font-bold">Location:</span> {provider.location}
-                    </p>
-                    <p className="m-0">
-                      <span className="font-bold">Available:</span> {provider.availability}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="absolute left-[72px] top-[72px] flex items-center text-[12px] leading-[14px]">
+                      <img src={starIcon} alt="" className="h-[27px] w-[27px]" />
+                      <div className="ml-2 flex -translate-y-[2px] items-center">
+                        <span>{provider.rating}</span>
+                        <span className="ml-[31px]">{provider.reviewCount} reviews</span>
+                        <span className="ml-[35px]">{provider.yearsExperience} years experience</span>
+                      </div>
+                    </div>
+
+                    <div className="absolute left-[76px] top-[109px] text-[12px] leading-[14px]">
+                      <p className="m-0">
+                        <span className="font-bold">Specialities:</span> {provider.specialities}
+                      </p>
+                      <p className="m-0">
+                        <span className="font-bold">Location:</span> {provider.location}
+                      </p>
+                      <p className="m-0">
+                        <span className="font-bold">Available:</span> {provider.availability}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="mt-12 flex max-w-[927px] flex-col items-center lg:mt-[49px]">
           {notice && (
@@ -363,7 +527,7 @@ export default function RecommendServiceProvider() {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={selectedIds.size === 0 || submitting}
+            disabled={selectedIds.size === 0 || submitting || status === 'loading'}
             className="box-border flex h-[46px] w-full max-w-[348px] cursor-pointer items-center justify-center rounded-lg border border-black/30 bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-[Quicksand] text-[16px] font-bold leading-[23px] text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Submitting…' : 'Submit Service Request'}
@@ -376,6 +540,28 @@ export default function RecommendServiceProvider() {
           >
             {status === 'loading' ? 'Finding another service provider…' : 'Find another Service Provider'}
           </button>
+
+          {/* Below "Find another Service Provider". Always visible (providers listed, loading or empty)
+              so the customer can widen the search for more choices. Locked while submitting. Starts at
+              the radius set in CreateServiceRequest. */}
+          <div className="mt-10 w-full max-w-[520px] border-t border-[#D9D9D9] pt-6">
+            <RadiusSlider
+              label="Search radius"
+              value={searchRadiusKm ?? radiusLimits.minKm}
+              onChange={handleRadiusChange}
+              min={radiusLimits.minKm}
+              max={radiusLimits.maxKm}
+              disabled={searchRadiusKm === null || submitting}
+            />
+            <p className="m-0 mt-4 font-[Roboto] text-[13px] leading-[16px] text-[#817C7C]">
+              Want more choices? Increase the radius to include service providers farther away.
+            </p>
+            <p role="status" aria-live="polite" className="m-0 mt-2 min-h-[16px] font-[Roboto] text-[13px] leading-[16px] text-[#484040]">
+              {isWidening
+                ? `Searching within ${searchRadiusKm} km…`
+                : radiusMessage}
+            </p>
+          </div>
         </div>
       </div>
     </CustomerSidebar>

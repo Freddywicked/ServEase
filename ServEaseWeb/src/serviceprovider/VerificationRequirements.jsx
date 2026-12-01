@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { submitProviderApplication } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import iconLogo from '../assets/servease_logo.png';
 import iconUpload from '../assets/icon_upload.png';
+// Same terms text the Signup page uses (lives in the .txt file, rendered from it).
+import termsRaw from '../assets/terms_and_conditions.txt?raw';
 
 // Where the provider lands once the application has been submitted.
 const AFTER_SUBMIT_ROUTE = '/serviceprovider/dashboard';
@@ -108,6 +110,78 @@ function AgreementBox({ checked, onChange, children }) {
   );
 }
 
+// Turns the plain-text terms file into display blocks (same parser as Signup.jsx):
+// text before the first "1." heading = intro paragraphs; "N. Title" lines = headings;
+// lines ending with ":" = plain lines; every other line = a list item.
+function parseTerms(raw) {
+  const blocks = [];
+  let seenHeading = false;
+  String(raw || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .forEach((line) => {
+      if (/^\d+\.\s/.test(line)) {
+        seenHeading = true;
+        blocks.push({ type: 'heading', text: line });
+      } else if (!seenHeading || line.endsWith(':')) {
+        blocks.push({ type: 'para', text: line });
+      } else {
+        blocks.push({ type: 'item', text: line });
+      }
+    });
+  return blocks;
+}
+
+// "Terms of Service and Privacy Policy" popup (same content and look as the one on Signup).
+function TermsModal({ blocks, onClose }) {
+  return (
+    <div
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-white/35"
+      onClick={onClose}
+    >
+      <div
+        className="box-border flex h-[937px] max-h-[calc(100vh-88px)] w-[1087px] max-w-[calc(100vw-32px)] flex-col rounded-[20px] bg-white shadow-[0_4px_24px_rgba(0,0,0,0.15)]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="terms-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2
+          id="terms-title"
+          className="m-0 flex-none px-6 pb-[27px] pt-12 text-center font-['Roboto',sans-serif] text-[16px] font-bold leading-[19px] text-[#18315B]"
+        >
+          Terms of Service and Privacy Policy
+        </h2>
+
+        <div className="mb-6 mr-6 min-h-0 flex-1 overflow-y-auto pr-[14px] text-left font-['Roboto',sans-serif] text-[13px] font-normal leading-[15px] text-black ml-6 min-[1100px]:ml-[118px] min-[1100px]:mr-[86px] [scrollbar-color:#C1C1C1_#FAFAFA] [&::-webkit-scrollbar]:w-[17px] [&::-webkit-scrollbar-track]:bg-[#FAFAFA] [&::-webkit-scrollbar-track]:shadow-[inset_1px_0_0_#E8E8E8,inset_-1px_0_0_#F0F0F0] [&::-webkit-scrollbar-thumb]:rounded [&::-webkit-scrollbar-thumb]:border-x-4 [&::-webkit-scrollbar-thumb]:border-y-0 [&::-webkit-scrollbar-thumb]:border-[#FAFAFA] [&::-webkit-scrollbar-thumb]:bg-[#C1C1C1]">
+          {blocks.map((b, i) => {
+            if (b.type === 'heading') return <p key={i} className="m-0">{b.text}</p>;
+            if (b.type === 'item') {
+              return <p key={i} className="m-0 pl-[14px] -indent-[10px]">&bull; {b.text}</p>;
+            }
+            return (
+              <p key={i} className={b.text.endsWith(':') ? 'm-0' : 'm-0 mb-[15px]'}>
+                {b.text}
+              </p>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-none justify-center px-6 pb-12">
+          <button
+            type="button"
+            onClick={onClose}
+            className="box-border h-11 w-[626px] max-w-full cursor-pointer rounded-lg border border-black/30 bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-['Quicksand',sans-serif] text-[15px] font-bold leading-[23px] text-white transition hover:brightness-105 active:translate-y-px"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // "Application sent!" popup shown after a successful submit.
 function ApplicationSentModal({ onGoToDashboard }) {
   return (
@@ -165,6 +239,18 @@ export default function VerificationRequirements() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState(null);
+  const [showTerms, setShowTerms] = useState(false);
+  const termsBlocks = useMemo(() => parseTerms(termsRaw), []);
+
+  // Close the terms popup with Escape.
+  useEffect(() => {
+    if (!showTerms) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowTerms(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showTerms]);
 
   // Rejects non-image and oversized files before they are stored in state.
   const pick = (setter) => (picked) => {
@@ -294,7 +380,20 @@ export default function VerificationRequirements() {
                 checked={agreedToTerms}
                 onChange={(e) => setAgreedToTerms(e.target.checked)}
               >
-                I agree to ServEase&apos;s Terms &amp; Conditions.
+                I agree to ServEase&apos;s{' '}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    // Don't toggle the checkbox when the link is clicked.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowTerms(true);
+                  }}
+                  className="cursor-pointer border-none bg-transparent p-0 font-['Roboto',sans-serif] text-[9px] font-bold uppercase leading-[11px] tracking-[0.2em] text-[#021E79] hover:underline"
+                >
+                  Terms of Service and Privacy Policy
+                </button>
+                .
               </AgreementBox>
             </div>
           </div>
@@ -318,6 +417,8 @@ export default function VerificationRequirements() {
           {error}
         </p>
       )}
+
+      {showTerms && <TermsModal blocks={termsBlocks} onClose={() => setShowTerms(false)} />}
 
       {isSubmitted && (
         <ApplicationSentModal onGoToDashboard={() => navigate('/customer/dashboard', { replace: true })} />
