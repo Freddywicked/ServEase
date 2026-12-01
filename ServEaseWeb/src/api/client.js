@@ -255,7 +255,9 @@ export const updateAdminReportStatus = (id, { status, admin_note }) =>
 export const getServiceRequestOptions = () => request('/service-requests/options');
 
 // Appointment slots for ONE day, with the ones that can no longer be booked marked unavailable
-// -> { slots: [{ time: '9:00 AM', available: true }, ...] }.
+// -> { slots: [{ time: '9:00 AM', available: true }, ...], eligibleProviderCount: number }.
+// `eligibleProviderCount` lets the calendar distinguish "no provider matches this search" from
+// "matching providers exist, but none are free on this date".
 // category / latitude / longitude / radiusKm are sent when the customer already picked them, so the
 // backend can decide availability for the providers that could actually take this request.
 // Register this route BEFORE '/:requestId' in servicerequest_routes.js.

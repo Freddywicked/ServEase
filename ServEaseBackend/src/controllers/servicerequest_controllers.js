@@ -583,11 +583,12 @@ const recommendedProviders = asyncHandler(async (req, res) => {
 // The mobile draft carries a preferred date ('YYYY-MM-DD') and time slot; a provider
 // who can't take that schedule must not be recommended at all.
 
-// '10:00 AM' (web app) / '13:00' (mobile slot values) -> 24-hour 'HH:00', the way
-// provider_unavailable_slots.slot is stored. Same parsing as to24h in
-// workflow_controllers.js.
+// '10:00 AM' (web app) / '13:00' (mobile slot values) / '13:00:00' (Postgres TIME)
+// -> 24-hour 'HH:00', the way provider_unavailable_slots.slot is stored. Seconds must be
+// accepted: an unparseable engagement would otherwise make its provider look busy all day.
+// Provider-calendar input is normalized by the similar to24h helper in workflow_controllers.js.
 const to24hSlot = (value) => {
-  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(value || '').trim());
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(AM|PM)?$/i.exec(String(value || '').trim());
   if (!m) return null;
   let h = Number(m[1]);
   if (/PM/i.test(m[3] || '') && h !== 12) h += 12;
@@ -699,7 +700,7 @@ const getAppointmentSlots = asyncHandler(async (req, res) => {
     return { time: formatAppointmentSlot(slot), value: slot, available };
   });
 
-  res.json({ date, appointmentHours: APPOINTMENT_HOURS, slots });
+  res.json({ date, appointmentHours: APPOINTMENT_HOURS, slots, eligibleProviderCount: eligible.length });
 });
 
 // GET /api/service-providers/recommended?category&latitude&longitude&preferredDate&preferredTime&exclude

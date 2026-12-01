@@ -647,7 +647,7 @@ const Track = ({ navigation, route }) => {
             <View style={styles.cardTopRow}>
                 <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                 <View style={styles.badgePending}>
-                    <Text style={styles.badgePendingText}>{request.statusLabel ?? selectedStatus.label}</Text>
+                    <Text style={styles.badgePendingText} numberOfLines={1}>{request.statusLabel ?? selectedStatus.label}</Text>
                 </View>
             </View>
             <Text style={styles.sentToLine}>
@@ -690,7 +690,7 @@ const Track = ({ navigation, route }) => {
                 <View style={styles.cardTopRow}>
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                     <View style={styles.badgeOrange}>
-                        <Text style={styles.badgeOrangeText}>Approve Quote?</Text>
+                        <Text style={styles.badgeOrangeText} numberOfLines={1}>Approve Quote?</Text>
                     </View>
                 </View>
                 <Text style={styles.sentToLine}>{request.providerName} sent a quotation</Text>
@@ -724,7 +724,7 @@ const Track = ({ navigation, route }) => {
     //             <View style={styles.cardTopRow}>
     //                 <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
     //                 <View style={styles.badgeOrange}>
-    //                     <Text style={styles.badgeOrangeText}>New Schedule</Text>
+    //                     <Text style={styles.badgeOrangeText} numberOfLines={1}>New Schedule</Text>
     //                 </View>
     //             </View>
     //             <Text style={styles.sentToLine}>{request.providerName} sent a new schedule.</Text>
@@ -759,11 +759,11 @@ const Track = ({ navigation, route }) => {
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                     {negotiationBadge ? (
                         <View style={styles.badgeNegotiation}>
-                            <Text style={styles.badgeNegotiationText}>{negotiationBadge}</Text>
+                            <Text style={styles.badgeNegotiationText} numberOfLines={1}>{negotiationBadge}</Text>
                         </View>
                     ) : (
                         <View style={styles.badgeBlue}>
-                            <Text style={styles.badgeBlueText}>{getStatusTag(request, isRequestPaid(request))}</Text>
+                            <Text style={styles.badgeBlueText} numberOfLines={1}>{getStatusTag(request, isRequestPaid(request))}</Text>
                         </View>
                     )}
                 </View>
@@ -939,7 +939,7 @@ const Track = ({ navigation, route }) => {
                 <View style={styles.cardTopRow}>
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                     <View style={styles.badgeDeclined}>
-                        <Text style={styles.badgeDeclinedText}>{closed.label}</Text>
+                        <Text style={styles.badgeDeclinedText} numberOfLines={1}>{closed.label}</Text>
                     </View>
                 </View>
                 <Text style={styles.sentToLine}>{closed.summary}</Text>
@@ -1186,6 +1186,7 @@ const Track = ({ navigation, route }) => {
 
 // Shared pill shape for every status badge (Figma: 21px tall, 20px radius, grey outline).
 const badgeShape = {
+    flexShrink: 0, // never squeezed beside the request number; drops under it instead
     minHeight: 21,
     borderRadius: 20,
     borderWidth: 1,
@@ -1330,6 +1331,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     requestNumber: {
+        marginRight: 10, // breathing room before the pill, so a long pill wraps instead of clipping
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
@@ -1597,7 +1599,7 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
     messageButton: {
-        minHeight: 33,
+        minHeight: 36,
         alignSelf: 'flex-end',
         minWidth: 90,
         borderWidth: 1,
@@ -1624,7 +1626,7 @@ const styles = StyleSheet.create({
         marginTop: 14, // Figma: Message sits 12px under the View / Proceed row
     },
     footerButton: {
-        minHeight: 33,
+        minHeight: 36,
         minWidth: 90,
         marginLeft: FOOTER_BUTTON_GAP,
         borderWidth: 1,
@@ -1636,12 +1638,11 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     footerButtonWide: {
-        minWidth: 120, // Figma: Proceed to Payment is 120 x 30
-        height: 30,
+        minWidth: 120, // Figma: Proceed to Payment is 120 wide; height now grows with the text
     },
     // Figma gradient button (90 x 30): the LinearGradient fills it, the label sits on top.
     viewButton: {
-        minHeight: 35,
+        minHeight: 36,
         minWidth: 90,
         marginLeft: FOOTER_BUTTON_GAP,
         borderWidth: 1,

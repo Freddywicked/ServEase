@@ -10,13 +10,14 @@ const mockModule = (request, exports) => {
 
 let providers;
 let updates;
+let engagements;
 const draft = {
   request_id: 'request-1',
   request_number: 7,
   customer_id: 'customer-1',
   category: 'IT-Related Devices',
   date: '2026-12-01',
-  time: '10:00 AM',
+  time: '12:00:00',
   latitude: 14.5995,
   longitude: 120.9842,
   service_location_type: 'shop',
@@ -38,7 +39,7 @@ const Request = {
   findUsersByIds: async (ids) =>
     Object.fromEntries(ids.map((id) => [id, { name: `Provider ${id}`, address: '' }])),
   listRatingsForProviders: async () => ({}),
-  listActiveEngagementsOnDate: async () => [],
+  listActiveEngagementsOnDate: async () => engagements,
 };
 
 mockModule('../src/models/servicerequest_model', Request);
@@ -78,7 +79,7 @@ const mobileRequest = {
     latitude: '14.5995',
     longitude: '120.9842',
     preferredDate: '2026-12-01',
-    preferredTime: '10:00',
+    preferredTime: '12:00',
     serviceLocationType: 'shop',
     radiusKm: '50',
   },
@@ -86,6 +87,7 @@ const mobileRequest = {
 
 test.beforeEach(() => {
   updates = [];
+  engagements = [];
   providers = [{
     user_id: 'it-provider',
     specializations: ['IT-Related Device Repair'],
@@ -124,4 +126,24 @@ test('web and mobile return the same provider when distance cannot be measured',
     web.providers.map((provider) => provider.id),
     mobile.providers.map((provider) => provider.id)
   );
+});
+
+test('web and mobile ignore a different engagement stored as Postgres TIME', async () => {
+  engagements = [{ provider_id: 'it-provider', time: '13:00:00' }];
+
+  const web = await invoke(recommendedProviders, webRequest({ radiusKm: '50' }));
+  const mobile = await invoke(recommendedForDraft, mobileRequest);
+
+  assert.deepEqual(web.providers.map((provider) => provider.id), ['it-provider']);
+  assert.deepEqual(mobile.providers.map((provider) => provider.id), ['it-provider']);
+});
+
+test('web and mobile exclude a matching engagement stored as Postgres TIME', async () => {
+  engagements = [{ provider_id: 'it-provider', time: '12:00:00' }];
+
+  const web = await invoke(recommendedProviders, webRequest({ radiusKm: '50' }));
+  const mobile = await invoke(recommendedForDraft, mobileRequest);
+
+  assert.deepEqual(web.providers, []);
+  assert.deepEqual(mobile.providers, []);
 });

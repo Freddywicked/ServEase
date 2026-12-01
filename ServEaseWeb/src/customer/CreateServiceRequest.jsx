@@ -147,6 +147,7 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
   );
   const [slots, setSlots] = useState(baseSlots);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [availabilityMessage, setAvailabilityMessage] = useState('');
 
   const grid = buildMonthGrid(viewYear, viewMonth);
   const selectedKey = toDateKey(selectedDate);
@@ -156,17 +157,28 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
     let cancelled = false;
     setSelectedSlot(null);
     setSlotsLoading(true);
+    setAvailabilityMessage('');
     Promise.resolve(loadSlots ? loadSlots(selectedDate) : null)
-      .then((list) => {
+      .then((result) => {
         if (cancelled) return;
+        // Accept both the current response object and the older plain-array response.
+        const list = Array.isArray(result) ? result : result?.slots ?? result?.timeSlots ?? [];
         // The backend says which slots are taken; every other slot of the day stays available.
-        const taken = new Map(
-          (Array.isArray(list) ? list : []).map(normalizeSlot).map((x) => [slotToMinutes(x.time), x.available])
-        );
-        setSlots(baseSlots.map((slot) => ({ ...slot, available: taken.get(slot.minutes) ?? true })));
+        const taken = new Map(list.map(normalizeSlot).map((x) => [slotToMinutes(x.time), x.available]));
+        const nextSlots = baseSlots.map((slot) => ({ ...slot, available: taken.get(slot.minutes) ?? true }));
+        setSlots(nextSlots);
+        if (result?.eligibleProviderCount === 0) {
+          setAvailabilityMessage(
+            'No verified providers match this category and search area. Close the calendar and increase your search radius, or choose another category.'
+          );
+        } else if (nextSlots.length > 0 && nextSlots.every((slot) => !slot.available)) {
+          setAvailabilityMessage('No matching providers are free on this date. Please try another date.');
+        }
       })
       .catch(() => {
-        if (!cancelled) setSlots(baseSlots); // availability could not be checked: offer the plain list
+        if (cancelled) return;
+        setSlots(baseSlots); // availability could not be checked: offer the plain list
+        setAvailabilityMessage('');
       })
       .finally(() => {
         if (!cancelled) setSlotsLoading(false);
@@ -265,6 +277,11 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
 
         <p className="m-0 mb-2 mt-5 font-[Quicksand] text-[13px] font-bold text-black">Select Time</p>
         {slotsLoading && <p className="m-0 mb-2 text-[11px] text-[#817C7C]">Checking availability…</p>}
+        {!slotsLoading && availabilityMessage && (
+          <p role="status" className="m-0 mb-3 text-[12px] leading-[16px] text-[#817C7C]">
+            {availabilityMessage}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           {slots.length === 0 && (
             <p className="col-span-2 m-0 text-[12px] text-[#817C7C]">No time slots available</p>
@@ -775,7 +792,7 @@ export default function CreateServiceRequest() {
       latitude: coords?.lat,
       longitude: coords?.lng,
       radiusKm: searchRadiusKm,
-    }).then((data) => data?.slots ?? data?.timeSlots ?? null);
+    });
 
   const handleConfirmAppointment = (date, time) => {
     setAppointment({ date, time });

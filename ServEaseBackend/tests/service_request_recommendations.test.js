@@ -9,13 +9,14 @@ const mockModule = (request, exports) => {
 
 let providers;
 let unavailableRows;
+let engagements;
 
 const Request = {
   listVerifiedProviders: async () => providers,
   findUsersByIds: async (ids) =>
     Object.fromEntries(ids.map((id) => [id, { name: `Provider ${id}`, address: '' }])),
   listRatingsForProviders: async () => ({}),
-  listActiveEngagementsOnDate: async () => [],
+  listActiveEngagementsOnDate: async () => engagements,
 };
 const Workflow = {
   listUnavailableSlotsFor: async () => unavailableRows,
@@ -28,7 +29,7 @@ mockModule('../src/config', { googleMaps: { apiKey: '' } });
 mockModule('../src/utils/storage', { getProviderFileUrl: async () => null });
 mockModule('../src/utils/ai_diagnosis', { diagnose: async () => null });
 
-const { recommendedForDraft } = require('../src/controllers/servicerequest_controllers');
+const { recommendedForDraft, getAppointmentSlots } = require('../src/controllers/servicerequest_controllers');
 
 const provider = (id, specialization, offersHomeService = true) => ({
   user_id: id,
@@ -72,12 +73,35 @@ const invokeRecommendations = async (serviceLocationType) => {
 
 test.beforeEach(() => {
   unavailableRows = [];
+  engagements = [];
   providers = [
     provider('it-home', 'IT-Related Device Repair'),
     provider('it-shop', 'IT-Related Device Repair', false),
     provider('phone-home', 'Phone Repair'),
   ];
 });
+
+const invokeAppointmentSlots = async (category) => {
+  const res = {
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+  let forwardedError;
+  await getAppointmentSlots(
+    {
+      user: { user_id: 'customer-1' },
+      query: { date: '2099-01-01', category },
+    },
+    res,
+    (error) => {
+      forwardedError = error;
+    }
+  );
+  if (forwardedError) throw forwardedError;
+  return res.body;
+};
 
 test('does not substitute another category when every matching provider is unavailable', async () => {
   providers = [
@@ -105,4 +129,30 @@ test('shop-based recommendations allow home and shop-only providers in the same 
 
   assert.deepEqual(new Set(result.map((p) => p.id)), new Set(['it-home', 'it-shop']));
   assert.equal(result.some((p) => p.id === 'phone-home'), false);
+});
+
+test('appointment slots remain available when verified providers match the category', async () => {
+  const result = await invokeAppointmentSlots('IT-Related Devices');
+
+  assert.equal(result.eligibleProviderCount, 2);
+  assert.equal(result.slots.length, 8);
+  assert.equal(result.slots.every((slot) => slot.available), true);
+});
+
+test('appointment slots report when no verified provider matches the category', async () => {
+  const result = await invokeAppointmentSlots('Automotive');
+
+  assert.equal(result.eligibleProviderCount, 0);
+  assert.equal(result.slots.every((slot) => !slot.available), true);
+});
+
+test('Postgres TIME engagements block only their own appointment slot', async () => {
+  providers = [provider('it-home', 'IT-Related Device Repair')];
+  engagements = [{ provider_id: 'it-home', time: '13:00:00' }];
+
+  const result = await invokeAppointmentSlots('IT-Related Devices');
+
+  assert.equal(result.slots.find((slot) => slot.value === '12:00').available, true);
+  assert.equal(result.slots.find((slot) => slot.value === '13:00').available, false);
+  assert.equal(result.slots.find((slot) => slot.value === '14:00').available, true);
 });
