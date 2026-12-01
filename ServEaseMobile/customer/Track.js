@@ -1197,9 +1197,9 @@ const badgeShape = {
 };
 const badgeTextBase = {
     fontFamily: FONTS.quicksand,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '500',
-    lineHeight: 17,
+    lineHeight: 16,
     color: '#FFFFFF',
 };
 
@@ -1412,11 +1412,10 @@ const styles = StyleSheet.create({
     badgeBlue: {
         ...badgeShape,
         backgroundColor: '#577FBB',
-        minHeight: 18, // Figma: 18px tall
-        height: 18,
-        paddingHorizontal: 10,
+        minHeight: 21,
+        paddingHorizontal: 12,
         maxWidth: '100%',
-        marginBottom: 4,
+        marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
     badgeBlueText: {
         ...badgeTextBase,
@@ -1428,11 +1427,10 @@ const styles = StyleSheet.create({
     badgeNegotiation: {
         ...badgeShape,
         backgroundColor: '#BB8157',
-        minHeight: 18,
-        height: 18,
-        paddingHorizontal: 10,
+        minHeight: 21,
+        paddingHorizontal: 12,
         maxWidth: '100%',
-        marginBottom: 4,
+        marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
     badgeNegotiationText: {
         ...badgeTextBase,

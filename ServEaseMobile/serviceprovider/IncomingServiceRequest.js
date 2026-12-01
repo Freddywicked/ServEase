@@ -245,14 +245,14 @@ const IncomingServiceRequest = ({ navigation }) => {
         return (
             <View key={item.id} style={styles.requestCard}>
                 <View style={styles.cardHeader}>
-                    <View style={styles.cardHeaderText}>
-                        <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
+                    <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
+                    <View style={styles.declinedPill}>
+                        <Text style={styles.statusPillText} numberOfLines={1}>{item.statusLabel || 'Declined'}</Text>
+                    </View>
+                    <View style={styles.cardHeaderDetails}>
                         <Text style={styles.closedSentTo}>
                             sent to <Text style={styles.closedSentToName}>{item.customerName || 'Customer'}</Text>
                         </Text>
-                    </View>
-                    <View style={styles.declinedPill}>
-                        <Text style={styles.statusPillText}>{item.statusLabel || 'Declined'}</Text>
                     </View>
                 </View>
 
@@ -290,8 +290,13 @@ const IncomingServiceRequest = ({ navigation }) => {
         return (
             <View key={item.id} style={styles.requestCard}>
                 <View style={styles.cardHeader}>
-                    <View style={styles.cardHeaderText}>
-                        <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
+                    <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
+                    {isQuoted ? (
+                        <View style={styles.statusPill}>
+                            <Text style={styles.statusPillText} numberOfLines={1}>{statusLabel}</Text>
+                        </View>
+                    ) : null}
+                    <View style={styles.cardHeaderDetails}>
                         <Text style={styles.requestSubtitle}>
                             {item.customerName || 'Customer'} | {formatShortDate(item.createdAt)}
                         </Text>
@@ -302,11 +307,6 @@ const IncomingServiceRequest = ({ navigation }) => {
                             </View>
                         ) : null}
                     </View>
-                    {isQuoted ? (
-                        <View style={styles.statusPill}>
-                            <Text style={styles.statusPillText} numberOfLines={1}>{statusLabel}</Text>
-                        </View>
-                    ) : null}
                 </View>
 
                 {aiSuggestion ? (
@@ -531,16 +531,20 @@ const styles = StyleSheet.create({
         paddingBottom: 15,
         marginBottom: 18,
     },
+    // Request number + status pill share the first line; if the pill is too wide for it, the pill
+    // drops under the number (left-aligned). The customer / location details always sit below.
     cardHeader: {
         flexDirection: 'row',
-        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        alignItems: 'center',
         justifyContent: 'space-between',
     },
-    cardHeaderText: {
-        flex: 1,
-        marginRight: 9,
+    cardHeaderDetails: {
+        width: '100%',
     },
     requestNumber: {
+        flexShrink: 0, // the request number never breaks onto two lines
+        marginRight: 9,
         fontSize: 15,
         lineHeight: 25,
         fontWeight: '700',
@@ -568,7 +572,7 @@ const styles = StyleSheet.create({
     },
     statusPill: {
         minWidth: 79,
-        minHeight: 21,
+        minHeight: 22,
         paddingVertical: 2,
         paddingHorizontal: 12,
         flexShrink: 0,
@@ -578,11 +582,14 @@ const styles = StyleSheet.create({
         backgroundColor: '#BBAE57',
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 2,
+        marginBottom: 2,
     },
     statusPillText: {
         ...FONT_QUICKSAND_MEDIUM,
-        fontSize: 13,
+        fontSize: 11,
+        lineHeight: 15,
+        textAlign: 'center',
+        includeFontPadding: false,
         color: '#FFFFFF',
     },
     aiBanner: {
@@ -651,22 +658,23 @@ const styles = StyleSheet.create({
 
     // Closed tab: Declined pill (#DA5555) + probable cause
     declinedPill: {
-        minHeight: 27,
-        minWidth: 61,
-        paddingHorizontal: 9,
+        minHeight: 22,
+        minWidth: 79,
+        paddingVertical: 2,
+        paddingHorizontal: 12,
+        flexShrink: 0,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 20,
         backgroundColor: '#DA5555',
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 2,
+        marginBottom: 2,
     },
     closedSentTo: {
         fontSize: 13,
         lineHeight: 17,
         color: '#484040',
-        marginTop: 3,
     },
     closedSentToName: {
         fontWeight: '700',
