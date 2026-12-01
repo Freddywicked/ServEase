@@ -321,7 +321,7 @@ const IncomingServiceRequest = ({ navigation }) => {
                         <View style={styles.divider} />
                         {quote ? (
                             <>
-                                <Text style={styles.quoteText}>
+                                <Text style={styles.quoteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                                     Quote sent: {formatPeso(quote.labor)} pesos (Labor), {formatPeso(quote.parts)} pesos (Parts)
                                 </Text>
                                 <Text style={styles.totalText}>TOTAL: {formatPeso(quote.total)}</Text>
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
         marginBottom: 3,
     },
     quoteText: {
-        fontSize: 12,
+        fontSize: 11, // sized so "Quote sent: ... (Labor), ... (Parts)" stays on one line
         lineHeight: 20,
         fontWeight: '700',
         color: '#5B5959',

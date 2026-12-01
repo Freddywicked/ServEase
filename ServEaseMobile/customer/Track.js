@@ -142,8 +142,14 @@ const isPaidRequest = (request, tab) => request.isPaid ?? tab.key === 'completed
 // Badge text on the expandable cards. Not part of the card contract, so it is chosen by cardType;
 // a backend-supplied `statusLabel` wins if one is ever sent.
 const STATUS_TAG_BY_CARD_TYPE = { payment: 'In progress', timeline: 'In progress', completed: 'Completed' };
+// Short wording for labels the backend sends, so the pill fits beside the request number.
+const STATUS_LABEL_OVERRIDES = { 'awaiting initial payment': 'Pay Initial Payment' };
+const formatStatusLabel = (label) => {
+    if (!label) return label;
+    return STATUS_LABEL_OVERRIDES[String(label).trim().toLowerCase()] ?? label;
+};
 const getStatusTag = (request, isPaid) => {
-    if (request.statusLabel) return request.statusLabel;
+    if (request.statusLabel) return formatStatusLabel(request.statusLabel);
     // Provider marked it completed but the balance is unpaid: still in progress until paid.
     if (request.cardType === 'completed' && !isPaid) return 'In progress';
     return STATUS_TAG_BY_CARD_TYPE[request.cardType];
@@ -647,7 +653,7 @@ const Track = ({ navigation, route }) => {
             <View style={styles.cardTopRow}>
                 <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                 <View style={styles.badgePending}>
-                    <Text style={styles.badgePendingText} numberOfLines={1}>{request.statusLabel ?? selectedStatus.label}</Text>
+                    <Text style={styles.badgePendingText} numberOfLines={1}>{formatStatusLabel(request.statusLabel) ?? selectedStatus.label}</Text>
                 </View>
             </View>
             <Text style={styles.sentToLine}>
@@ -1331,7 +1337,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     requestNumber: {
-        marginRight: 10, // breathing room before the pill, so a long pill wraps instead of clipping
+        marginRight: 8, // breathing room before the pill, so a long pill wraps instead of clipping
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
@@ -1413,7 +1419,7 @@ const styles = StyleSheet.create({
         ...badgeShape,
         backgroundColor: '#577FBB',
         minHeight: 21,
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         maxWidth: '100%',
         marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
@@ -1428,7 +1434,7 @@ const styles = StyleSheet.create({
         ...badgeShape,
         backgroundColor: '#BB8157',
         minHeight: 21,
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         maxWidth: '100%',
         marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
