@@ -1,7 +1,7 @@
 // components/OnboardingTutorial.js
 // Pure UI. Shown inside SplashScreen on a fresh install. Nothing is saved here:
 // - the top-right pill (always visible) only switches which role's tutorial is being previewed
-// - SKIP (lower right, above Next) / Get Started both call onFinish (SplashScreen sends the user to LoginScreen)
+// - SKIP (lower right, above Next) jumps to the last slide; only Get Started (last slide) calls onFinish (SplashScreen sends the user to LoginScreen)
 import React, { useRef, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,13 +18,23 @@ const OnboardingTutorial = ({ role, onSwitchRole, onFinish }) => {
     const [index, setIndex] = useState(0);
     const isLast = index === slides.length - 1;
 
+    const goToSlide = (target) => {
+        listRef.current?.scrollToIndex({ index: target, animated: true });
+        // Set it here too: programmatic scrolls don't reliably fire onMomentumScrollEnd.
+        setIndex(target);
+    };
+
     const goNext = () => {
         if (isLast) {
             onFinish();
             return;
         }
-        listRef.current?.scrollToIndex({ index: index + 1, animated: true });
+        goToSlide(index + 1);
     };
+
+    // SKIP only skips the slides: jump straight to the last one. The user still taps
+    // Get Started there to continue to LoginScreen.
+    const goToLast = () => goToSlide(slides.length - 1);
 
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -61,7 +71,7 @@ const OnboardingTutorial = ({ role, onSwitchRole, onFinish }) => {
 
             <View style={styles.skipRow}>
                 {!isLast && (
-                    <TouchableOpacity onPress={onFinish} hitSlop={{ top: 10, bottom: 10, left: 16, right: 16 }}>
+                    <TouchableOpacity onPress={goToLast} hitSlop={{ top: 10, bottom: 10, left: 16, right: 16 }}>
                         <Text style={styles.skip}>SKIP</Text>
                     </TouchableOpacity>
                 )}
