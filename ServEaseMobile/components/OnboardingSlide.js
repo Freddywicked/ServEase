@@ -9,15 +9,20 @@ const STAR_WHITE = require('../assets/tutorial/icon_star_white.png');   // white
 export default function OnboardingSlide({ item }) {
   const { width, height } = useWindowDimensions();
   const cardW = width - 56;                   // card margin 28 each side
-  const innerW = cardW - 40;                  // card padding 20 each side
-  const maxImgH = height * 0.22;              // cap so tall images (sendquotation) never push text off-screen
-  // fit: start from full inner width, shrink width if the resulting height exceeds the cap
-  let imgW = innerW, imgH = innerW / (item.aspect || 1);
-  if (item.image && imgH > maxImgH) { imgH = maxImgH; imgW = maxImgH * item.aspect; }
+  const innerW = cardW - 32;                  // card padding 16 each side
+  const cardH = height * 0.44;
+  // Space left for the illustration = card height - padding - circle - gap.
+  const maxImgH = cardH - 32 - 56 - 12;
+  // Use the real image dimensions so a re-exported/replaced PNG never needs its aspect edited.
+  const src = item.image ? Image.resolveAssetSource(item.image) : null;
+  const aspect = src && src.width && src.height ? src.width / src.height : (item.aspect || 1);
+  // fit: use the full inner width; if that is too tall, shrink to the available height.
+  let imgW = innerW, imgH = innerW / aspect;
+  if (item.image && imgH > maxImgH) { imgH = maxImgH; imgW = maxImgH * aspect; }
 
   return (
     <View style={{ width }}>
-      <View style={[styles.card, { width: cardW, height: height * 0.40 }]}>
+      <View style={[styles.card, { width: cardW, height: cardH }]}>
         {item.stars ? (
           <>
             <View style={styles.circleWrap}>
@@ -34,7 +39,7 @@ export default function OnboardingSlide({ item }) {
               <Image source={ELLIPSE} style={styles.circle} />
               <Image source={item.icon} style={{ position: 'absolute', width: item.iconSize, height: item.iconSize }} resizeMode="contain" />
             </View>
-            <Image source={item.image} style={{ width: imgW, height: imgH, marginTop: 16 }} resizeMode="contain" />
+            <Image source={item.image} style={{ width: imgW, height: imgH, marginTop: 12 }} resizeMode="contain" />
           </>
         )}
       </View>
@@ -45,7 +50,7 @@ export default function OnboardingSlide({ item }) {
 }
 
 const styles = StyleSheet.create({
-  card: { alignSelf: 'center', backgroundColor: '#F4F8F7', borderRadius: 20, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { alignSelf: 'center', backgroundColor: '#F4F8F7', borderRadius: 20, alignItems: 'center', justifyContent: 'center', padding: 16 },
   circleWrap: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   circle: { width: 56, height: 56 },
   stars: { flexDirection: 'row', marginTop: 20 },
