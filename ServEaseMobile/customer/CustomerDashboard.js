@@ -129,6 +129,7 @@ const CustomerDashboard = ({ navigation, route }) => {
 
     const goToTrack = () => navigation.navigate(ROUTES.TRACK);
     const goToHistory = () => navigation.navigate('History');
+    const goToHistoryDetails = (requestId) => navigation.navigate('HistoryDetails', { requestId });
 
     const activeItems = activeRepairs.map((item) => ({
         id: item.id || item.requestId,
@@ -218,7 +219,7 @@ const CustomerDashboard = ({ navigation, route }) => {
                                 isFirst={index === 0}
                                 title={item.title}
                                 summary={item.summary}
-                                onPress={goToHistory}
+                                onPress={() => goToHistoryDetails(item.id)}
                             />
                         ))
                     )}

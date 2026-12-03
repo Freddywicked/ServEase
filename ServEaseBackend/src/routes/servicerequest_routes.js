@@ -123,6 +123,8 @@ customer.get('/:requestId/payment-due', authenticate, workflow.getPaymentDue);
 customer.post('/:requestId/rating', authenticate, workflow.rateRequest);
 // Web "View Repair Details": every step the provider updated, with its notes and photos / videos.
 customer.get('/:requestId/repair-details', authenticate, workflow.getRepairDetails);
+// Mobile History Details: the whole request (timeline, payments, final-payment receipt, review state).
+customer.get('/:requestId/history', authenticate, workflow.getCustomerHistoryDetails);
 
 // ----- service provider: mounted at /api/providers/requests AND /api/provider/service-requests -----
 const provider = express.Router();

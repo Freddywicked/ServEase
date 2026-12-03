@@ -26,6 +26,7 @@ const ACTIVE_TAB_BY_ROUTE = {
     MessageCustomer: 'MessageCustomer',
     CustomerProfile: 'CustomerProfile',
     History: 'CustomerDashboard', // History lives under Home
+    HistoryDetails: 'CustomerDashboard', // opened from History
 
     // Create Service Request flow (steps 1-4): bar shown with Home highlighted, per the designs.
     // Keys are the screen names registered in App.js.

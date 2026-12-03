@@ -137,7 +137,9 @@ const Payment = ({ navigation, route }) => {
     // 'initial' (20% deposit, right after the quotation/appointment is approved),
     // 'additional' (extra cost the provider requested mid-job, approved from Track) or
     // 'final' (remaining balance, once the job is marked Done).
-    const paymentStage = route?.params?.paymentStage || 'initial';
+    // receiptOnly: opened from History Details to show the receipt of the FINAL payment (no payment UI).
+    const receiptOnly = Boolean(route?.params?.receiptOnly);
+    const paymentStage = receiptOnly ? 'final' : route?.params?.paymentStage || 'initial';
     // Only for 'additional': which payment request is being paid.
     const paymentRequestId = route?.params?.paymentRequestId;
     const amount = route?.params?.amount ?? 0;
@@ -171,7 +173,7 @@ const Payment = ({ navigation, route }) => {
     useEffect(() => () => clearInterval(pollTimerRef.current), []);
 
     useEffect(() => {
-        if (!requestId) return undefined;
+        if (!requestId || receiptOnly) return undefined;
         let cancelled = false;
         getPaymentDue(requestId, { paymentRequestId })
             .then((data) => {
@@ -185,7 +187,7 @@ const Payment = ({ navigation, route }) => {
         return () => {
             cancelled = true;
         };
-    }, [requestId, paymentStage, paymentRequestId]);
+    }, [requestId, paymentStage, paymentRequestId, receiptOnly]);
 
     const formattedAmount = `₱${Number(dueAmount).toLocaleString('en-PH', {
         minimumFractionDigits: 2,
@@ -226,6 +228,13 @@ const Payment = ({ navigation, route }) => {
         setReceipt(buildReceipt(payment, methodId));
         setShowProcessedModal(true);
     };
+
+    // Receipt-only mode: show the receipt the backend sent with the history details right away.
+    const historyReceipt = route?.params?.receipt;
+    useEffect(() => {
+        if (receiptOnly && historyReceipt) openReceipt({ receipt: historyReceipt }, historyReceipt.method);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [receiptOnly, historyReceipt]);
 
     // Android 9 and below need WRITE_EXTERNAL_STORAGE to save to the gallery; Android 10+
     // and iOS don't need a runtime permission for saving (iOS shows its own add-photos prompt).
@@ -351,6 +360,7 @@ const Payment = ({ navigation, route }) => {
 
     const handleCloseProcessedModal = () => {
         setShowProcessedModal(false);
+        if (receiptOnly) navigation.goBack();
     };
 
     // 'final' continues to the review (Ratings lands on Track's Done tab); every
@@ -360,6 +370,10 @@ const Payment = ({ navigation, route }) => {
     const TRACK_TAB_BY_STAGE = { initial: 'ongoing', additional: 'ongoing', final: 'done' };
     const handlePrimaryCta = () => {
         setShowProcessedModal(false);
+        if (receiptOnly) {
+            navigation.goBack();
+            return;
+        }
         if (paymentStage === 'final') {
             navigation.navigate('Ratings', { requestId, requestNumber });
         } else {
@@ -369,6 +383,7 @@ const Payment = ({ navigation, route }) => {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+            {!receiptOnly && (
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <TouchableOpacity style={styles.backButton} onPress={handleBack}>
                     <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
@@ -414,20 +429,23 @@ const Payment = ({ navigation, route }) => {
                     </Text>
                 </TouchableOpacity>
             </ScrollView>
+            )}
 
             <Modal visible={showProcessedModal} transparent animationType="fade" onRequestClose={handleCloseProcessedModal}>
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCard}>
                         <View style={styles.modalHeaderRow}>
-                            <Text style={styles.modalTitle}>{isCashFinal ? 'Payment Completed' : 'Payment Processed'}</Text>
+                            <Text style={styles.modalTitle}>{receiptOnly ? 'Payment Receipt' : isCashFinal ? 'Payment Completed' : 'Payment Processed'}</Text>
                             <TouchableOpacity onPress={handleCloseProcessedModal} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                                 <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
                             </TouchableOpacity>
                         </View>
 
-                        <Text style={styles.modalSubtitle}>
-                            {isCashFinal ? 'Payment completed.' : stageCopy.subtitle}
-                        </Text>
+                        {!receiptOnly && (
+                            <Text style={styles.modalSubtitle}>
+                                {isCashFinal ? 'Payment completed.' : stageCopy.subtitle}
+                            </Text>
+                        )}
 
                         {receipt ? (
                             <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
@@ -449,7 +467,7 @@ const Payment = ({ navigation, route }) => {
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.primaryCtaButton} onPress={handlePrimaryCta} activeOpacity={0.85}>
                                 <Text style={styles.primaryCtaText}>
-                                    {paymentStage === 'final' ? 'Rate and Review' : 'Done'}
+                                    {paymentStage === 'final' && !receiptOnly ? 'Rate and Review' : 'Done'}
                                 </Text>
                             </TouchableOpacity>
                         </View>

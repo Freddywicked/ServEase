@@ -13,7 +13,8 @@ import NotificationsModal from '../components/NotificationsModal';
 import NotificationBell from '../components/NotificationBell';
 import useNotificationBadge from '../hooks/useNotificationBadge';
 import { DashboardSection, DashboardEmpty } from '../components/DashboardSection';
-import { formatAiSuggestion } from '../utils/formatters';
+import { formatAiSuggestion, formatTimeAgo } from '../utils/formatters';
+import { getProviderHistory } from '../api/history_api';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -137,6 +138,7 @@ const ServiceProviderDashboard = ({ navigation }) => {
     const [activeRepairs, setActiveRepairs] = useState([]); // Array to handle up to 5 active jobs
     const [notifications, setNotifications] = useState([]);
     const [pendingRequests, setPendingRequests] = useState([]);
+    const [recentHistory, setRecentHistory] = useState([]);
     const [loadFailed, setLoadFailed] = useState(false);
 
     const [calendarVisible, setCalendarVisible] = useState(false);
@@ -227,6 +229,22 @@ const ServiceProviderDashboard = ({ navigation }) => {
         }, [loadEarningsSummary]),
     );
 
+    // History container: latest repairs/transactions (up to PREVIEW_LIMIT), same idea as CustomerDashboard.
+    const loadHistory = useCallback(async () => {
+        try {
+            const data = await getProviderHistory();
+            setRecentHistory((Array.isArray(data) ? data : []).slice(0, PREVIEW_LIMIT));
+        } catch (error) {
+            setRecentHistory([]);
+        }
+    }, []);
+
+    useFocusEffect(
+        useCallback(() => {
+            loadHistory();
+        }, [loadHistory]),
+    );
+
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', async () => {
             try {
@@ -290,6 +308,14 @@ const ServiceProviderDashboard = ({ navigation }) => {
         navigation.navigate('Jobs');
     };
 
+    const handleHistoryPress = () => {
+        navigation.navigate('ServiceProviderHistory');
+    };
+
+    const handleHistoryItemPress = (requestId) => {
+        navigation.navigate('ProviderHistoryDetails', { requestId });
+    };
+
     const handleEarningsPress = () => {
         navigation.navigate('Earnings');
     };
@@ -311,6 +337,13 @@ const ServiceProviderDashboard = ({ navigation }) => {
         title: rowTitle(item),
         summary: rowSummary(item) || 'No details provided.',
         status: rowStatus(item),
+    }));
+
+    // History rows: "Customer | #SR-0000" + "Status · time ago"
+    const historyItems = recentHistory.map((item) => ({
+        id: item.id || item.requestId,
+        title: rowTitle(item),
+        summary: [rowStatus(item), item.createdAt ? formatTimeAgo(item.createdAt) : ''].filter(Boolean).join(' · ') || 'No details provided.',
     }));
 
     const todayKey = toDateKey(new Date());
@@ -409,6 +442,23 @@ const ServiceProviderDashboard = ({ navigation }) => {
                         ))
                     ) : (
                         <DashboardEmpty message="No Active Repair" />
+                    )}
+                </DashboardSection>
+
+                {/* History Section (Up to 5 items) */}
+                <DashboardSection title="History" onActionPress={handleHistoryPress} style={styles.nextSection}>
+                    {historyItems.length > 0 ? (
+                        historyItems.map((item, index) => (
+                            <RequestRow
+                                key={item.id}
+                                isFirst={index === 0}
+                                title={item.title}
+                                summary={item.summary}
+                                onPress={() => handleHistoryItemPress(item.id)}
+                            />
+                        ))
+                    ) : (
+                        <DashboardEmpty message="No history yet" />
                     )}
                 </DashboardSection>
 

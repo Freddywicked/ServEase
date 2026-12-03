@@ -36,6 +36,7 @@ import RepairDetails from './customer/RepairDetails';
 import MessageCustomer from './customer/MessageCustomer';
 import ConversationCustomer from './customer/ConversationCustomer';
 import History from './customer/History';
+import HistoryDetails from './customer/HistoryDetails';
 import CustomerProfile from './customer/CustomerProfile';
 import CustomerEditProfile from './customer/CustomerEditProfile';
 import ReportProblemCustomer from './customer/ReportProblemCustomer';
@@ -50,6 +51,8 @@ import ViewServiceRequest from './serviceprovider/ViewServiceRequest';
 import MessageServiceProvider from './serviceprovider/MessageServiceProvider';
 import ConversationServiceProvider from './serviceprovider/ConversationServiceProvider';
 import Earnings from './serviceprovider/Earnings';
+import ServiceProviderHistory from './serviceprovider/ServiceProviderHistory';
+import ProviderHistoryDetails from './serviceprovider/ProviderHistoryDetails';
 import ServiceProviderProfile from './serviceprovider/ServiceProviderProfile';
 import ServiceProviderEditProfile from './serviceprovider/ServiceProviderEditProfile';
 import ReportProblemServiceProvider from './serviceprovider/ReportProblemServiceProvider';
@@ -137,6 +140,8 @@ const App = () => {
         <Stack.Screen name="ProviderDetails" component={ProviderDetails}/>
         <Stack.Screen name="Track" component={Track}/>
         <Stack.Screen name="Payment" component={Payment}/>
+        {/* Receipt of the final payment, opened from History Details (customer + provider); no navbar */}
+        <Stack.Screen name="ReceiptView" component={Payment}/>
         <Stack.Screen name="Ratings" component={Ratings}/>
         <Stack.Screen name="RequestDetails" component={RequestDetails}/>
         <Stack.Screen name="RepairDetails" component={RepairDetails}/>
@@ -145,6 +150,7 @@ const App = () => {
         <Stack.Screen name="MessageCustomer" component={MessageCustomer}/>
         <Stack.Screen name="ConversationCustomer" component={ConversationCustomer}/>
         <Stack.Screen name="History" component={History}/>
+        <Stack.Screen name="HistoryDetails" component={HistoryDetails}/>
         <Stack.Screen name="CustomerProfile" component={CustomerProfile}/>
         <Stack.Screen name="CustomerEditProfile" component={CustomerEditProfile}/>
         <Stack.Screen name="ReportProblemCustomer" component={ReportProblemCustomer}/>
@@ -159,6 +165,8 @@ const App = () => {
         <Stack.Screen name="MessageServiceProvider" component={MessageServiceProvider}/>
         <Stack.Screen name="ConversationServiceProvider" component={ConversationServiceProvider}/>
         <Stack.Screen name="Earnings" component={Earnings}/>
+        <Stack.Screen name="ServiceProviderHistory" component={ServiceProviderHistory}/>
+        <Stack.Screen name="ProviderHistoryDetails" component={ProviderHistoryDetails}/>
         <Stack.Screen name="ServiceProviderProfile" component={ServiceProviderProfile}/>
         <Stack.Screen name="ServiceProviderEditProfile" component={ServiceProviderEditProfile}/>
         <Stack.Screen name="ReportProblemServiceProvider" component={ReportProblemServiceProvider}/>

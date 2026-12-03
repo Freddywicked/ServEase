@@ -1882,6 +1882,244 @@ const getEarnings = asyncHandler(async (req, res) => {
   });
 });
 
+// ===================== HISTORY DETAILS (customer + provider) =====================
+// GET /api/service-requests/:requestId/history   (customer)  -> getCustomerHistoryDetails
+// GET /api/provider/history                      (provider)  -> getProviderHistory
+// GET /api/provider/history/:requestId           (provider)  -> getProviderHistoryDetails
+// Everything on the mobile History screens comes from these. Nothing is hard-coded in the app.
+const CLOSED_REQUEST_STATUSES = ['Declined', 'Rejected', 'Cancelled'];
+const PAYMENT_STAGE_LABELS = { initial: 'Initial Payment', additional: 'Additional Payment', final: 'Final Payment' };
+const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+
+const historyStatusLabel = (row, recipient) => {
+  if (row.request_status === 'Cancelled') return 'Cancelled';
+  if (CLOSED_REQUEST_STATUSES.includes(row.request_status) || recipient?.status === 'declined') return 'Declined';
+  return row.request_status;
+};
+
+// Figma wording: customer "Provider arrived" / "Repair completed", provider "Arrived at location" / "Job completed".
+const historyStepLabel = (step, audience) => {
+  if (step === 'Arrived') return audience === 'provider' ? 'Arrived at location' : 'Provider arrived';
+  if (step === 'Completed') return audience === 'provider' ? 'Job completed' : 'Repair completed';
+  return STEP_LABELS[step] || step;
+};
+
+// [{ key, label, date }] - only steps that actually happened (they all carry a date).
+const buildHistoryTimeline = ({ row, recipients, updates, quote, audience, statusLabel }) => {
+  const provider = audience === 'provider';
+  const steps = [{ key: 'received', label: 'Request received', date: row.created_at }];
+  const accepted = recipients.find((r) => r.status === 'accepted');
+  if (accepted) {
+    steps.push({
+      key: 'quotation',
+      label: provider ? 'Quotation sent & approved' : 'Quotation approved',
+      date: accepted.responded_at || quote?.created_at || null,
+    });
+  } else if (quote) {
+    steps.push({ key: 'quotation', label: provider ? 'Quotation sent' : 'Quotation received', date: quote.created_at || null });
+  }
+  stagesFor(row).forEach((step) => {
+    const hit = updates.find((u) => u.step === step);
+    if (hit) steps.push({ key: step, label: historyStepLabel(step, audience), date: hit.created_at });
+    else if (step === 'Completed' && row.request_status === 'Completed') {
+      steps.push({ key: step, label: historyStepLabel(step, audience), date: row.updated_at });
+    }
+  });
+  if (statusLabel === 'Declined' || statusLabel === 'Cancelled') {
+    steps.push({ key: 'closed', label: statusLabel === 'Cancelled' ? 'Request cancelled' : 'Request declined', date: row.updated_at });
+  }
+  return steps.filter((s) => s.date);
+};
+
+// The provider's cut of what the customer paid: the platform fee portion of each payment comes off (same as getEarnings).
+const providerHistoryEarnings = (quote, paidRows) => {
+  const feeOf = feeSplit(quote, paidRows);
+  const total = round2(paidRows.reduce((sum, p) => sum + Number(p.amount || 0), 0));
+  const fee = round2(paidRows.reduce((sum, p) => sum + (feeOf.get(p.payment_id) || 0), 0));
+  return {
+    totalPayment: total,
+    serviceFee: fee,
+    // Fee is ServEase's % of the provider's own amount (pricing.js: 5%), so divide by what the provider keeps.
+    serviceFeePercent: total - fee > 0 ? round2((fee / (total - fee)) * 100) : null,
+    netEarnings: round2(total - fee),
+  };
+};
+
+const paidPaymentsOf = (payments) => payments.filter((p) => p.status === 'paid');
+const finalPaymentOf = (paidRows) => [...paidRows].reverse().find((p) => p.stage === 'final') || null;
+
+// History shows the repair amount and platform fee separately. `amount` is the provider's
+// portion of the stage, while `total` is the gross amount the customer paid for that stage.
+const historyPaymentDtos = (quote, paidRows) => {
+  const feeOf = feeSplit(quote, paidRows);
+  return paidRows.map((p) => {
+    const total = round2(p.amount);
+    const serviceFee = round2(feeOf.get(p.payment_id));
+    return {
+      id: p.payment_id,
+      stage: p.stage,
+      label: PAYMENT_STAGE_LABELS[p.stage] || 'Payment',
+      amount: round2(total - serviceFee),
+      serviceFee,
+      total,
+      paidAt: p.created_at,
+    };
+  });
+};
+
+const reviewOf = (rating) =>
+  rating ? { rating: Number(rating.rating), comment: rating.review || '', createdAt: rating.created_at || null } : null;
+
+const historyProviderInfo = async (providerId) => {
+  if (!providerId) return null;
+  const [users, profile, ratings] = await Promise.all([
+    Request.findUsersByIds([providerId]),
+    Provider.findProfile(providerId),
+    Request.listRatingsForProviders([providerId]),
+  ]);
+  const rating = ratings[providerId];
+  return {
+    id: providerId,
+    name: users[providerId]?.name || profile?.company_name || 'Service provider',
+    address: profile?.company_address || users[providerId]?.address || '',
+    photo: profile ? await getProviderFileUrl(profile.profile_photo) : null,
+    rating: rating ? Math.round(rating.rating * 10) / 10 : null,
+  };
+};
+
+// ---- customer: one request, from "Request received" to the last payment ----
+const getCustomerHistoryDetails = asyncHandler(async (req, res) => {
+  const row = await getOwnedRequest(req);
+  const [recipients, quotations, updates, payments, attachmentMap, rating] = await Promise.all([
+    Request.listRecipients(row.request_id),
+    Request.listQuotations(row.request_id),
+    Workflow.listProgressUpdates([row.request_id]),
+    Workflow.listPayments([row.request_id]).then(reconcilePendingPayments).catch(() => []),
+    Request.attachmentsFor([row.request_id]),
+    Workflow.findRatingForRequest(row.request_id).catch(() => null),
+  ]);
+  const providerId = pickProviderId(row, recipients);
+  const quote = quotations.find((q) => q.provider_id === providerId) || quotations[0] || null;
+  const statusLabel = historyStatusLabel(row, recipients.find((r) => r.provider_id === providerId));
+  const paid = paidPaymentsOf(payments);
+  const finalPayment = finalPaymentOf(paid);
+  const paymentDtos = historyPaymentDtos(quote, paid);
+
+  res.json({
+    id: refOf(row),
+    requestNumber: refOf(row),
+    status: statusLabel,
+    statusLabel,
+    category: row.category,
+    description: row.description || '',
+    createdAt: row.created_at,
+    attachments: attachmentMap[row.request_id] || [],
+    provider: await historyProviderInfo(providerId),
+    timeline: buildHistoryTimeline({ row, recipients, updates, quote, audience: 'customer', statusLabel }),
+    payments: paymentDtos,
+    serviceFee: round2(paymentDtos.reduce((sum, p) => sum + p.serviceFee, 0)),
+    totalPaid: round2(paymentDtos.reduce((sum, p) => sum + p.total, 0)),
+    // Receipt of the FINAL payment (what "View Receipt" shows); null until the final payment is paid.
+    receipt: finalPayment ? await paymentReceipt(row, finalPayment) : null,
+    review: reviewOf(rating),
+    hasReviewed: Boolean(rating),
+    canReview: row.request_status === 'Completed' && Boolean(finalPayment) && !rating && Boolean(providerId),
+  });
+});
+
+// ---- provider: finished repairs (completed + fully paid) and closed ones (declined / cancelled) ----
+// Ongoing jobs stay in Jobs / Active Repair, so they are not history yet.
+const getProviderHistory = asyncHandler(async (req, res) => {
+  const providerId = req.user.user_id;
+  const involved = await providerRequests(providerId, ['accepted', 'declined']);
+  const requestIds = involved.map(({ row }) => row.request_id);
+  const [customerMap, progressRows, paymentRows, paymentRequests, quotationRows] = await Promise.all([
+    Request.findUsersByIds(involved.map(({ row }) => row.customer_id)),
+    Workflow.listProgressUpdates(requestIds),
+    Workflow.listPayments(requestIds).then(reconcilePendingPayments),
+    Workflow.listPaymentRequests(requestIds),
+    Request.listQuotationsForProvider(providerId, requestIds),
+  ]);
+
+  const history = [];
+  involved.forEach(({ row, recipient }) => {
+    const mine = (list) => list.filter((x) => x.request_id === row.request_id);
+    const quote = quotationRows.find((q) => q.request_id === row.request_id);
+    const statusLabel = historyStatusLabel(row, recipient);
+    const closed = statusLabel === 'Declined' || statusLabel === 'Cancelled';
+    let earnings = {};
+    if (!closed) {
+      if (recipient.status !== 'accepted' || row.request_status !== 'Completed') return;
+      const job = toJobDto(row, customerMap[row.customer_id], mine(progressRows), mine(paymentRows), quote, mine(paymentRequests));
+      if (!job.isPaid) return;
+      earnings = providerHistoryEarnings(quote, paidPaymentsOf(mine(paymentRows)));
+    }
+    history.push({
+      id: refOf(row),
+      requestNumber: refOf(row),
+      customerName: customerMap[row.customer_id]?.name || 'Customer',
+      category: row.category ?? null,
+      status: statusLabel,
+      statusLabel,
+      createdAt: row.created_at,
+      ...earnings,
+    });
+  });
+  res.json({ history });
+});
+
+// ---- provider: one repair, from the request to the customer's review ----
+const getProviderHistoryDetails = asyncHandler(async (req, res) => {
+  const providerId = req.user.user_id;
+  const { row, recipient } = await getProviderRequest(req);
+  const [customers, quotations, updates, payments, attachmentMap, rating] = await Promise.all([
+    Request.findUsersByIds([row.customer_id]),
+    Request.listQuotationsForProvider(providerId, [row.request_id]),
+    Workflow.listProgressUpdates([row.request_id]),
+    Workflow.listPayments([row.request_id]).then(reconcilePendingPayments).catch(() => []),
+    Request.attachmentsFor([row.request_id]),
+    Workflow.findRatingForRequest(row.request_id).catch(() => null),
+  ]);
+  const customer = customers[row.customer_id];
+  const quote = quotations[0] || null;
+  const statusLabel = historyStatusLabel(row, recipient);
+  const paid = paidPaymentsOf(payments);
+  const finalPayment = finalPaymentOf(paid);
+
+  // Geocoding is an outside service: a failure just hides the "km away" label.
+  let distanceKm = null;
+  try {
+    const { providerDistanceTo } = require('./servicerequest_controllers'); // lazy: avoids a load-time cycle
+    distanceKm = (await providerDistanceTo(providerId))(row);
+  } catch (err) {
+    console.error('[history] distance lookup failed:', err.message);
+  }
+
+  res.json({
+    id: refOf(row),
+    requestNumber: refOf(row),
+    status: statusLabel,
+    statusLabel,
+    category: row.category,
+    description: row.description || '',
+    createdAt: row.created_at,
+    attachments: attachmentMap[row.request_id] || [],
+    customer: {
+      id: row.customer_id,
+      name: customer?.name || 'Customer',
+      address: customer?.address || '',
+      photo: await getUserPhotoUrl(customer?.photo_url),
+    },
+    distanceKm,
+    timeline: buildHistoryTimeline({ row, recipients: [recipient], updates, quote, audience: 'provider', statusLabel }),
+    payments: historyPaymentDtos(quote, paid),
+    ...(paid.length ? providerHistoryEarnings(quote, paid) : {}),
+    receipt: finalPayment ? await paymentReceipt(row, finalPayment) : null,
+    // null until the customer submits a rating / review (the app leaves that section blank).
+    review: reviewOf(rating),
+  });
+});
+
 // ===================== CONVERSATIONS (customer <-> provider chat) =====================
 // One thread per service request. The conversation id IS the request reference
 // ("SR-0007") — the mobile flow sends each request to a single provider.
@@ -2379,6 +2617,9 @@ module.exports = {
   listJobQuotations,
   answerJobNegotiation,
   getEarnings,
+  getCustomerHistoryDetails,
+  getProviderHistory,
+  getProviderHistoryDetails,
   listConversations,
   listMessages,
   sendMessage,

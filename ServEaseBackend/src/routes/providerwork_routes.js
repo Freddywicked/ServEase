@@ -75,6 +75,9 @@ router.post(
   workflow.answerJobNegotiation('rejected')
 );
 router.get('/earnings', workflow.getEarnings);
+// History container / ServiceProviderHistory / ProviderHistoryDetails (mobile).
+router.get('/history', workflow.getProviderHistory);
+router.get('/history/:requestId', workflow.getProviderHistoryDetails);
 // Nav bar badges on the mobile Requests and Jobs tabs.
 router.get('/badge-counts', workflow.getProviderBadgeCounts);
 router.post('/badge-counts/seen', workflow.markProviderBadgeSeen);

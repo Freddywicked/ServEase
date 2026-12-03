@@ -1,28 +1,38 @@
-import React, { useState, useCallback } from 'react';
-import { View, Image, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import React, { useState, useCallback, useMemo } from 'react';
+import {
+    View, Image, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, RefreshControl,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { getMyServiceRequests } from '../api/servicerequest_api';
 import { formatShortDate } from '../utils/formatters';
 import { ROUTES } from '../navigation/routes';
 
-// Figma specifies Roboto (header) and Quicksand (chips). Fill these in with the
+// Figma specifies Roboto (header) and Quicksand (search placeholder). Fill these in with the
 // font names you load in the app (e.g. 'Roboto-Bold', 'Quicksand-Medium').
 // Left undefined, the platform default font is used.
 const FONTS = {
     header: undefined, // Roboto Bold
-    chip: undefined, // Quicksand Medium
+    search: undefined, // Quicksand Medium
 };
 
-// Filter tabs for the history list.
-const FILTERS = [
-    { key: 'all', label: 'All' },
-    { key: 'repair', label: 'Repair' },
-    { key: 'transactions', label: 'Transactions' },
-];
+// Everything about a request that the search box can match: its id, category, status, date,
+// the provider names and any other text the backend sent (problem details, etc.). Nothing is hard-coded.
+const buildSearchText = (item) => {
+    const parts = [];
+    Object.values(item || {}).forEach((value) => {
+        if ((typeof value === 'string' && !/^https?:\/\//i.test(value)) || typeof value === 'number') parts.push(String(value));
+    });
+    (item?.providers || []).forEach((p) => {
+        if (p?.name) parts.push(p.name);
+    });
+    if (item?.createdAt) parts.push(formatShortDate(item.createdAt));
+    return parts.join(' ').toLowerCase();
+};
 
+// One merged history: every repair and its transactions in a single list.
 const History = ({ navigation }) => {
-    const [filter, setFilter] = useState('all');
+    const [query, setQuery] = useState('');
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -50,17 +60,18 @@ const History = ({ navigation }) => {
         setRefreshing(false);
     };
 
-    // 'transactions' = requests that reached a quote/payment stage (a quotation was
-    // sent or the job is completed); 'repair' = every service request.
-    const history = requests.filter((item) => {
-        if (filter === 'transactions') {
-            return item.status === 'Completed' || (item.providers || []).some((p) => p.quote);
-        }
-        return true;
-    });
+    const searchTerm = query.trim().toLowerCase();
+    const history = useMemo(
+        () => (searchTerm ? requests.filter((item) => buildSearchText(item).includes(searchTerm)) : requests),
+        [requests, searchTerm],
+    );
 
     const renderHistoryItem = ({ item }) => (
-        <View style={styles.card}>
+        <TouchableOpacity
+            style={styles.card}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('HistoryDetails', { requestId: item.id })}
+        >
             <View style={styles.cardBody}>
                 <Text style={styles.cardTitle}>{item.category}</Text>
                 <Text style={styles.cardText}>
@@ -68,8 +79,14 @@ const History = ({ navigation }) => {
                 </Text>
             </View>
             <Text style={styles.cardStatus}>{item.status}</Text>
-        </View>
+        </TouchableOpacity>
     );
+
+    const emptyMessage = () => {
+        if (loadFailed) return "Couldn't load your history. Pull down to retry.";
+        if (searchTerm) return 'No matching history found.';
+        return 'No service requests yet.';
+    };
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -79,14 +96,13 @@ const History = ({ navigation }) => {
                 renderItem={renderHistoryItem}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
                 ListEmptyComponent={
                     loading ? (
                         <ActivityIndicator color="#021E79" style={{ marginTop: 32 }} />
                     ) : (
-                        <Text style={styles.emptyText}>
-                            {loadFailed ? "Couldn't load your history. Pull down to retry." : 'No service requests yet.'}
-                        </Text>
+                        <Text style={styles.emptyText}>{emptyMessage()}</Text>
                     )
                 }
                 ListHeaderComponent={
@@ -104,32 +120,29 @@ const History = ({ navigation }) => {
                         <Text style={styles.header} accessibilityRole="header">
                             History
                         </Text>
-                        <View style={styles.chipRow}>
-                            {FILTERS.map((f, index) => {
-                                const isActive = f.key === filter;
-                                return (
-                                    <TouchableOpacity
-                                        key={f.key}
-                                        style={[
-                                            styles.chip,
-                                            isActive && styles.chipActive,
-                                            index > 0 && styles.chipSpacing,
-                                        ]}
-                                        onPress={() => setFilter(f.key)}
-                                        activeOpacity={0.8}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={`${f.label} filter`}
-                                        accessibilityState={{ selected: isActive }}
-                                    >
-                                        <Text
-                                            style={[styles.chipLabel, isActive && styles.chipLabelActive]}
-                                            numberOfLines={1}
-                                        >
-                                            {f.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
+                        <View style={styles.searchBar}>
+                            <Image source={require('../assets/icon_search_colored.png')} style={styles.searchIcon} />
+                            <TextInput
+                                style={styles.searchInput}
+                                value={query}
+                                onChangeText={setQuery}
+                                placeholder="Search request details"
+                                placeholderTextColor="#727272"
+                                returnKeyType="search"
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                accessibilityLabel="Search request details"
+                            />
+                            {query.length > 0 && (
+                                <TouchableOpacity
+                                    onPress={() => setQuery('')}
+                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Clear search"
+                                >
+                                    <Text style={styles.clearText}>✕</Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     </View>
                 }
@@ -168,39 +181,44 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
 
-    // Filter tabs. Figma: pill (radius 20), 1px #B1A8A8 border, 32px tall,
-    // three equal-width tabs; active = filled #021E79 with near-white text.
-    chipRow: {
+    // Search bar. Figma: white, 1px #E4ECF4 border, radius 10, 40 tall, soft shadow,
+    // grey (#9A9A9A) search icon on the left, Quicksand 500 placeholder #727272.
+    searchBar: {
         flexDirection: 'row',
-        marginBottom: 24,
-    },
-    chip: {
-        flex: 1,
-        minHeight: 36,
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 8,
-        borderRadius: 20,
+        height: 44,
+        paddingHorizontal: 14,
+        marginBottom: 24,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        backgroundColor: '#FFFDFD',
+        borderColor: '#E4ECF4',
+        borderRadius: 10,
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#032147',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+        elevation: 3,
     },
-    chipSpacing: {
-        marginLeft: 8,
+    searchIcon: {
+        width: 18,
+        height: 18,
+        resizeMode: 'contain',
+        tintColor: '#9A9A9A',
     },
-    chipActive: {
-        backgroundColor: '#021E79',
-    },
-    chipLabel: {
-        fontFamily: FONTS.chip,
+    searchInput: {
+        flex: 1,
+        marginLeft: 10,
+        paddingVertical: 0,
+        fontFamily: FONTS.search,
         fontSize: 14,
         lineHeight: 20,
         fontWeight: '500',
-        color: '#414141',
-        textAlign: 'center',
+        color: '#292727',
     },
-    chipLabelActive: {
-        color: '#FFFAFA',
+    clearText: {
+        marginLeft: 8,
+        fontSize: 14,
+        color: '#9A9A9A',
     },
 
     // History cards. Figma: white, 1px #C9C2C2 border, radius 14.
