@@ -443,6 +443,17 @@ export const rateRequest = (requestId, { rating, review }) =>
 export const getCustomerHistory = (type = 'all') =>
   request(`/service-requests/history?type=${encodeURIComponent(type)}`);
 
+// Customer History Details: the whole request, from "Request received" to the last payment.
+export const getCustomerHistoryDetails = (requestId) =>
+  request(`/service-requests/${encodeURIComponent(requestId)}/history`);
+
+// Provider History -> { items: [...] } (one row per finished request).
+export const getProviderHistory = () => request('/provider/history');
+
+// Provider History Details: the repair, its payments and the customer's review.
+export const getProviderHistoryDetails = (requestId) =>
+  request(`/provider/history/${encodeURIComponent(requestId)}`);
+
 // --- Notifications (bell + dashboard boxes) ---
 
 // -> { notifications: [{ id, type, message, requestId, readAt, createdAt }] }

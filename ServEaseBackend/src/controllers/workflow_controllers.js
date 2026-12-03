@@ -1155,6 +1155,30 @@ const getCustomerHistory = asyncHandler(async (req, res) => {
     final: 'Final payment',
   };
 
+  // Web History: ONE row per finished request (repair + payments + rating all open in the details screen).
+  if (type === 'requests') {
+    const requestItems = [];
+    rows.forEach((row, i) => {
+      if (!CLOSED_STATUSES.includes(row.request_status)) return;
+      const providerId = pickProviderId(row, recipientLists[i]);
+      const paidTotal = payments
+        .filter((p) => p.request_id === row.request_id && p.status === 'paid')
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      requestItems.push({
+        id: refOf(row),
+        requestNumber: refOf(row),
+        type: 'request',
+        title: row.ai_diagnosis?.probableCause || row.category,
+        providerName: users[providerId]?.name || 'Service provider',
+        date: row.created_at,
+        status: row.request_status,
+        ...(paidTotal > 0 ? { amount: Math.round(paidTotal * 100) / 100 } : {}),
+      });
+    });
+    requestItems.sort((a, b) => new Date(b.date) - new Date(a.date));
+    return res.json({ items: requestItems });
+  }
+
   const items = [];
   rows.forEach((row, i) => {
     const providerId = pickProviderId(row, recipientLists[i]);
@@ -2065,7 +2089,21 @@ const getProviderHistory = asyncHandler(async (req, res) => {
       ...earnings,
     });
   });
-  res.json({ history });
+  // Web History / dashboard History card: one row per finished request (the details screen holds the
+  // repair, the payments and the customer's review). Amount = what the provider earned.
+  const items = history.map((h) => ({
+    id: h.id,
+    requestNumber: h.requestNumber,
+    type: 'request',
+    title: h.category || 'Repair',
+    category: h.category,
+    customerName: h.customerName,
+    date: h.createdAt,
+    status: h.status,
+    ...(h.netEarnings != null ? { amount: h.netEarnings } : {}),
+  }));
+  items.sort((a, b) => new Date(b.date) - new Date(a.date));
+  res.json({ history, items });
 });
 
 // ---- provider: one repair, from the request to the customer's review ----

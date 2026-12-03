@@ -42,6 +42,10 @@ const getInitials = (name = '') => {
 // Dashboard tab stays highlighted while the Earnings screen is open.
 const EARNINGS_PATH = '/serviceprovider/earnings';
 
+// History is not a tab either: it opens from "View All" on the Dashboard's History card (and its
+// details open from a row), so the Dashboard tab stays highlighted for all of /serviceprovider/history.
+const HISTORY_PATH = '/serviceprovider/history';
+
 // Messages is not a tab: it is the floating message button (MessagingWidget) at the bottom-right.
 const NAV_ITEMS = [
   {
@@ -228,7 +232,8 @@ export default function ServiceProviderSidebar({ children, initials }) {
           {NAV_ITEMS.map((item) => {
             const active =
               location.pathname.startsWith(item.to) ||
-              (item.to === '/serviceprovider/dashboard' && location.pathname.startsWith(EARNINGS_PATH));
+              (item.to === '/serviceprovider/dashboard' &&
+                (location.pathname.startsWith(EARNINGS_PATH) || location.pathname.startsWith(HISTORY_PATH)));
             return (
               <Link
                 key={item.to}

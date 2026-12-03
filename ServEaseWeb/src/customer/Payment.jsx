@@ -70,7 +70,7 @@ const METHOD_LABELS = { gcash: 'GCash', qrph: 'QRPh', card: 'Debit/Credit Card',
 // Per payment stage: what the receipt calls it, the line item, and the modal subtitle.
 // `subtitle` receives the receipt so the initial-fee wording can show the percentage the
 // backend charged (e.g. "Your 20% initial payment has been processed.").
-const STAGE_COPY = {
+export const STAGE_COPY = {
   initial: {
     type: 'Initial Fee',
     lineItem: 'Initial repair payment',
@@ -113,7 +113,7 @@ const formatReceiptPeso = (value) => {
  * Builds the receipt from whatever the backend returned for the payment.
  * NOTE: `fallback.total` (the amount charged) is assumed to already include the service fee.
  */
-function buildReceipt(payment, methodId, fallback = {}) {
+export function buildReceipt(payment, methodId, fallback = {}) {
   const src = payment?.receipt ?? payment ?? {};
   const stageCopy = STAGE_COPY[fallback.stage] || STAGE_COPY.initial;
   const total = Number(src.total ?? src.amount ?? fallback.total) || 0;
@@ -248,7 +248,7 @@ function ReceiptCard({ receipt }) {
  *   onClose        X button
  *   onPrimary      Done / Rate and Review button
  */
-function PaymentReceiptModal({
+export function PaymentReceiptModal({
   receipt,
   isCashFinal = false,
   subtitle,

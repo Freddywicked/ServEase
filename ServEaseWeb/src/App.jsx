@@ -26,6 +26,7 @@ import ViewRepairDetails from './customer/ViewRepairDetails'
 import Payment from './customer/Payment'
 import Rating from './customer/Rating'
 import History from './customer/History'
+import HistoryDetails from './customer/HistoryDetails'
 import FindServiceProvider from './customer/FindServiceProvider'
 import ServiceProviderDetails from './customer/ServiceProviderDetails'
 import ServiceProviderDashboard from './serviceprovider/ServiceProviderDashboard'
@@ -35,6 +36,8 @@ import ActiveJobs from './serviceprovider/ActiveJobs'
 import Earnings from './serviceprovider/Earnings'
 import ServiceProviderProfile from './serviceprovider/ServiceProviderProfile'
 import ServiceProviderEditProfile from './serviceprovider/ServiceProviderEditProfile'
+import ServiceProviderHistory from './serviceprovider/ServiceProviderHistory'
+import ProviderHistoryDetails from './serviceprovider/ProviderHistoryDetails'
 
 function App() {
   return (
@@ -80,6 +83,7 @@ function App() {
         <Route path="/customer/requests/:requestId/payment" element={<Payment />} />
         <Route path="/customer/requests/:requestId/review" element={<Rating />} />
         <Route path="/customer/history" element={<History />} />
+        <Route path="/customer/history/:requestId" element={<HistoryDetails />} />
         <Route path="/customer/providers" element={<FindServiceProvider />} />
         <Route path="/customer/providers/:providerId" element={<ServiceProviderDetails />} />
         {/* Customer Profile Routes */}
@@ -94,6 +98,8 @@ function App() {
         <Route path="/serviceprovider/requests/:requestId" element={<ServiceRequestDetails />} />
         <Route path="/serviceprovider/jobs" element={<ActiveJobs />} />
         <Route path="/serviceprovider/earnings" element={<Earnings />} />
+        <Route path="/serviceprovider/history" element={<ServiceProviderHistory />} />
+        <Route path="/serviceprovider/history/:requestId" element={<ProviderHistoryDetails />} />
         {/* Opened from the ServiceProviderSidebar account dropdown (name + email) */}
         <Route path="/serviceprovider/profile" element={<ServiceProviderProfile />} />
         <Route path="/serviceprovider/profile/edit" element={<ServiceProviderEditProfile />} />

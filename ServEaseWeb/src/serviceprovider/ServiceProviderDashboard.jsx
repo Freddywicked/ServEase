@@ -11,6 +11,7 @@ import {
 import {
   getProviderAvailability,
   getProviderDashboard,
+  getProviderHistory,
   me,
   setProviderAvailability,
 } from '../api/client';
@@ -84,7 +85,34 @@ const rowTitle = (category, requestId) => {
 // 8150 -> "₱8,150"
 const formatPeso = (amount) => `₱${Number(amount || 0).toLocaleString('en-PH')}`;
 
-// White card with a bold title (Figma: Pending Request / Active Repair / Earnings).
+// ₱1,300.00
+const peso = (amount) =>
+  `\u20B1${Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const pick = (obj, keys) => {
+  for (const key of keys) {
+    if (obj?.[key] != null && obj[key] !== '') return obj[key];
+  }
+  return '';
+};
+
+// One repair or payment from GET /api/provider/history -> one dashboard row.
+const toHistoryRow = (item, index) => {
+  const ref = pick(item, ['requestNumber', 'requestId']);
+  const isTransaction = pick(item, ['type', 'kind']) === 'transaction';
+  const amount = pick(item, ['amount', 'finalAmount', 'total']);
+  const summary = isTransaction
+    ? ['Payment', amount !== '' ? peso(amount) : '', pick(item, ['customerName'])].filter(Boolean).join(' - ')
+    : pick(item, ['description', 'summary']) ||
+      [pick(item, ['customerName']), pick(item, ['statusLabel', 'status'])].filter(Boolean).join(' - ');
+  return {
+    id: `${pick(item, ['type', 'kind']) || 'item'}-${pick(item, ['id']) || ref}-${index}`,
+    title: rowTitle(pick(item, ['category', 'serviceCategory', 'title']) || (isTransaction ? 'Transaction' : ''), ref),
+    summary,
+  };
+};
+
+// White card with a bold title (Figma: Pending Request / Active Repair / History / Earnings).
 function DashboardCard({ title, minHeightClass, actionLabel, actionTo, children }) {
   return (
     <section
@@ -109,7 +137,7 @@ function DashboardCard({ title, minHeightClass, actionLabel, actionTo, children 
 }
 
 // Card body for a list of requests; shows a centered message when the list is empty.
-function RequestList({ items, emptyMessage }) {
+function RequestList({ items, emptyMessage, maxHeightClass = '' }) {
   if (items.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center">
@@ -120,7 +148,7 @@ function RequestList({ items, emptyMessage }) {
     );
   }
   return (
-    <div className="mt-[6px] flex flex-col gap-[12px]">
+    <div className={`mt-[6px] flex flex-col gap-[12px] ${maxHeightClass ? `overflow-y-auto ${maxHeightClass}` : ''}`}>
       {items.map((r) => (
         <div
           key={r.id}
@@ -491,6 +519,24 @@ export default function ServiceProviderDashboard() {
   const [activeRepairs, setActiveRepairs] = useState([]); // [{ id, title, summary }]
   const [earnings, setEarnings] = useState({ thisWeek: 0, pendingPayment: 0 });
 
+  // History card: every closed repair and every payment received
+  // (GET /api/provider/history, the same data as the Service Provider History screen).
+  const [history, setHistory] = useState([]); // [{ id, title, summary }]
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    getProviderHistory()
+      .then((data) => {
+        if (cancelled) return;
+        setHistory((data?.items ?? []).map(toHistoryRow));
+      })
+      .catch((err) => console.error('Failed to load the history', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
@@ -599,6 +645,17 @@ export default function ServiceProviderDashboard() {
 
           <DashboardCard title="Active Repair" minHeightClass="min-h-[185px]">
             <RequestList items={activeRepairs} emptyMessage="No Active Repair" />
+          </DashboardCard>
+        </div>
+
+        <div className="mt-6 md:mt-[39px]">
+          <DashboardCard
+            title="History"
+            minHeightClass="min-h-[202px]"
+            actionLabel="View All"
+            actionTo="/serviceprovider/history"
+          >
+            <RequestList items={history} emptyMessage="No History" maxHeightClass="max-h-[320px]" />
           </DashboardCard>
         </div>
 
