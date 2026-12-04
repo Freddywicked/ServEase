@@ -24,7 +24,8 @@ const emptyDraft = () => ({
     searchRadiusKm: null,     // this request's provider search radius (km); null = use the customer's saved default
     aiDiagnosis: null,        // { probableCause, confidence, tags[], troubleshootingSteps[] }
     providerId: null,
-    providerName: null,       // display only (confirmation screen)
+    providerName: null,       // display only (confirmation screen and direct-submit buttons)
+    providerCategoryKeys: [], // categories offered by a provider selected before starting the draft
     submittedRequestId: null, // request_id returned by POST /service-requests
     submittedReferenceCode: null, // per-customer reference (e.g. "SR-0001") returned by POST /service-requests
 });
@@ -32,5 +33,17 @@ const emptyDraft = () => ({
 export const useServiceRequestDraftStore = create((set) => ({
     ...emptyDraft(),
     setDraft: (partial) => set(partial),
+    startProviderDraft: (provider) => {
+        const providerCategoryKeys = Array.isArray(provider?.categories)
+            ? [...new Set(provider.categories.map((category) => category?.key).filter(Boolean))]
+            : [];
+        set({
+            ...emptyDraft(),
+            providerId: provider?.id ?? null,
+            providerName: provider?.name ?? null,
+            providerCategoryKeys,
+            categoryKey: providerCategoryKeys.length === 1 ? providerCategoryKeys[0] : null,
+        });
+    },
     resetDraft: () => set(emptyDraft()),
 }));

@@ -2497,6 +2497,22 @@ const BROWSE_CATEGORY_SPECIALIZATIONS = {
   'phone repair': 'phone repair',
 };
 
+// Stable keys from GET /api/categories. A provider can have several specialization rows for
+// one category, so map their primary specializations back to a deduplicated category list.
+const PROVIDER_CATEGORY_OPTIONS = [
+  { key: 'home-repair', label: 'Home Repair', specialization: 'home repair services' },
+  { key: 'automotive', label: 'Automotive', specialization: 'automotive services' },
+  { key: 'it-related-devices', label: 'IT-Related Devices', specialization: 'it related device repair' },
+  { key: 'phone-device', label: 'Phone Device', specialization: 'phone repair' },
+];
+
+const providerCategories = (provider) => {
+  const specializations = new Set((provider.specializations || []).map(normalizeBrowseCategory));
+  return PROVIDER_CATEGORY_OPTIONS.filter((category) => specializations.has(category.specialization)).map(
+    ({ key, label }) => ({ key, label })
+  );
+};
+
 const browseProviders = asyncHandler(async (req, res) => {
   const search = String(req.query.search || '').trim().toLowerCase();
   const wantedCategory = String(req.query.category || '').trim();
@@ -2536,6 +2552,7 @@ const browseProviders = asyncHandler(async (req, res) => {
       name: users[p.user_id]?.name || p.company_name || 'Service provider',
       specialty: p.specializations[0] || 'Service provider',
       specialities: p.specializations.join(', '),
+      categories: providerCategories(p),
       verified: true,
       available: !unavailable.has(p.user_id),
       rating: rating ? Math.round(rating.rating * 10) / 10 : null,
@@ -2600,6 +2617,7 @@ const getProviderDetails = asyncHandler(async (req, res) => {
       photoUrl: await getProviderFileUrl(p.profile_photo),
       specialty: p.specializations[0] || 'Service provider',
       specialities: p.specializations.join(', '),
+      categories: providerCategories(p),
       verified: true,
       available: !unavailable.has(p.user_id),
       experienceYears: p.years_of_experience ?? null,

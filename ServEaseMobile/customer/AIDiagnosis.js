@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Image, Text, TouchableOpacity, ScrollView, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Image, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StyleSheet, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
@@ -7,6 +7,7 @@ import ProgressBar from '../components/ProgressBar';
 import ExitRequestModal, { useExitServiceRequest } from '../components/ExitRequestModal';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { diagnoseServiceRequest } from '../api/servicerequest_api';
+import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
 
 /* ============================================================================
  * AIDiagnosis (step 2 of 4 — choice, then runs the AI call)
@@ -14,9 +15,9 @@ import { diagnoseServiceRequest } from '../api/servicerequest_api';
  * Three states on one screen, matching the Figma "Step 2" / "Step 2.1":
  *
  *   'choice'  -> initial state. The customer picks:
- *                  "Use AI Diagnosis"                  -> starts the AI call (-> 'loading')
- *                  "Skip AI and Find Service Providers" -> RecommendServiceProvider,
- *                                                          draft.aiDiagnosis stays null.
+ *                  "Use AI Diagnosis" -> starts the AI call (-> 'loading').
+ *                  Skip AI -> submits directly when a provider was selected on ProviderDetails;
+ *                           otherwise opens RecommendServiceProvider. aiDiagnosis stays null.
  *   'loading' -> calls POST /service-requests/diagnose (AI language-model endpoint, so
  *                expect higher latency than plain CRUD — the API layer allows 30s).
  *                  success -> diagnosis saved to the draft (draft.aiDiagnosis), then
@@ -28,16 +29,20 @@ import { diagnoseServiceRequest } from '../api/servicerequest_api';
  *   'failed'  -> no dead end: the customer can retry, or skip straight to
  *                RecommendServiceProvider without a diagnosis.
  *
- * No SERVICE_REQUEST row is created here; that happens on submit.
+ * Opening this screen and running a diagnosis do not create a SERVICE_REQUEST row.
+ * Skipping AI with a preselected provider is itself a submit action and creates that row.
  * ========================================================================== */
 
 const CURRENT_STEP = 2;
 
 const AIDiagnosis = ({ navigation }) => {
     const setDraft = useServiceRequestDraftStore((state) => state.setDraft);
+    const providerId = useServiceRequestDraftStore((state) => state.providerId);
+    const providerName = useServiceRequestDraftStore((state) => state.providerName);
     const { isExitModalVisible, requestExit, continueRequest, cancelRequest } = useExitServiceRequest(navigation);
     const [status, setStatus] = useState('choice'); // 'choice' | 'loading' | 'failed'
     const [failureMessage, setFailureMessage] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const spinValue = useRef(new Animated.Value(0)).current;
     const abortRef = useRef(null);
 
@@ -105,25 +110,43 @@ const AIDiagnosis = ({ navigation }) => {
     // X button: ask "Do you still want to continue?" first. Cancelling (No) wipes the draft and
     // returns to the dashboard; leaving also unmounts this screen, which aborts any in-flight AI call.
     const handleClose = () => {
-        requestExit();
+        if (!isSubmitting) requestExit();
     };
 
     // Starts a run (first time from the choice screen, or again after a failure).
     const handleUseAI = () => {
-        runDiagnosis();
+        if (!isSubmitting) runDiagnosis();
     };
 
-    // From the choice screen: navigate (not replace) so Back from the providers
-    // screen returns here, to the choice.
-    const handleSkipAI = () => {
+    const skipButtonLabel = providerId
+        ? `Skip AI and Submit request to ${providerName || 'selected service provider'}`
+        : 'Skip AI and Find Service Providers';
+
+    // A provider selected on ProviderDetails receives the request immediately. The original
+    // recommendation flow remains unchanged for requests started from the customer dashboard.
+    const handleSkipAI = async () => {
+        if (isSubmitting) return;
         setDraft({ aiDiagnosis: null });
-        navigation.navigate(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+        if (!providerId) {
+            navigation.navigate(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            await submitServiceRequestToProvider();
+            navigation.replace(ROUTES.SUBMIT_SERVICE_REQUEST);
+        } catch (error) {
+            setIsSubmitting(false);
+            Alert.alert('Could not send your request', error.message || 'Please try again.');
+        }
     };
 
     // From the failed state: replace, so Back doesn't land on a dead error screen.
     const handleSkipToProviders = () => {
-        // Draft keeps aiDiagnosis = null; the provider step works without it.
+        if (providerId) return handleSkipAI();
         navigation.replace(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+        return undefined;
     };
 
     return (
@@ -131,7 +154,7 @@ const AIDiagnosis = ({ navigation }) => {
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.headerRow}>
                     <Text style={styles.headerTitle}>Creating Service Request</Text>
-                    <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
+                    <TouchableOpacity onPress={handleClose} style={styles.closeButton} disabled={isSubmitting}>
                         <Image source={require('../assets/icon_close.png')} style={styles.closeIcon} />
                     </TouchableOpacity>
                 </View>
@@ -145,14 +168,26 @@ const AIDiagnosis = ({ navigation }) => {
 
                 {status === 'choice' ? (
                     <View style={styles.choiceSection}>
-                        <TouchableOpacity onPress={handleUseAI}>
+                        <TouchableOpacity onPress={handleUseAI} disabled={isSubmitting}>
                             <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
                                 <Text style={styles.actionButtonText}>Use AI Diagnosis</Text>
                             </LinearGradient>
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={handleSkipAI} style={styles.skipButton}>
+                        <TouchableOpacity
+                            onPress={handleSkipAI}
+                            style={styles.skipButton}
+                            disabled={isSubmitting}
+                            accessibilityRole="button"
+                            accessibilityLabel={skipButtonLabel}
+                        >
                             <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
-                                <Text style={styles.actionButtonText}>Skip AI and Find Service Providers</Text>
+                                {isSubmitting ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.actionButtonTextSmall} numberOfLines={2} adjustsFontSizeToFit>
+                                        {skipButtonLabel}
+                                    </Text>
+                                )}
                             </LinearGradient>
                         </TouchableOpacity>
                     </View>
@@ -171,14 +206,20 @@ const AIDiagnosis = ({ navigation }) => {
                         <Text style={styles.resultTitle}>AI diagnosis isn't available right now</Text>
                         <Text style={styles.loadingText}>{failureMessage}</Text>
                         <View style={[styles.actionRow, styles.failedActionRow]}>
-                            <TouchableOpacity style={styles.actionButtonHalf} onPress={handleUseAI}>
+                            <TouchableOpacity style={styles.actionButtonHalf} onPress={handleUseAI} disabled={isSubmitting}>
                                 <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
                                     <Text style={styles.actionButtonTextSmall}>Try again</Text>
                                 </LinearGradient>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.actionButtonHalf} onPress={handleSkipToProviders}>
+                            <TouchableOpacity style={styles.actionButtonHalf} onPress={handleSkipToProviders} disabled={isSubmitting}>
                                 <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
-                                    <Text style={styles.actionButtonTextSmall}>Find Service Providers</Text>
+                                    {isSubmitting ? (
+                                        <ActivityIndicator color="#FFFFFF" />
+                                    ) : (
+                                        <Text style={styles.actionButtonTextSmall} numberOfLines={2} adjustsFontSizeToFit>
+                                            {providerId ? `Submit request to ${providerName || 'selected service provider'}` : 'Find Service Providers'}
+                                        </Text>
+                                    )}
                                 </LinearGradient>
                             </TouchableOpacity>
                         </View>

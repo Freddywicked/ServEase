@@ -35,6 +35,7 @@ let requestedAvailabilityDate;
 const Request = {
   listReviewsForProvider: async () => reviews,
   listVerifiedProviders: async () => [verifiedProvider],
+  findVerifiedProviderById: async () => verifiedProvider,
   findUsersByIds: async () => ({ 'provider-1': { name: 'Provider One', address: 'Naga City' } }),
   listRatingsForProviders: async () => ({}),
 };
@@ -141,6 +142,29 @@ test('Find category filters do not mix IT-related and Phone providers', async ()
   } finally {
     Request.listVerifiedProviders = originalListVerifiedProviders;
     Request.findUsersByIds = originalFindUsersByIds;
+  }
+});
+
+test('Provider details returns the category keys needed to start a direct request', async () => {
+  const originalFindVerifiedProviderById = Request.findVerifiedProviderById;
+  Request.findVerifiedProviderById = async () => ({
+    ...verifiedProvider,
+    specializations: ['Phone Repair', 'IT-Related Device Repair', 'Phone Repair'],
+  });
+
+  try {
+    const res = await invoke(workflowController.getProviderDetails, {
+      user: { user_id: 'customer-1' },
+      params: { id: 'provider-1' },
+      query: { date: '2026-11-21', slot: '10:00' },
+    });
+
+    assert.deepEqual(res.body.provider.categories, [
+      { key: 'it-related-devices', label: 'IT-Related Devices' },
+      { key: 'phone-device', label: 'Phone Device' },
+    ]);
+  } finally {
+    Request.findVerifiedProviderById = originalFindVerifiedProviderById;
   }
 });
 

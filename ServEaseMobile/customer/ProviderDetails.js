@@ -25,6 +25,7 @@ const ICON_CHECK = require('../assets/icon_check.png');
  *     available,                   // true -> green "Available", false -> red "Unavailable"
  *     experienceYears,             // 5
  *     specialities,                // 'IT and Phone Repair'
+ *     categories,                  // [{ key: 'phone-device', label: 'Phone Device' }] for direct requests
  *     locationName, distanceKm,    // 'Naga City', 2.5
  *     homeServiceRadiusKm,         // 50 | null — how far they travel for home service (null = none)
  *     availabilitySchedule,        // 'Mon-Fri, 8AM-6PM'
@@ -47,7 +48,7 @@ const renderStars = (count, size, keyPrefix) =>
 
 const ProviderDetails = ({ navigation, route }) => {
     const { providerId, provider: initialProvider } = route.params ?? {};
-    const resetDraft = useServiceRequestDraftStore((state) => state.resetDraft);
+    const startProviderDraft = useServiceRequestDraftStore((state) => state.startProviderDraft);
 
     const [provider, setProvider] = useState(initialProvider ?? null);
     const [isLoading, setIsLoading] = useState(true);
@@ -84,9 +85,11 @@ const ProviderDetails = ({ navigation, route }) => {
     };
 
     const handleChooseProvider = () => {
-        // Starts a new service request with this provider already chosen.
-        resetDraft();
-        navigation.navigate(ROUTES.CREATE_SERVICE_REQUEST, { providerId: provider.id });
+        // Never start a draft for an unavailable provider. The backend checks the selected
+        // appointment again on submit in case availability changes while the form is open.
+        if (!provider?.available) return;
+        startProviderDraft(provider);
+        navigation.navigate(ROUTES.CREATE_SERVICE_REQUEST);
     };
 
     const renderInfoLine = (label, value) =>
@@ -205,9 +208,17 @@ const ProviderDetails = ({ navigation, route }) => {
                     </LinearGradient>
                 </TouchableOpacity>
 
-                <TouchableOpacity activeOpacity={0.85} onPress={handleChooseProvider} style={styles.ctaWrap}>
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleChooseProvider}
+                    style={[styles.ctaWrap, !provider.available && styles.ctaDisabled]}
+                    disabled={!provider.available}
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose this Service Provider"
+                    accessibilityState={{ disabled: !provider.available }}
+                >
                     <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
+                        colors={provider.available ? ['#0255AF', '#04A5A5'] : ['#9E9E9E', '#BDBDBD']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={styles.cta}
@@ -464,6 +475,9 @@ const styles = StyleSheet.create({
     },
     ctaWrap: {
         marginTop: 12,
+    },
+    ctaDisabled: {
+        opacity: 0.65,
     },
     cta: {
         height: 46,

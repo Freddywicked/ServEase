@@ -7,6 +7,7 @@ import ProgressBar from '../components/ProgressBar';
 import ExitRequestModal, { useExitServiceRequest } from '../components/ExitRequestModal';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { createServiceRequest } from '../api/servicerequest_api';
+import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
 
 /* ============================================================================
  * AIResult (step 2 of 4 — shows the diagnosis)
@@ -21,9 +22,11 @@ import { createServiceRequest } from '../api/servicerequest_api';
  *                               The backend stores it as 'resolved_self_ai' with no
  *                               provider, so AI-handled requests can be tracked. Then the
  *                               draft is cleared and the customer returns home.
- *   "Find Service Providers" -> RecommendServiceProvider, with the diagnosis still in
- *                               the draft so it is saved on SERVICE_REQUEST.ai_diagnosis
- *                               (and visible to the provider) when the request is sent.
+ *   "Find Service Providers" -> RecommendServiceProvider when no provider was preselected.
+ *   "Submit request to ..."  -> otherwise sends directly to the provider chosen on
+ *                               ProviderDetails. Either path keeps the diagnosis in the draft
+ *                               so it is saved on SERVICE_REQUEST.ai_diagnosis and visible to
+ *                               the provider.
  *
  * The diagnosis is sent as an object — store it as jsonb in the single
  * SERVICE_REQUEST.ai_diagnosis column (or split it out later if providers need to query it).
@@ -33,9 +36,13 @@ const CURRENT_STEP = 2;
 
 const AIResult = ({ navigation }) => {
     const diagnosis = useServiceRequestDraftStore((state) => state.aiDiagnosis);
+    const providerId = useServiceRequestDraftStore((state) => state.providerId);
+    const providerName = useServiceRequestDraftStore((state) => state.providerName);
     const resetDraft = useServiceRequestDraftStore((state) => state.resetDraft);
     const { isExitModalVisible, requestExit, continueRequest, cancelRequest } = useExitServiceRequest(navigation);
     const [isSaving, setIsSaving] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const isBusy = isSaving || isSubmitting;
 
     useEffect(() => {
         // Landed here without a diagnosis (e.g. restored navigation state): nothing to show,
@@ -44,19 +51,18 @@ const AIResult = ({ navigation }) => {
         // and without this guard the draft reset on Done/problem-solved made this effect
         // fire and steal the navigation back to RecommendServiceProvider.
         if (!diagnosis && navigation.isFocused()) {
-            navigation.replace(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+            navigation.replace(providerId ? ROUTES.AI_DIAGNOSIS : ROUTES.RECOMMEND_SERVICE_PROVIDER);
         }
-    }, [diagnosis, navigation]);
+    }, [diagnosis, navigation, providerId]);
 
-    // X button: ask "Do you still want to continue?" first. Not while the "Yes, solved" request is
-    // being saved — that one IS being submitted, so it must finish (or fail) before the customer can leave.
+    // Do not leave while either submission path is waiting for the backend.
     const handleClose = () => {
-        if (isSaving) return;
+        if (isBusy) return;
         requestExit();
     };
 
     const handleProblemSolved = async () => {
-        if (isSaving) return;
+        if (isBusy) return;
         setIsSaving(true);
         try {
             await createServiceRequest(useServiceRequestDraftStore.getState(), { resolvedByAi: true });
@@ -70,9 +76,26 @@ const AIResult = ({ navigation }) => {
         }
     };
 
-    const handleFindServiceProviders = () => {
-        navigation.navigate(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+    const handleSubmitOrFindProvider = async () => {
+        if (isBusy) return;
+        if (!providerId) {
+            navigation.navigate(ROUTES.RECOMMEND_SERVICE_PROVIDER);
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            await submitServiceRequestToProvider();
+            navigation.replace(ROUTES.SUBMIT_SERVICE_REQUEST);
+        } catch (error) {
+            setIsSubmitting(false);
+            Alert.alert('Could not send your request', error.message || 'Please try again.');
+        }
     };
+
+    const providerActionLabel = providerId
+        ? `Submit request to ${providerName || 'selected service provider'}`
+        : 'Find Service Providers';
 
     if (!diagnosis) {
         return null;
@@ -83,7 +106,7 @@ const AIResult = ({ navigation }) => {
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.headerRow}>
                     <Text style={styles.headerTitle}>Creating Service Request</Text>
-                    <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
+                    <TouchableOpacity onPress={handleClose} style={styles.closeButton} disabled={isBusy}>
                         <Image source={require('../assets/icon_close.png')} style={styles.closeIcon} />
                     </TouchableOpacity>
                 </View>
@@ -131,7 +154,7 @@ const AIResult = ({ navigation }) => {
 
                     <Text style={styles.sectionLabel}>Is the problem solved?</Text>
                     <View style={styles.actionRow}>
-                        <TouchableOpacity style={styles.actionButtonHalf} onPress={handleProblemSolved} disabled={isSaving}>
+                        <TouchableOpacity style={styles.actionButtonHalf} onPress={handleProblemSolved} disabled={isBusy}>
                             <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
                                 {isSaving ? (
                                     <ActivityIndicator color="#FFFFFF" />
@@ -142,11 +165,21 @@ const AIResult = ({ navigation }) => {
                                 )}
                             </LinearGradient>
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.actionButtonHalf} onPress={handleFindServiceProviders} disabled={isSaving}>
+                        <TouchableOpacity
+                            style={styles.actionButtonHalf}
+                            onPress={handleSubmitOrFindProvider}
+                            disabled={isBusy}
+                            accessibilityRole="button"
+                            accessibilityLabel={providerActionLabel}
+                        >
                             <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
-                                <Text style={styles.actionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                                    Find Service Providers
-                                </Text>
+                                {isSubmitting ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.actionButtonText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+                                        {providerActionLabel}
+                                    </Text>
+                                )}
                             </LinearGradient>
                         </TouchableOpacity>
                     </View>

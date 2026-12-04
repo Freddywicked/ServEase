@@ -156,6 +156,10 @@ const CreateServiceRequest = ({ navigation }) => {
 
     const confirmedDate = parseIsoDate(draft.preferredDate);
     const confirmedTimeLabel = APPOINTMENT_TIME_SLOTS.find((slot) => slot.value === draft.preferredTime)?.label ?? draft.preferredTime;
+    const providerCategoryKeys = draft.providerCategoryKeys || [];
+    const categoryOptions = draft.providerId
+        ? categories.filter((category) => providerCategoryKeys.includes(category.key))
+        : categories;
     // Room the floating menu needs below the row (option height x options + gap). Only applied while
     // it is open, and only matters when there is no map yet (the map already makes the area taller).
     const dropdownMinHeight = (typeRowLayout?.height ?? 62) + 4 + SERVICE_LOCATION_TYPES.length * LOCATION_OPTION_HEIGHT + 4;
@@ -434,6 +438,9 @@ const CreateServiceRequest = ({ navigation }) => {
     const getFieldErrors = () => {
         const found = {};
         if (!draft.categoryKey) found.category = 'Please choose a category.';
+        else if (draft.providerId && !providerCategoryKeys.includes(draft.categoryKey)) {
+            found.category = 'Please choose one of this service provider\'s categories.';
+        }
         if (!draft.description?.trim()) found.description = 'Please describe the problem.';
         if (isUploadingMedia) found.media = 'Please wait, your photos or video are still uploading.';
         if (!draft.preferredDate || !draft.preferredTime) found.appointment = 'Please choose a preferred date and time.';
@@ -502,8 +509,8 @@ const CreateServiceRequest = ({ navigation }) => {
     // Two half-width buttons per row; a leftover odd one gets a full-width row.
     const renderCategoryRows = () => {
         const rows = [];
-        for (let i = 0; i < categories.length; i += 2) {
-            const pair = categories.slice(i, i + 2);
+        for (let i = 0; i < categoryOptions.length; i += 2) {
+            const pair = categoryOptions.slice(i, i + 2);
             rows.push(
                 pair.length === 2 ? (
                     <View key={pair[0].key} style={styles.categoryRow}>
@@ -529,6 +536,13 @@ const CreateServiceRequest = ({ navigation }) => {
                         <Text style={styles.optionsErrorText}>{optionsError}</Text>
                     ) : null}
                 </TouchableOpacity>
+            );
+        }
+        if (draft.providerId && categoryOptions.length === 0) {
+            return (
+                <Text style={styles.providerCategoryNote}>
+                    This service provider's categories could not be loaded. Go back and reopen their profile.
+                </Text>
             );
         }
         return renderCategoryRows();
@@ -579,6 +593,11 @@ const CreateServiceRequest = ({ navigation }) => {
                 </Text>
 
                 <Text style={styles.sectionLabel} onLayout={markSectionY('category')}>Category *</Text>
+                {draft.providerId && providerCategoryKeys.length > 1 ? (
+                    <Text style={styles.providerCategoryNote}>
+                        The service provider you selected has {providerCategoryKeys.length} service categories. Please select one.
+                    </Text>
+                ) : null}
                 <View style={styles.categoryList}>
                     {renderCategorySection()}
                     {errors.category ? <Text style={styles.errorText}>{errors.category}</Text> : null}
@@ -972,6 +991,12 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: '#333333',
         marginBottom: 10,
+    },
+    providerCategoryNote: {
+        fontSize: 12,
+        lineHeight: 17,
+        color: '#1B2A8C',
+        marginBottom: 12,
     },
     categoryList: {
         marginBottom: 20,

@@ -16,8 +16,8 @@ import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
  *            lands on CustomerDashboard with a clean navigation stack.
  *
  * NOTHING is sent to the backend on cancel. A SERVICE_REQUEST row is only ever
- * created on submit (RecommendServiceProvider "Request Quotation" or AIResult
- * "Yes, solved"), so a cancelled request simply never exists server-side.
+ * created on submit (a selected/recommended provider or AIResult "Yes, solved"),
+ * so a cancelled request simply never exists server-side.
  * ========================================================================== */
 
 export const useExitServiceRequest = (navigation) => {
