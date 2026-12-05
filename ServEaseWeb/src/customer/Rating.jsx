@@ -57,10 +57,14 @@ export default function Rating() {
     setSubmitting(true);
     setError('');
     try {
-      await rateRequest(requestId, { rating, review });
+      await rateRequest(requestId, { rating, review: review.trim() });
       navigate('/customer/requests?tab=done');
     } catch (err) {
-      // 409: not completed yet, or already rated — show the server's reason.
+      // A retry after a lost response must not trap the customer on an already-rated request.
+      if (err.status === 409 && /already rated/i.test(err.message || '')) {
+        navigate('/customer/requests?tab=done');
+        return;
+      }
       setError(err.message || 'Could not send your review. Please try again.');
       setSubmitting(false);
     }

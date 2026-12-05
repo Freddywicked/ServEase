@@ -68,14 +68,19 @@ import { getNotifications, markNotificationRead } from '../api/client';
 
 const ROUTES_BY_VIEWER = {
   customer: {
-    quotation_received: () => '/customer/requests?tab=sent',
+    quotation_received: (n) =>
+      n.requestId
+        ? `/customer/requests/${encodeURIComponent(n.requestId)}`
+        : '/customer/requests?tab=approved',
     schedule_proposal: () => '/customer/requests?tab=approved',
     schedule_proposed: () => '/customer/requests?tab=approved',
-    request_accepted: () => '/customer/requests?tab=ongoing',
+    request_accepted: () => '/customer/requests?tab=sent',
     provider_on_the_way: () => '/customer/requests?tab=ongoing',
     progress_update: () => '/customer/requests?tab=ongoing',
-    payment_request: () => '/customer/requests?tab=ongoing',
-    additional_payment_requested: () => '/customer/requests?tab=ongoing',
+    payment_request: () => '/customer/requests?tab=approved',
+    additional_payment_requested: () => '/customer/requests?tab=approved',
+    negotiation_accepted: () => '/customer/requests?tab=approved',
+    negotiation_rejected: () => '/customer/requests?tab=approved',
     job_completed: () => '/customer/requests?tab=done',
     request_completed: () => '/customer/requests?tab=done',
     request_declined: () => '/customer/requests?tab=declined',

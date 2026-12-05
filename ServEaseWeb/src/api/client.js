@@ -397,7 +397,8 @@ export const rejectServiceRequest = (requestId, { reason } = {}) =>
 // The dashboard's "Active Repair" box -> { activeRepair } (activeRepair is null when none).
 export const getActiveRepair = () => request('/service-requests/active');
 
-// One call feeds the whole Track Requests screen: cards grouped by tab.
+// One call feeds the whole Track Requests screen: cards grouped by tab. Include approved
+// additional payments until they are paid or deferred, matching the mobile lifecycle.
 // -> { sent: [...], approved: [...], ongoing: [...], declined: [...], done: [...] }
 // Card shapes (all carry requestId/requestNumber/providerId/providerName):
 //   cardType 'diagnosis' : probableCause, confidencePercent
@@ -407,7 +408,8 @@ export const getActiveRepair = () => request('/service-requests/active');
 //   cardType 'timeline'  : total, timeline: [{ label, timestamp, description, done }]
 //   cardType 'completed' : finalAmount, timeline
 //   cardType 'declined'  : reason
-export const getTrackingCards = () => request('/service-requests/tracking');
+export const getTrackingCards = () =>
+  request('/service-requests/tracking?includeAwaitingPayment=true');
 
 // View Repair Details: every step with the provider's updates (time, notes, photos / videos).
 // -> { requestNumber, providerName, serviceLocationType, statusLabel, isPaid,
@@ -423,10 +425,22 @@ export const answerScheduleProposal = (requestId, proposalId, answer) =>
     { method: 'POST' }
   );
 
-// Answer an additional-payment request. answer: 'approve' | 'reject' -> { ok, status }.
-export const answerPaymentRequest = (requestId, paymentRequestId, answer) =>
-  request(
+// Answer an additional-payment request. Rejections require the same trimmed reason as mobile.
+export const answerPaymentRequest = (requestId, paymentRequestId, answer, { reason } = {}) => {
+  const trimmedReason = String(reason ?? '').trim();
+  if (answer === 'reject' && !trimmedReason) {
+    return Promise.reject(new Error('State a reason for rejection.'));
+  }
+  return request(
     `/service-requests/${encodeURIComponent(requestId)}/payment-requests/${encodeURIComponent(paymentRequestId)}/${answer}`,
+    { method: 'POST', ...(answer === 'reject' ? { body: { reason: trimmedReason } } : {}) }
+  );
+};
+
+// Approve (when still pending) and defer this extra to the final payment in one server operation.
+export const deferPaymentRequest = (requestId, paymentRequestId) =>
+  request(
+    `/service-requests/${encodeURIComponent(requestId)}/payment-requests/${encodeURIComponent(paymentRequestId)}/pay-later`,
     { method: 'POST' }
   );
 
@@ -438,25 +452,48 @@ export const negotiatePaymentRequest = (requestId, paymentRequestId, { proposedA
     { method: 'POST', body: { proposedAmount, message } }
   );
 
-// Approve/decline a provider's quotation (MyRequestDetails.jsx) -> { ok, status }.
-export const respondToQuotation = (requestId, approve) =>
-  request(`/service-requests/${encodeURIComponent(requestId)}/quotation/respond`, {
+// Approve/decline a provider's quotation. Declines carry the required customer reason.
+// The boolean form remains accepted for older callers.
+export const respondToQuotation = (requestId, response, legacyReason = '') => {
+  const { approve, reason } =
+    typeof response === 'object' && response !== null
+      ? response
+      : { approve: response, reason: legacyReason };
+  const body = { approve: Boolean(approve) };
+  if (!body.approve) {
+    const trimmedReason = String(reason ?? '').trim();
+    if (!trimmedReason) return Promise.reject(new Error('State a reason for rejection.'));
+    body.reason = trimmedReason;
+  }
+  return request(`/service-requests/${encodeURIComponent(requestId)}/quotation/respond`, {
     method: 'POST',
-    body: { approve },
+    body,
   });
+};
 
-// Server-computed amounts so the browser cannot tamper with them
-// -> { total, paid, due: { initial, additional, final } }.
-export const getPaymentDue = (requestId) =>
-  request(`/service-requests/${encodeURIComponent(requestId)}/payment-due`);
+// Server-computed amounts so the browser cannot tamper with them. Additional payments can
+// be scoped to one approved request instead of combining every unpaid extra.
+export const getPaymentDue = (requestId, { paymentRequestId } = {}) => {
+  const params = new URLSearchParams();
+  if (paymentRequestId) params.set('paymentRequestId', paymentRequestId);
+  const query = params.toString();
+  return request(
+    `/service-requests/${encodeURIComponent(requestId)}/payment-due${query ? `?${query}` : ''}`
+  );
+};
 
-// Start a payment. stage: 'initial' | 'additional' | 'final', method: 'gcash' | 'qrph' | 'card'.
+// Start a payment. stage: 'initial' | 'additional' | 'final', method: 'gcash' | 'qrph' | 'card' | 'cash'.
 // -> { payment, checkoutUrl? } — with PayMongo keys configured, redirect the browser to
 // checkoutUrl; without them (dev mode) the payment is recorded as paid immediately.
-export const payForRequest = (requestId, { amount, method, stage }) =>
+export const payForRequest = (requestId, { amount, method, stage, paymentRequestId }) =>
   request(`/service-requests/${encodeURIComponent(requestId)}/payment`, {
     method: 'POST',
-    body: { amount, method, stage },
+    body: {
+      amount,
+      method,
+      stage,
+      ...(stage === 'additional' && paymentRequestId ? { paymentRequestId } : {}),
+    },
   });
 
 // Poll after returning from the PayMongo checkout page -> { payment: { status, ... } }.
@@ -515,20 +552,45 @@ export const uploadProviderPhoto = (file) => {
 
 // --- Browse service providers (Find Service Providers / provider profile) ---
 
+// Use the customer's calendar, not the server's timezone, for current availability.
+const currentCalendarQuery = () => {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, '0');
+  return {
+    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    slot: `${pad(now.getHours())}:00`,
+  };
+};
+
 // -> { providers: [{ id, name, specialty, specialities, verified, available, rating,
 //      reviewCount, experienceYears, locationName, availabilitySchedule, photoUrl }] }
-export const browseServiceProviders = ({ search, category, available } = {}) => {
-  const params = new URLSearchParams();
+export const browseServiceProviders = ({ search, category, available, sort } = {}) => {
+  const params = new URLSearchParams(currentCalendarQuery());
   if (search) params.set('search', search);
   if (category) params.set('category', category);
   if (available) params.set('available', 'true');
+  if (sort) params.set('sort', sort);
   const qs = params.toString();
   return request(`/service-providers${qs ? `?${qs}` : ''}`);
 };
 
+// The logged-in provider's own ratings summary (same endpoints as the mobile Ratings screen).
+// -> { average, total, distribution: { "5": n, ... "1": n }, ... } — always covers every review.
+export const getMyReviewSummary = () => request('/providers/me/reviews/summary');
+
+// -> { reviews: [{ id, reviewer_name, rating, service_availed, comment, created_at }], page, has_more }
+// rating omitted = all ratings. reviewer_name is already masked by the backend.
+export const getMyReviews = ({ rating = null, page = 1, limit = 10 } = {}) => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (rating) params.set('rating', String(rating));
+  return request(`/providers/me/reviews?${params.toString()}`);
+};
+
 // One provider's full profile + masked reviews -> { provider: {...} }.
-export const getServiceProviderDetails = (providerId) =>
-  request(`/service-providers/${encodeURIComponent(providerId)}`);
+export const getServiceProviderDetails = (providerId) => {
+  const params = new URLSearchParams(currentCalendarQuery());
+  return request(`/service-providers/${encodeURIComponent(providerId)}?${params.toString()}`);
+};
 
 // --- Messaging (one conversation per service request; the id IS the request ref "SR-0007") ---
 
@@ -578,7 +640,9 @@ export const notifyAdditionalParts = (jobId, { additionalCost, notes } = {}) =>
 // Price negotiations from customers (Active Jobs > Quotation) -> { quotations: [{ paymentRequestId, jobId,
 //   requestNumber, customerName, createdAt, category, distanceKm, originalAmount, proposedAmount,
 //   customerMessage, providerNotes }] }.
-export const getProviderJobQuotations = () => request('/provider/jobs/quotations');
+// Unsettled additional-parts requests and their customer negotiations, matching mobile Jobs.
+export const getProviderJobQuotations = () =>
+  request('/provider/jobs/quotations?includePaymentRequests=true');
 
 // Accept the customer's suggested amount: the additional payment becomes that amount -> { ok, status, amount }.
 export const acceptJobNegotiation = (jobId, paymentRequestId) =>

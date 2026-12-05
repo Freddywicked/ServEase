@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import ServiceProviderSidebar from '../components/ServiceProviderSidebar.jsx';
+import { openChat } from '../components/MessagingWidget.jsx';
 import {
   FilterDropdown,
   GRADIENT,
@@ -28,11 +29,11 @@ import pinIcon from '../assets/icon_pinloc.png';
 // GET /api/provider/jobs -> { jobs: [{ id, requestNumber, customerName, createdAt, category,
 //   status: 'Active' | 'Pending' | 'Done', aiSuggestion, aiConfidence,
 //   stages: ['Assessing', ...], stageOptions: [{ value, label }], serviceLocationType: 'home' | 'shop',
-//   currentStepLabel, paidTotal, finalPaymentPaid, remainingBalance }] }
-//   finalPaymentPaid (boolean) = the customer already paid the remaining balance / final payment.
-//   remainingBalance (number, optional) = the unpaid balance, shown on a "Pending Payment" card.
+// currentStepLabel, paidTotal, isPaid, finalAmount }] }
+//   isPaid (boolean) = the customer already paid the remaining balance / final payment.
+//   finalAmount (number) = the unpaid balance, shown on a "Pending Payment" card.
 //   A repair is COMPLETED when status is 'Done' or its current stage is the last stage (Completed).
-//   Completed + finalPaymentPaid  -> status "Completed" (no separate tab or section for it).
+//   Completed + isPaid             -> status "Completed" (no separate tab or section for it).
 //   Completed + NOT paid yet      -> stays in On-Going, badge "Completed and Pending Payment".
 //   The stage list depends on the request: Shop-based = Assessing / Repairing / Quality Checking /
 //   Completed, Home-based = Preparing / Service Provider is on the way / Arrived at the Customer's
@@ -88,7 +89,7 @@ const formatDateLabel = (iso) => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
-const toJobCard = (j) => {
+export const toJobCard = (j) => {
   const stages = Array.isArray(j.stages) ? j.stages : [];
   const stageOptions =
     Array.isArray(j.stageOptions) && j.stageOptions.length
@@ -99,8 +100,11 @@ const toJobCard = (j) => {
   // The repair itself is finished (last stage reached) ...
   const done = j.status === 'Done' || (currentStage != null && lastStage != null && sameText(currentStage, lastStage));
   // ... but it only counts as Completed once the customer paid the remaining balance.
-  const finalPaid = j.finalPaymentPaid === true;
-  const remainingBalance = Number(j.remainingBalance) > 0 ? Number(j.remainingBalance) : 0;
+  // The shared backend DTO calls these fields isPaid and finalAmount. Accept the older web
+  // names too, so a settled job never falls back to "Pending Payment" after its final payment.
+  const finalPaid = j.finalPaymentPaid === true || j.isPaid === true || j.status === 'Done';
+  const rawRemainingBalance = j.remainingBalance ?? j.finalAmount;
+  const remainingBalance = Number(rawRemainingBalance) > 0 ? Number(rawRemainingBalance) : 0;
   return {
     id: j.id,
     requestNumber: j.requestNumber || j.id,
@@ -132,9 +136,16 @@ const toQuotationCard = (q) => ({
   dateLabel: formatDateLabel(q.createdAt),
   category: q.category || '',
   distanceKm: q.distanceKm ?? null,
+  status: q.status || 'pending',
+  negotiationStatus: q.negotiationStatus || null,
+  statusLabel: q.statusLabel || 'Waiting for Customer',
+  amount: Number(q.amount ?? q.originalAmount ?? 0),
   originalAmount: q.originalAmount ?? null,
   proposedAmount: q.proposedAmount ?? null,
   customerMessage: q.customerMessage || '',
+  providerNotes: q.providerNotes || '',
+  canAnswerNegotiation:
+    q.status === 'pending' && q.negotiationStatus === 'requested',
 });
 
 // ----------------------------------------------------------------------------------------------
@@ -589,13 +600,17 @@ function JobCard({ job, onUpdate, onNotify }) {
   );
 }
 
-// Quotations section: the customer's counter-offer on an additional-parts request.
-function NegotiationCard({ quotation, busy, onAccept, onDecline }) {
-  const amount = quotation.proposedAmount ?? quotation.originalAmount;
+// Quotations section: unsettled additional-parts requests and customer counter-offers.
+function NegotiationCard({ quotation, busy, onAccept, onDecline, onMessage }) {
+  const negotiating = quotation.canAnswerNegotiation;
+  const awaitingPayment = quotation.status === 'approved';
+  const amount = negotiating
+    ? quotation.proposedAmount ?? quotation.originalAmount
+    : quotation.amount ?? quotation.originalAmount;
   return (
     <article className={`${CARD_BASE} pb-[24px] pt-[18px]`}>
-      <span className="absolute right-[26px] top-[20px] box-border flex h-[30px] w-[150px] items-center justify-center rounded-full border border-[#B1A8A8] bg-[#BB8157] font-[Quicksand] text-[14px] font-medium leading-[20px] text-white">
-        Price Negotiation
+      <span className="absolute right-[26px] top-[20px] box-border flex h-[30px] min-w-[150px] items-center justify-center rounded-full border border-[#B1A8A8] bg-[#BB8157] px-3 font-[Quicksand] text-[14px] font-medium leading-[20px] text-white">
+        {quotation.statusLabel}
       </span>
 
       <div className="px-[26px]">
@@ -613,9 +628,13 @@ function NegotiationCard({ quotation, busy, onAccept, onDecline }) {
 
       <div className="mt-[14px] flex flex-wrap items-end justify-between gap-3 px-[26px]">
         <p className="m-0 text-[14px] font-bold leading-[22px]">
-          The customer wants to revise the price with a suggested amount:
+          {negotiating
+            ? 'The customer wants to revise the price with a suggested amount:'
+            : awaitingPayment
+              ? 'The customer approved this request. Waiting for payment or Pay Later.'
+              : 'Additional parts payment request — waiting for the customer.'}
         </p>
-        {quotation.originalAmount != null && (
+        {negotiating && quotation.originalAmount != null && (
           <p className="m-0 text-[14px] font-normal leading-[22px]">
             Original request: ₱{formatPesos(quotation.originalAmount)}
           </p>
@@ -624,47 +643,54 @@ function NegotiationCard({ quotation, busy, onAccept, onDecline }) {
 
       <div className="mx-[26px] mt-[8px] box-border flex min-h-[76px] items-center justify-between gap-4 rounded-[10px] border border-[#B1A8A8] bg-[#FFFED3] px-[20px] py-3">
         <div className="min-w-0">
-          <p className="m-0 text-[15px] font-bold leading-[24px] text-[#BB8157]">Customer Message</p>
+          <p className="m-0 text-[15px] font-bold leading-[24px] text-[#BB8157]">
+            {negotiating ? 'Customer Message' : 'Request Details'}
+          </p>
           <p className="m-0 break-words text-[14px] font-normal leading-[22px] text-[#5B5959]">
-            {quotation.customerMessage || 'The customer did not leave a message.'}
+            {negotiating
+              ? quotation.customerMessage || 'The customer did not leave a message.'
+              : quotation.providerNotes || `Additional parts ₱${formatPesos(amount)}`}
           </p>
         </div>
         <div className="flex-none text-right">
           <p className="m-0 text-[20px] font-bold leading-[28px] text-[#292727]">₱ {formatPesos(amount)}</p>
-          <p className="m-0 text-[13px] font-normal leading-[20px]">due for approval</p>
+          <p className="m-0 text-[13px] font-normal leading-[20px]">
+            {negotiating ? 'suggested amount' : awaitingPayment ? 'awaiting payment' : 'due for approval'}
+          </p>
         </div>
       </div>
 
       <hr className="mx-[26px] mb-0 mt-[20px] border-0 border-t border-black/40" />
 
       <div className="mt-[20px] flex flex-wrap justify-end gap-4 px-[26px]">
-        <Link
-          to="/serviceprovider/messages"
-          state={{ requestId: quotation.requestNumber }}
-          className="box-border flex h-[48px] w-[140px] items-center justify-center rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] text-[14px] font-bold leading-[20px] text-[#414141] no-underline"
+        <button
+          type="button"
+          onClick={() => onMessage(quotation)}
+          disabled={busy}
+          className="box-border h-[48px] w-[140px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] text-[14px] font-bold leading-[20px] text-[#414141] disabled:cursor-not-allowed disabled:opacity-60"
         >
           Message
-        </Link>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onDecline(quotation)}
-          className={`box-border h-[48px] w-[140px] rounded-[10px] border border-[#B1A8A8] bg-[#C62828] p-0 text-[14px] font-bold leading-[20px] text-white ${
-            busy ? 'cursor-wait opacity-60' : 'cursor-pointer'
-          }`}
-        >
-          Decline
         </button>
-        <button
-          type="button"
-          disabled={busy || quotation.proposedAmount == null}
-          onClick={() => onAccept(quotation)}
-          className={`box-border h-[48px] w-[140px] rounded-[10px] border border-[#B1A8A8] bg-[#167713] p-0 text-[14px] font-bold leading-[20px] text-white ${
-            busy ? 'cursor-wait opacity-60' : 'cursor-pointer'
-          }`}
-        >
-          {busy ? 'Saving…' : 'Accept'}
-        </button>
+        {negotiating && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onDecline(quotation)}
+              className={`box-border h-[48px] w-[140px] rounded-[10px] border border-[#B1A8A8] bg-[#C62828] p-0 text-[14px] font-bold leading-[20px] text-white ${busy ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              disabled={busy || quotation.proposedAmount == null}
+              onClick={() => onAccept(quotation)}
+              className={`box-border h-[48px] w-[140px] rounded-[10px] border border-[#B1A8A8] bg-[#167713] p-0 text-[14px] font-bold leading-[20px] text-white ${busy ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}
+            >
+              {busy ? 'Saving…' : 'Accept'}
+            </button>
+          </>
+        )}
       </div>
     </article>
   );
@@ -948,11 +974,12 @@ export default function ActiveJobs() {
                     setDecisionError('');
                     setModal({ type: 'decline', quotation: q });
                   }}
+                  onMessage={(q) => openChat({ name: q.customerName, requestId: q.jobId })}
                 />
               ))}
               {visibleQuotations.length === 0 && (
                 <p className="m-0 py-10 font-[Roboto] text-[14px] text-[#817C7C]">
-                  No price negotiations from customers yet.
+                  No unsettled additional-payment requests or price negotiations.
                 </p>
               )}
             </>

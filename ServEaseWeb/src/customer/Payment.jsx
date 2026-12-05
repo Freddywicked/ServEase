@@ -46,6 +46,9 @@ const PAYMENT_METHODS = [
   { id: 'cash', label: 'Cash', logo: null, logoClass: '' },
 ];
 
+// Where each completed payment stage returns in Track Requests.
+const trackPathForStage = (stage) => `/customer/requests?tab=${stage === 'final' ? 'done' : 'ongoing'}`;
+
 // Where "Rate and Review" goes after a cash final payment (the Rating route in App.jsx).
 const rateAndReviewPath = (id) => `/customer/requests/${id}/review`;
 
@@ -326,13 +329,14 @@ export function PaymentReceiptModal({
   );
 }
 
-export default function Payment({ requestId, amount, paymentType, onBack, onContinue }) {
+export default function Payment({ requestId, amount, paymentType, paymentRequestId, onBack, onContinue }) {
   const navigate = useNavigate();
   const params = useParams();
   const { state } = useLocation();
 
   const resolvedRequestId = requestId ?? state?.requestId ?? params.requestId ?? null;
   const resolvedType = paymentType ?? state?.paymentType ?? 'initial';
+  const resolvedPaymentRequestId = paymentRequestId ?? state?.paymentRequestId ?? null;
 
   const [selectedMethod, setSelectedMethod] = useState(null);
   // The amount is read from the backend (payment-due); the router-state amount is
@@ -348,7 +352,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
   useEffect(() => {
     if (!resolvedRequestId) return undefined;
     let cancelled = false;
-    getPaymentDue(resolvedRequestId)
+    getPaymentDue(resolvedRequestId, { paymentRequestId: resolvedPaymentRequestId })
       .then((data) => {
         if (cancelled) return;
         if (Number.isFinite(Number(data?.total))) setRepairTotal(Number(data.total));
@@ -365,7 +369,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedRequestId, resolvedType]);
+  }, [resolvedRequestId, resolvedType, resolvedPaymentRequestId]);
 
   const handleBack = () => (onBack ? onBack() : navigate(-1));
 
@@ -392,12 +396,12 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
   // be paid twice; "Rate and Review" continues to the review of the finished request.
   const handleReceiptClose = () => {
     setReceipt(null);
-    navigate('/customer/requests');
+    navigate(trackPathForStage(resolvedType));
   };
   const handleReceiptPrimary = () => {
     setReceipt(null);
     if (resolvedType === 'final') navigate(rateAndReviewPath(resolvedRequestId));
-    else navigate('/customer/requests');
+    else navigate(trackPathForStage(resolvedType));
   };
 
   // Confirm the payment is recorded (dev mode pays instantly; PayMongo checkouts are
@@ -442,6 +446,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
           amount: dueAmount,
           method: 'cash',
           stage: 'final',
+          paymentRequestId: resolvedPaymentRequestId,
         });
         openReceipt(cashResult?.payment ?? cashResult, 'cash');
       } catch (err) {
@@ -459,6 +464,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
         amount: dueAmount,
         method: selectedMethod,
         stage: resolvedType,
+        paymentRequestId: resolvedPaymentRequestId,
       });
       if (result.checkoutUrl) {
         // PayMongo checkout page; it returns to {backend}/api/payments/return afterwards.
@@ -470,7 +476,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
         openReceipt(paidPayment, selectedMethod);
         setProcessing(false);
       } else {
-        navigate('/customer/requests');
+        navigate(trackPathForStage(resolvedType));
       }
     } catch (err) {
       setError(err.message || 'The payment could not be started. Please try again.');
@@ -495,7 +501,7 @@ export default function Payment({ requestId, amount, paymentType, onBack, onCont
             <ChevronLeft size={32} strokeWidth={2.5} color="#000" />
           </button>
           <h2 className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#292727]">
-            Request #{resolvedRequestId}
+            Request #{state?.requestNumber ?? resolvedRequestId}
           </h2>
         </div>
 

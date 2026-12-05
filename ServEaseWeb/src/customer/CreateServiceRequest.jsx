@@ -829,6 +829,10 @@ export default function CreateServiceRequest() {
       setError('Please describe the problem.');
       return;
     }
+    if (!appointment) {
+      setError('Please choose a preferred date and time.');
+      return;
+    }
     if (!serviceLocationType) {
       setError('Please choose a service location type (home-based or shop-based).');
       return;

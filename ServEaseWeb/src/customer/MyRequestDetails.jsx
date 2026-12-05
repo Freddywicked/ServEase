@@ -202,7 +202,7 @@ export default function MyRequestDetails() {
     setBusy(true);
     setActionError('');
     try {
-      await respondToQuotation(request.id, true);
+      await respondToQuotation(request.id, { approve: true });
       setModal('approve');
     } catch (err) {
       setActionError(err.message || 'Could not approve the quotation. Please try again.');
@@ -214,7 +214,13 @@ export default function MyRequestDetails() {
   const handleProceedToPayment = () => {
     setModal(null);
     navigate(`/customer/requests/${request.id}/payment`, {
-      state: { requestId: request.id, amount: request.quotation.initialAmount, paymentType: 'initial' },
+      state: {
+        requestId: request.id,
+        requestNumber: request.id,
+        providerName: request.providerName,
+        amount: request.quotation.initialAmount,
+        paymentType: 'initial',
+      },
     });
   };
 
@@ -224,10 +230,12 @@ export default function MyRequestDetails() {
   };
 
   const handleConfirmDecline = async () => {
+    const reason = rejectReason.trim();
+    if (!reason || busy) return;
     setBusy(true);
     setActionError('');
     try {
-      await respondToQuotation(request.id, false);
+      await respondToQuotation(request.id, { approve: false, reason });
       setModal(null);
       navigate('/customer/requests?tab=declined');
     } catch (err) {

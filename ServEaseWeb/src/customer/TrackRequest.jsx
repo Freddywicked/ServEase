@@ -4,8 +4,13 @@ import { Check, ChevronDown, Search, X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
 import { openChat } from '../components/MessagingWidget';
 import {
+  AdditionalPaymentChoiceModal,
+  RejectAdditionalPaymentModal,
+} from '../components/AdditionalPaymentModals';
+import {
   answerPaymentRequest,
   answerScheduleProposal,
+  deferPaymentRequest,
   getPaymentDue,
   getTrackingCards,
   negotiatePaymentRequest,
@@ -161,7 +166,7 @@ const mapTimeline = (steps, isPaid, locationType) =>
 
 // Turns one backend tracking card (see getTrackingCards in api/client.js) into the
 // shape the card components below render. `tab` is the group the card came from.
-const mapCard = (tab) => (card) => {
+export const mapCard = (tab) => (card) => {
   const base = {
     cardId: card.id, // unique per card (a request can have several cards)
     id: card.requestNumber || card.requestId,
@@ -211,6 +216,10 @@ const mapCard = (tab) => (card) => {
           paymentRequestId: card.paymentRequestId,
           amount: card.paymentAmount,
           note: card.paymentReason || '',
+          paymentStatus: card.paymentStatus || 'pending',
+          canNegotiate: card.canNegotiate !== false,
+          negotiationStatus: card.negotiationStatus || null,
+          proposedAmount: card.proposedAmount ?? null,
         },
       };
     case 'timeline':
@@ -220,7 +229,9 @@ const mapCard = (tab) => (card) => {
         badge: card.statusLabel || 'In progress',
         finalPayment: card.total,
         isPaid: false,
-        awaitingPayment: false,
+        initialPaymentPaid: card.initialPaymentPaid !== false,
+        awaitingPayment: card.initialPaymentPaid === false,
+        deferredAdditionalAmount: Number(card.deferredAdditionalAmount || 0),
         timeline: mapTimeline(card.timeline || [], false, base.locationType),
       };
     case 'completed': {
@@ -235,8 +246,10 @@ const mapCard = (tab) => (card) => {
         badge: isPaid ? 'Completed' : 'In progress',
         finalPayment: card.finalAmount,
         isPaid,
+        initialPaymentPaid: true,
         // A paid job never offers "Proceed to Payment" again.
         awaitingPayment: !isPaid,
+        deferredAdditionalAmount: Number(card.deferredAdditionalAmount || 0),
         timeline: mapTimeline(card.timeline || [], isPaid, base.locationType),
       };
     }
@@ -639,8 +652,18 @@ function ScheduleCard({ request, onAccept, onReject }) {
 }
 
 // "Active > On-going" — provider asks for an additional payment
-function AdditionalPaymentCard({ request, onApprove, onNegotiate, onDecline, onMessage }) {
+function AdditionalPaymentCard({
+  request,
+  onApprove,
+  onPayNow,
+  onPayLater,
+  onNegotiate,
+  onDecline,
+  onMessage,
+}) {
   const { additionalPayment } = request;
+  const awaitingPayment = additionalPayment.paymentStatus === 'approved';
+  const negotiationAnswered = ['accepted', 'rejected'].includes(additionalPayment.negotiationStatus);
   return (
     <CardShell padding="px-[22px] pb-3 pt-[10px]">
       <div className="flex items-start justify-between gap-3">
@@ -656,7 +679,7 @@ function AdditionalPaymentCard({ request, onApprove, onNegotiate, onDecline, onM
       <div className="mt-[6px] box-border flex items-center justify-between gap-4 rounded-[10px] border border-[#B1A8A8] bg-[#FFFED3] px-3 py-2">
         <div className="min-w-0">
           <p className="m-0 font-[Inter] text-[12px] font-bold leading-[20px] text-[#BB8157]">
-            Additional payment needed
+            {awaitingPayment ? 'Additional payment approved' : 'Additional payment needed'}
           </p>
           <p className="m-0 font-[Inter] text-[10px] leading-[17px] text-[#292727]">
             {additionalPayment.note}
@@ -667,15 +690,31 @@ function AdditionalPaymentCard({ request, onApprove, onNegotiate, onDecline, onM
             ₱ {Number(additionalPayment.amount || 0).toLocaleString('en-PH')}
           </p>
           <p className="m-0 font-[Inter] text-[10px] leading-[17px] text-[#292727]">
-            due for approval
+            {awaitingPayment ? 'awaiting payment' : 'due for approval'}
           </p>
         </div>
       </div>
+      {negotiationAnswered && (
+        <p className="m-0 mt-2 font-[Inter] text-[12px] font-bold text-[#5B5959]">
+          Negotiation {additionalPayment.negotiationStatus === 'accepted' ? 'approved' : 'declined'} by the service provider.
+        </p>
+      )}
 
-      <div className="mt-[10px] flex justify-end gap-[9px]">
-        <ActionButton tone="approve" onClick={onApprove}>Approve</ActionButton>
-        <ActionButton tone="negotiate" onClick={onNegotiate}>Negotiate</ActionButton>
-        <ActionButton tone="decline" onClick={onDecline}>Decline</ActionButton>
+      <div className="mt-[10px] flex flex-wrap justify-end gap-[9px]">
+        {awaitingPayment ? (
+          <>
+            <ActionButton tone="approve" onClick={onPayNow}>Pay Now</ActionButton>
+            <ActionButton tone="negotiate" onClick={onPayLater}>Pay Later</ActionButton>
+          </>
+        ) : (
+          <>
+            <ActionButton tone="approve" onClick={onApprove}>Approve</ActionButton>
+            {additionalPayment.canNegotiate && !negotiationAnswered && (
+              <ActionButton tone="negotiate" onClick={onNegotiate}>Negotiate</ActionButton>
+            )}
+            <ActionButton tone="decline" onClick={onDecline}>Decline</ActionButton>
+          </>
+        )}
       </div>
 
       <Divider className="mt-3" />
@@ -701,11 +740,18 @@ function ProgressCard({ request, onPayFinal, onView, onMessage }) {
       </div>
 
       <Timeline steps={request.timeline} />
+      {request.deferredAdditionalAmount > 0 && (
+        <p className="m-0 mt-2 font-[Inter] text-[12px] leading-[18px] text-[#5B5959]">
+          ₱{formatAmount(request.deferredAdditionalAmount)} additional payment will be added to your final payment.
+        </p>
+      )}
 
       <Divider />
-      <div className="mt-[10px] flex justify-end gap-2">
+      <div className="mt-[10px] flex flex-wrap justify-end gap-2">
         {request.awaitingPayment && (
-          <OutlineButton onClick={onPayFinal}>Proceed to Payment</OutlineButton>
+          <OutlineButton onClick={onPayFinal}>
+            {request.initialPaymentPaid === false ? 'Pay Initial Payment' : 'Proceed to Payment'}
+          </OutlineButton>
         )}
         <GradientButton onClick={onView}>View</GradientButton>
         <OutlineButton onClick={onMessage} className="!h-[30px] !w-[110px]">
@@ -908,6 +954,9 @@ export default function TrackRequest() {
   const [notice, setNotice] = useState(null); // { tone: 'success' | 'info', text }
   const [busyCardId, setBusyCardId] = useState(null); // card with an action in flight
   const [negotiating, setNegotiating] = useState(null); // request shown in the Negotiate modal
+  const [paymentChoice, setPaymentChoice] = useState(null); // pending extra awaiting Pay Now / Pay Later
+  const [rejectingPayment, setRejectingPayment] = useState(null); // extra being declined with a reason
+  const [decisionError, setDecisionError] = useState('');
   const loadSeq = useRef(0);
 
   // GET /api/service-requests/tracking — one call fills every group. Resolves the regrouped
@@ -958,11 +1007,17 @@ export default function TrackRequest() {
   // without a reload. Paused while the tab is hidden, a modal is open or an action is running.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible' || negotiating || busyCardId) return;
+      if (
+        document.visibilityState !== 'visible' ||
+        negotiating ||
+        paymentChoice ||
+        rejectingPayment ||
+        busyCardId
+      ) return;
       load();
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [load, negotiating, busyCardId]);
+  }, [load, negotiating, paymentChoice, rejectingPayment, busyCardId]);
 
   // Back from the PayMongo checkout: /customer/requests?payment=success|cancelled&tab=...
   // The server confirms the payment with PayMongo while building the cards; if a card still
@@ -1035,11 +1090,11 @@ export default function TrackRequest() {
 
   // Payment screen. The amount is re-read from the server first: if nothing is due any more
   // (the payment already went through) the card is refreshed instead of opening a second payment.
-  const goToPayment = async (request, paymentType) => {
+  const goToPayment = async (request, paymentType, { paymentRequestId } = {}) => {
     setError('');
     setBusyCardId(request.cardId);
     try {
-      const due = await getPaymentDue(request.id);
+      const due = await getPaymentDue(request.id, { paymentRequestId });
       const amount = Number(due?.due?.[paymentType] ?? 0);
       if (!(amount > 0)) {
         setNotice({ tone: 'success', text: `Request #${request.id} has no balance left to pay.` });
@@ -1047,7 +1102,14 @@ export default function TrackRequest() {
         return;
       }
       navigate(`/customer/requests/${request.id}/payment`, {
-        state: { requestId: request.id, amount, paymentType },
+        state: {
+          requestId: request.id,
+          requestNumber: request.id,
+          providerName: request.providerName,
+          amount,
+          paymentType,
+          paymentRequestId,
+        },
       });
     } catch (err) {
       setError(err.message || 'Could not open the payment. Please try again.');
@@ -1082,28 +1144,88 @@ export default function TrackRequest() {
       'Could not send your answer. Please try again.'
     );
 
-  const handleAdditionalPayment = (request, approved) =>
-    runCardAction(
+  const runPaymentDecision = async (request, action, failMessage) => {
+    if (busyCardId) return;
+    setError('');
+    setDecisionError('');
+    setBusyCardId(request.cardId);
+    try {
+      await action();
+    } catch (err) {
+      setDecisionError(err.message || failMessage);
+    } finally {
+      setBusyCardId(null);
+    }
+  };
+
+  const openPaymentChoice = (request) => {
+    setDecisionError('');
+    setPaymentChoice(request);
+  };
+
+  const openPaymentRejection = (request) => {
+    setDecisionError('');
+    setRejectingPayment(request);
+  };
+
+  const handlePayAdditionalNow = (request) =>
+    runPaymentDecision(
+      request,
+      async () => {
+        const { paymentRequestId, paymentStatus } = request.additionalPayment;
+        // Returning from checkout must not approve an already-approved request a second time.
+        if (paymentStatus !== 'approved') {
+          await answerPaymentRequest(request.id, paymentRequestId, 'approve');
+        }
+        setPaymentChoice(null);
+        navigate(`/customer/requests/${request.id}/payment`, {
+          state: {
+            requestId: request.id,
+            requestNumber: request.id,
+            providerName: request.providerName,
+            amount: request.additionalPayment.amount,
+            paymentType: 'additional',
+            paymentRequestId,
+          },
+        });
+      },
+      'Could not confirm the additional payment. Please try again.'
+    );
+
+  const handlePayAdditionalLater = (request) =>
+    runPaymentDecision(
+      request,
+      async () => {
+        await deferPaymentRequest(request.id, request.additionalPayment.paymentRequestId);
+        setPaymentChoice(null);
+        setNotice({
+          tone: 'success',
+          text: 'The additional payment will be included in your final payment.',
+        });
+        await load();
+      },
+      'Could not confirm Pay Later. Please try again.'
+    );
+
+  const handleRejectAdditionalPayment = (reason) => {
+    const request = rejectingPayment;
+    if (!request || !reason) return;
+    return runPaymentDecision(
       request,
       async () => {
         await answerPaymentRequest(
           request.id,
           request.additionalPayment.paymentRequestId,
-          approved ? 'approve' : 'reject'
+          'reject',
+          { reason }
         );
-        if (approved) {
-          // The Payment screen re-computes the exact amount due from the backend.
-          const due = await getPaymentDue(request.id);
-          const amount = Number(due?.due?.additional ?? request.additionalPayment.amount ?? 0);
-          navigate(`/customer/requests/${request.id}/payment`, {
-            state: { requestId: request.id, amount, paymentType: 'additional' },
-          });
-        } else {
-          await load();
-        }
+        setRejectingPayment(null);
+        setNotice({ tone: 'success', text: 'Your rejection and reason were sent to the service provider.' });
+        await load();
       },
-      'Could not send your answer. Please try again.'
+      'Could not reject the additional payment. Please try again.'
     );
+  };
 
   const handleMessage = (request) => {
     // Opens the chat popup (bottom-right) on this request's conversation.
@@ -1143,9 +1265,11 @@ export default function TrackRequest() {
       return (
         <AdditionalPaymentCard
           request={request}
-          onApprove={() => handleAdditionalPayment(request, true)}
+          onApprove={() => openPaymentChoice(request)}
+          onPayNow={() => handlePayAdditionalNow(request)}
+          onPayLater={() => handlePayAdditionalLater(request)}
           onNegotiate={() => setNegotiating(request)}
-          onDecline={() => handleAdditionalPayment(request, false)}
+          onDecline={() => openPaymentRejection(request)}
           onMessage={() => handleMessage(request)}
         />
       );
@@ -1154,7 +1278,7 @@ export default function TrackRequest() {
       return (
         <ProgressCard
           request={request}
-          onPayFinal={() => goToPayment(request, 'final')}
+          onPayFinal={() => goToPayment(request, request.initialPaymentPaid === false ? 'initial' : 'final')}
           onView={() => navigate(`/customer/requests/${request.id}/repair-details`)}
           onMessage={() => handleMessage(request)}
         />
@@ -1267,6 +1391,11 @@ export default function TrackRequest() {
                 {error}
               </p>
             )}
+            {decisionError && !paymentChoice && !rejectingPayment && (
+              <p role="alert" className="m-0 mt-4 font-[Inter] text-[13px] text-[#B91C1C]">
+                {decisionError}
+              </p>
+            )}
 
             <div className="mt-[29px] flex flex-col gap-3">
               {loading ? (
@@ -1300,6 +1429,29 @@ export default function TrackRequest() {
           request={negotiating}
           onClose={() => setNegotiating(null)}
           onSubmit={sendNegotiation}
+        />
+      )}
+      {paymentChoice && (
+        <AdditionalPaymentChoiceModal
+          request={paymentChoice}
+          busy={busyCardId === paymentChoice.cardId}
+          error={decisionError}
+          onClose={() => {
+            if (!busyCardId) setPaymentChoice(null);
+          }}
+          onPayNow={() => handlePayAdditionalNow(paymentChoice)}
+          onPayLater={() => handlePayAdditionalLater(paymentChoice)}
+        />
+      )}
+      {rejectingPayment && (
+        <RejectAdditionalPaymentModal
+          request={rejectingPayment}
+          busy={busyCardId === rejectingPayment.cardId}
+          error={decisionError}
+          onClose={() => {
+            if (!busyCardId) setRejectingPayment(null);
+          }}
+          onConfirm={handleRejectAdditionalPayment}
         />
       )}
     </CustomerSidebar>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import ServiceProviderSidebar from '../components/ServiceProviderSidebar.jsx';
 import RatingSummary, { buildRatingCounts } from '../components/RatingsSummary.jsx';
@@ -48,58 +48,89 @@ function ReviewCard({ review }) {
   );
 }
 
+const PAGE_SIZE = 10;
+
+const toReviewCard = (r, i) => ({
+  id: r.id ?? `${r.created_at ?? ''}-${i}`,
+  reviewerName: r.reviewer_name || r.reviewerName || 'Customer',
+  rating: Math.min(5, Math.max(0, Math.round(Number(r.rating)) || 0)),
+  serviceAvailed: r.service_availed || r.serviceAvailed || 'Service',
+  comment: r.comment ?? r.review ?? '',
+  createdAt: r.created_at ?? r.createdAt ?? null,
+});
+
 export default function ProviderReviews() {
   const { user, loading } = useAuth();
-  const [feedback, setFeedback] = useState({ rating: 0, reviewCount: 0, counts: null, reviews: [] });
+  const [summary, setSummary] = useState({ rating: 0, reviewCount: 0, counts: null });
+  const [reviews, setReviews] = useState([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [fetching, setFetching] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
 
-  // Ratings + reviews customers submitted for this provider. Same endpoint the customer-side
-  // ServiceProviderDetails.jsx uses, called with this provider's own id. It must return:
-  //   provider: {
-  //     rating, reviewCount,
-  //     ratingBreakdown: { "5": n, ..., "1": n },        // optional, derived from reviews if absent
-  //     reviews: [{ id, reviewerName (masked), rating, serviceAvailed, comment, createdAt }],
-  //   }
-  // and, for this screen, ALL of the provider's reviews (not only the few shown to customers).
+  // Same endpoints as the mobile Ratings & Reviews screen:
+  //   GET /api/providers/me/reviews/summary -> { average, total, distribution }
+  //   GET /api/providers/me/reviews?rating=&page=&limit= -> { reviews, has_more }
+  // The summary always covers every review; the list is paged and filtered by the backend.
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
     api
-      .getServiceProviderDetails(user.user_id)
+      .getMyReviewSummary()
       .then((data) => {
         if (cancelled) return;
-        const p = data.provider || {};
-        const reviews = (p.reviews || [])
-          .map((r, i) => ({
-            id: r.id ?? i,
-            reviewerName: r.reviewerName || 'Customer',
-            rating: Math.min(5, Math.max(0, Math.round(Number(r.rating)) || 0)),
-            serviceAvailed: r.serviceAvailed || 'Service',
-            comment: r.comment ?? r.review ?? '',
-            createdAt: r.createdAt ?? r.created_at ?? r.date ?? null,
-          }))
-          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-        setFeedback({
-          rating: p.rating ?? 0,
-          reviewCount: p.reviewCount ?? reviews.length,
-          counts: buildRatingCounts({ ...p, reviews }),
-          reviews,
+        setSummary({
+          rating: Number(data?.average) || 0,
+          reviewCount: Number(data?.total) || 0,
+          counts: buildRatingCounts({ ratingBreakdown: data?.distribution }),
         });
       })
-      .catch(() => {}) // no reviews yet / not found — the empty state stays
-      .finally(() => {
-        if (!cancelled) setFetching(false);
+      .catch(() => {
+        if (!cancelled) setError('Unable to load ratings. Please try again.');
       });
     return () => {
       cancelled = true;
     };
   }, [user]);
 
-  const visibleReviews = useMemo(
-    () => (filter === 'all' ? feedback.reviews : feedback.reviews.filter((review) => review.rating === filter)),
-    [feedback.reviews, filter]
-  );
+  const loadReviews = useCallback(async (key, nextPage, isCancelled = () => false) => {
+    if (nextPage === 1) setFetching(true);
+    else setLoadingMore(true);
+    try {
+      const data = await api.getMyReviews({
+        rating: key === 'all' ? null : key,
+        page: nextPage,
+        limit: PAGE_SIZE,
+      });
+      if (isCancelled()) return;
+      const next = (data?.reviews || []).map(toReviewCard);
+      setReviews((current) => (nextPage === 1 ? next : [...current, ...next]));
+      setPage(nextPage);
+      setHasMore(Boolean(data?.has_more));
+      setError('');
+    } catch {
+      if (!isCancelled()) setError('Unable to load reviews. Please try again.');
+    } finally {
+      if (!isCancelled()) {
+        setFetching(false);
+        setLoadingMore(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    loadReviews(filter, 1, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, filter, loadReviews]);
+
+  const visibleReviews = reviews;
+  const feedback = summary;
 
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
@@ -141,10 +172,19 @@ export default function ProviderReviews() {
             <p className="m-0 font-[Roboto] text-[13px] text-[#817C7C]">
               {fetching
                 ? 'Loading reviews…'
-                : filter === 'all'
-                  ? 'No reviews yet.'
-                  : `No ${filter}-star reviews.`}
+                : error ||
+                  (filter === 'all' ? 'No reviews yet.' : `No ${filter}-star reviews.`)}
             </p>
+          )}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => loadReviews(filter, page + 1)}
+              disabled={loadingMore}
+              className="mt-2 box-border h-[32px] w-[140px] cursor-pointer self-center rounded-[16px] border border-[#183468] bg-white font-[Roboto] text-[12px] font-medium text-[#183468] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
           )}
         </div>
       </div>
