@@ -13,9 +13,11 @@ import ExitRequestControl from '../components/ExitRequestControl.jsx';
 import {
   createServiceRequest,
   getAppointmentSlots,
+  getDraftProvider,
   getServiceRequestOptions,
   setDraftRequestId,
 } from '../api/client';
+import { categoriesForProvider, preselectedCategoryForProvider, providerCategories } from '../../utils/providerRequest';
 import calendarIcon from '../assets/icon_calendar.png';
 import photoIcon from '../assets/icon_photo.png';
 
@@ -620,6 +622,7 @@ const SECTION_HEADING = 'm-0 mb-3 font-[Roboto] text-[18px] font-semibold text-[
 export default function CreateServiceRequest() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const [selectedProvider] = useState(() => getDraftProvider());
 
   const [category, setCategory] = useState(null);
   const [description, setDescription] = useState('');
@@ -651,8 +654,9 @@ export default function CreateServiceRequest() {
         const hasRange = Number.isFinite(minKm) && Number.isFinite(maxKm) && maxKm > minKm;
         const c = data?.defaultMapCenter;
         const hasCenter = c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+        const loadedCategories = (data?.categories ?? []).map(toOption);
         setOptions({
-          categories: (data?.categories ?? []).map(toOption),
+          categories: loadedCategories,
           locationTypes: (data?.locationTypes ?? []).map(toOption),
           timeSlots: data?.timeSlots ?? [],
           radiusRange: hasRange ? { min: minKm, max: maxKm } : null,
@@ -660,6 +664,9 @@ export default function CreateServiceRequest() {
           uploadLimits: { ...FALLBACK_UPLOAD_LIMITS, ...(data?.uploadLimits || {}) },
           appointmentHours: parseAppointmentHours(data?.appointmentHours),
         });
+        if (selectedProvider) {
+          setCategory(preselectedCategoryForProvider(loadedCategories, selectedProvider));
+        }
         if (hasRange) {
           setSearchRadiusKm(
             Number.isFinite(defaultKm) ? Math.min(maxKm, Math.max(minKm, defaultKm)) : minKm
@@ -673,7 +680,7 @@ export default function CreateServiceRequest() {
     return () => {
       cancelled = true;
     };
-  }, [optionsReload]);
+  }, [optionsReload, selectedProvider]);
 
   // Device geolocation (the customer can then fine-tune it on the map). The coordinates and the
   // search radius are sent with the request when the customer presses Next.
@@ -806,9 +813,16 @@ export default function CreateServiceRequest() {
 
   // Creates the draft request on the backend (POST /api/service-requests), remembers its id for the
   // next steps of the flow (AI diagnosis -> choose provider -> submit), then continues.
+  const categoryOptions = categoriesForProvider(options?.categories ?? [], selectedProvider);
+  const selectedProviderCategoryCount = providerCategories(selectedProvider).length;
+
   const handleNext = async () => {
     if (!category) {
       setError('Please pick a category.');
+      return;
+    }
+    if (selectedProvider && !categoryOptions.some((option) => option.value === category)) {
+      setError("Please choose one of this service provider's categories.");
       return;
     }
     if (!description.trim()) {
@@ -868,6 +882,11 @@ export default function CreateServiceRequest() {
         </p>
 
         <h3 className={SECTION_HEADING}>Category</h3>
+        {selectedProviderCategoryCount > 1 && (
+          <p className="m-0 mb-4 font-[Roboto] text-[14px] leading-[18px] text-[#1B2A8C]">
+            The service provider you selected has {selectedProviderCategoryCount} service categories. Please select one.
+          </p>
+        )}
         {optionsStatus === 'loading' && (
           <p className="m-0 mb-8 font-[Roboto] text-[14px] text-[#817C7C]">Loading categories…</p>
         )}
@@ -885,12 +904,14 @@ export default function CreateServiceRequest() {
             </button>
           </div>
         )}
-        {optionsStatus === 'done' && options.categories.length === 0 && (
-          <p className="m-0 mb-8 font-[Roboto] text-[14px] text-[#817C7C]">No categories available.</p>
+        {optionsStatus === 'done' && categoryOptions.length === 0 && (
+          <p className="m-0 mb-8 font-[Roboto] text-[14px] text-[#817C7C]">
+            {selectedProvider ? "This service provider's categories could not be loaded." : 'No categories available.'}
+          </p>
         )}
-        {optionsStatus === 'done' && options.categories.length > 0 && (
+        {optionsStatus === 'done' && categoryOptions.length > 0 && (
           <div className="mb-8 flex flex-wrap justify-center gap-x-[33px] gap-y-4">
-            {options.categories.map((c) => {
+            {categoryOptions.map((c) => {
               const active = c.value === category;
               return (
                 <button

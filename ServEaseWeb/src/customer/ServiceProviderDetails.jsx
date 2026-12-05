@@ -7,6 +7,7 @@ import {
   clearDraftRequestId,
   getDraftRequestId,
   getServiceProviderDetails,
+  setDraftProvider,
   submitServiceRequest,
 } from '../api/client';
 
@@ -50,6 +51,7 @@ const toProviderView = (p) => ({
   available: Boolean(p.available),
   yearsExperience: p.experienceYears ?? p.yearsOfExperience ?? 0,
   specialities: p.specialities || '',
+  categories: Array.isArray(p.categories) ? p.categories : [],
   location: [resolveLocation(p), formatDistance(p.distanceKm)].filter(Boolean).join(' · '),
   availability: p.availabilitySchedule || (p.offersHomeServices ? 'Offers home services' : ''),
   positiveFeedbackPercent: p.positiveFeedbackPercent,
@@ -125,8 +127,12 @@ export default function ServiceProviderDetails() {
   // If a draft request is in progress (the customer came from the create-request
   // flow), submit it to this provider; otherwise start a new request first.
   const handleChoose = async () => {
+    if (busy || !provider.available) return;
     const draftId = getDraftRequestId();
     if (!draftId) {
+      // Carry the backend provider identity and categories through every request step.
+      clearDraftRequestId();
+      setDraftProvider(provider);
       navigate('/customer/requests/new');
       return;
     }
@@ -284,8 +290,13 @@ export default function ServiceProviderDetails() {
               </p>
             )}
             <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-center sm:gap-[29px]">
-              <button type="button" onClick={handleChoose} disabled={busy} className={CTA_CLASS}>
-                {busy ? 'Sending…' : 'Choose this Service Provider'}
+              <button
+                type="button"
+                onClick={handleChoose}
+                disabled={busy || !provider.available}
+                className={CTA_CLASS}
+              >
+                {busy ? 'Sending…' : provider.available ? 'Choose this Service Provider' : 'Service Provider Unavailable'}
               </button>
               <button type="button" onClick={handleMessage} className={CTA_CLASS}>
                 Message

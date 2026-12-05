@@ -323,14 +323,45 @@ export const submitServiceRequest = (requestId, providerIds) =>
     body: { providerIds },
   });
 
-// --- Draft request id ---
+// --- Draft request id and preselected provider ---
 // The create-request flow spans several routes (CreateServiceRequest -> AIDiagnosis_Skip ->
-// AIResult -> RecommendServiceProvider -> SubmitServiceRequest). The draft's id (e.g. "SR-0007")
-// is kept here between steps. sessionStorage survives a page refresh but not a new tab.
+// AIResult -> RecommendServiceProvider -> SubmitServiceRequest). sessionStorage survives a
+// page refresh but not a new tab, and keeps the selected provider with its draft.
 const DRAFT_REQUEST_KEY = 'draftRequestId';
+const DRAFT_PROVIDER_KEY = 'draftServiceProvider';
 export const setDraftRequestId = (id) => sessionStorage.setItem(DRAFT_REQUEST_KEY, id);
 export const getDraftRequestId = () => sessionStorage.getItem(DRAFT_REQUEST_KEY);
-export const clearDraftRequestId = () => sessionStorage.removeItem(DRAFT_REQUEST_KEY);
+export const setDraftProvider = (provider) =>
+  sessionStorage.setItem(
+    DRAFT_PROVIDER_KEY,
+    JSON.stringify({
+      id: provider.id,
+      name: provider.name,
+      categories: Array.isArray(provider.categories) ? provider.categories : [],
+    })
+  );
+export const getDraftProvider = () => {
+  try {
+    const provider = JSON.parse(sessionStorage.getItem(DRAFT_PROVIDER_KEY) || 'null');
+    return provider?.id ? provider : null;
+  } catch {
+    sessionStorage.removeItem(DRAFT_PROVIDER_KEY);
+    return null;
+  }
+};
+export const clearDraftProvider = () => sessionStorage.removeItem(DRAFT_PROVIDER_KEY);
+export const clearDraftRequestId = () => {
+  sessionStorage.removeItem(DRAFT_REQUEST_KEY);
+  clearDraftProvider();
+};
+
+// Shared by Skip AI and AI Result when the customer chose a provider before creating the draft.
+export const submitDraftToSelectedProvider = async (requestId) => {
+  const provider = getDraftProvider();
+  if (!provider?.id) throw new Error('Choose a service provider before submitting this request.');
+  await submitServiceRequest(requestId, [provider.id]);
+  return provider;
+};
 
 // --- Service requests: provider side (backend: /api/providers/requests) ---
 

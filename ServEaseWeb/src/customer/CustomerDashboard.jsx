@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import { useAuth } from '../context/auth_context';
-import { getCustomerHistory, getTrackingCards } from '../api/client';
+import { clearDraftRequestId, getCustomerHistory, getTrackingCards } from '../api/client';
 
 // "Mark Frederick Cerillo" -> "MC"
 const getInitials = (name = '') => {
@@ -179,6 +179,7 @@ export default function CustomerDashboard() {
 
         <Link
           to="/customer/requests/new"
+          onClick={clearDraftRequestId}
           className="box-border flex h-[46px] w-full items-center justify-center rounded-lg border border-black/30 bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-[Quicksand] text-[16px] font-bold leading-[23px] text-[#D9D9D9] no-underline"
         >
           Create New Request

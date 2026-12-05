@@ -4,9 +4,11 @@ import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import ExitRequestControl from '../components/ExitRequestControl.jsx';
 import {
   clearDraftRequestId,
+  getDraftProvider,
   getDraftRequestId,
   resolveServiceRequest,
   runAiDiagnosis,
+  submitDraftToSelectedProvider,
 } from '../api/client';
 import loadingIcon from '../assets/icon_loading.png';
 
@@ -37,10 +39,12 @@ function StepProgress({ activeStep, totalSteps = 4 }) {
 export default function AIResult() {
   const navigate = useNavigate();
   const requestId = getDraftRequestId(); // saved by CreateServiceRequest.jsx
+  const selectedProvider = getDraftProvider();
 
   const [status, setStatus] = useState('loading'); // 'loading' | 'done' | 'error'
   const [diagnosis, setDiagnosis] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [busyAction, setBusyAction] = useState(null); // null | 'solved' | 'provider'
 
   // Runs the AI diagnosis on the backend (POST /api/service-requests/:id/ai-diagnosis).
   // Response: { diagnosis: { probableCause, confidencePercent, relatedChecks, troubleshootingSuggestions } }
@@ -65,6 +69,8 @@ export default function AIResult() {
   if (!requestId) return <Navigate to="/customer/requests/new" replace />;
 
   const handleSolved = async () => {
+    if (busyAction) return;
+    setBusyAction('solved');
     setActionError('');
     try {
       await resolveServiceRequest(requestId);
@@ -72,11 +78,31 @@ export default function AIResult() {
       navigate('/customer/dashboard');
     } catch (err) {
       setActionError(err.message || "Couldn't close this request. Please try again.");
+      setBusyAction(null);
     }
   };
 
-  // The provider will see this diagnosis together with the request, so nothing needs to be carried along.
-  const handleFindProviders = () => navigate('/customer/requests/new/recommend-providers');
+  // A preselected provider receives the saved draft directly; otherwise retain provider discovery.
+  const handleProviderAction = async () => {
+    if (busyAction) return;
+    if (!selectedProvider) {
+      navigate('/customer/requests/new/recommend-providers');
+      return;
+    }
+
+    setBusyAction('provider');
+    setActionError('');
+    try {
+      const provider = await submitDraftToSelectedProvider(requestId);
+      clearDraftRequestId();
+      navigate('/customer/requests/new/request-submitted', {
+        state: { requestId, providers: [{ id: provider.id, name: provider.name }] },
+      });
+    } catch (err) {
+      setActionError(err.message || 'Could not submit the request. Please try again.');
+      setBusyAction(null);
+    }
+  };
 
   return (
     <CustomerSidebar>
@@ -176,16 +202,22 @@ export default function AIResult() {
               <button
                 type="button"
                 onClick={handleSolved}
-                className="box-border flex h-[44px] flex-1 min-w-[160px] cursor-pointer items-center justify-center rounded-lg bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-[Quicksand] text-[14px] font-bold text-white"
+                disabled={Boolean(busyAction)}
+                className="box-border flex h-[44px] flex-1 min-w-[160px] cursor-pointer items-center justify-center rounded-lg bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-[Quicksand] text-[14px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Yes, solved
+                {busyAction === 'solved' ? 'Saving…' : 'Yes, solved'}
               </button>
               <button
                 type="button"
-                onClick={handleFindProviders}
-                className="box-border flex h-[44px] flex-1 min-w-[160px] cursor-pointer items-center justify-center rounded-lg bg-gradient-to-r from-[#005FCA] to-[#04A5A5] font-[Quicksand] text-[14px] font-bold text-white"
+                onClick={handleProviderAction}
+                disabled={Boolean(busyAction)}
+                className="box-border flex h-[44px] flex-1 min-w-[160px] cursor-pointer items-center justify-center rounded-lg bg-gradient-to-r from-[#005FCA] to-[#04A5A5] px-3 font-[Quicksand] text-[14px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Find Service Providers
+                {busyAction === 'provider'
+                  ? 'Submitting…'
+                  : selectedProvider
+                    ? `Submit request to ${selectedProvider.name}`
+                    : 'Find Service Providers'}
               </button>
             </div>
             {actionError && (

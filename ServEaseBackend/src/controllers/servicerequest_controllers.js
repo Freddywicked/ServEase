@@ -868,6 +868,21 @@ const submit = asyncHandler(async (req, res) => {
   const found = await Promise.all(providerIds.map((id) => Provider.findByUserId(id)));
   if (found.some((p) => !p)) throw new ApiError(404, 'Service provider not found');
 
+  // Direct-provider web submissions bypass the recommendation list. Recheck the saved
+  // appointment here so a provider who became unavailable cannot receive the request.
+  const scheduledDate = toIsoDateOrNull(row.date);
+  if (scheduledDate) {
+    const blocked = await unavailableForSchedule(providerIds, scheduledDate, to24hSlot(row.time));
+    if (blocked.size > 0) {
+      throw new ApiError(
+        409,
+        providerIds.length === 1
+          ? 'This service provider is unavailable on the selected schedule'
+          : 'One or more selected service providers are unavailable on the selected schedule'
+      );
+    }
+  }
+
   await Request.addRecipients(row.request_id, providerIds);
   const updated = await Request.update(row.request_number, { request_status: 'Pending' });
   // Instant in-app notification + push for each chosen provider (see Notifications.jsx).

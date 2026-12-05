@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import ExitRequestControl from '../components/ExitRequestControl.jsx';
-import { getDraftRequestId, skipAiDiagnosis } from '../api/client';
+import {
+  clearDraftRequestId,
+  getDraftProvider,
+  getDraftRequestId,
+  skipAiDiagnosis,
+  submitDraftToSelectedProvider,
+} from '../api/client';
 
 function ChoiceButton({ label, onClick, disabled = false }) {
   return (
@@ -44,6 +50,7 @@ function StepProgress({ activeStep, totalSteps = 4 }) {
 export default function AIDiagnosis_Skip() {
   const navigate = useNavigate();
   const requestId = getDraftRequestId(); // saved by CreateServiceRequest.jsx
+  const selectedProvider = getDraftProvider();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -54,14 +61,22 @@ export default function AIDiagnosis_Skip() {
   const handleUseAI = () => navigate('/customer/requests/new/ai-result');
 
   const handleSkip = async () => {
+    if (isBusy) return;
     setIsBusy(true);
     setError('');
     try {
       await skipAiDiagnosis(requestId);
+      if (selectedProvider) {
+        const provider = await submitDraftToSelectedProvider(requestId);
+        clearDraftRequestId();
+        navigate('/customer/requests/new/request-submitted', {
+          state: { requestId, providers: [{ id: provider.id, name: provider.name }] },
+        });
+        return;
+      }
       navigate('/customer/requests/new/recommend-providers');
     } catch (err) {
       setError(err.message || "Couldn't continue. Please try again.");
-    } finally {
       setIsBusy(false);
     }
   };
@@ -84,7 +99,17 @@ export default function AIDiagnosis_Skip() {
 
         <div className="flex flex-col items-center gap-4">
           <ChoiceButton label="Use AI Diagnosis" onClick={handleUseAI} disabled={isBusy} />
-          <ChoiceButton label="Skip AI and Find Service Providers" onClick={handleSkip} disabled={isBusy} />
+          <ChoiceButton
+            label={
+              isBusy && selectedProvider
+                ? 'Submitting…'
+                : selectedProvider
+                  ? `Skip AI and Submit request to ${selectedProvider.name}`
+                  : 'Skip AI and Find Service Providers'
+            }
+            onClick={handleSkip}
+            disabled={isBusy}
+          />
         </div>
         {error && (
           <p role="alert" className="m-0 mt-4 text-center font-[Roboto] text-[13px] text-[#B91C1C]">
