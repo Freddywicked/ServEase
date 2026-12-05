@@ -11,6 +11,7 @@ import {
 import {
   getProviderAvailability,
   getProviderDashboard,
+  getProviderEarnings,
   getProviderHistory,
   me,
   setProviderAvailability,
@@ -513,11 +514,28 @@ export default function ServiceProviderDashboard() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [appointmentHours, setAppointmentHours] = useState(FALLBACK_APPOINTMENT_HOURS);
 
-  // GET /api/provider/dashboard — stat cards, pending requests, active repair, earnings.
+  // GET /api/provider/dashboard — stat cards, pending requests, and active repair.
   const [stats, setStats] = useState(null); // { activeJobs, thisMonth, rating }
   const [pendingRequests, setPendingRequests] = useState([]); // [{ id, title, summary }]
   const [activeRepairs, setActiveRepairs] = useState([]); // [{ id, title, summary }]
   const [earnings, setEarnings] = useState({ thisWeek: 0, pendingPayment: 0 });
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    getProviderEarnings()
+      .then((data) => {
+        if (cancelled) return;
+        setEarnings({
+          thisWeek: data?.summary?.thisWeek ?? 0,
+          pendingPayment: data?.summary?.pendingPayment ?? 0,
+        });
+      })
+      .catch((err) => console.error('Failed to load earnings', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   // History card: every closed repair and every payment received
   // (GET /api/provider/history, the same data as the Service Provider History screen).
@@ -568,11 +586,6 @@ export default function ServiceProviderDashboard() {
               ]
             : []
         );
-        // TODO (BACKEND): match these field names to what GET /api/provider/dashboard sends.
-        setEarnings({
-          thisWeek: data?.earnings?.thisWeek ?? 0,
-          pendingPayment: data?.earnings?.pendingPayment ?? 0,
-        });
       })
       .catch((err) => console.error('Failed to load the provider dashboard', err));
     return () => {
