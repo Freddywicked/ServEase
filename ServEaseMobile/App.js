@@ -54,6 +54,7 @@ import Earnings from './serviceprovider/Earnings';
 import ServiceProviderHistory from './serviceprovider/ServiceProviderHistory';
 import ProviderHistoryDetails from './serviceprovider/ProviderHistoryDetails';
 import ServiceProviderProfile from './serviceprovider/ServiceProviderProfile';
+import ProviderReviews from './serviceprovider/ProviderReviews';
 import ServiceProviderEditProfile from './serviceprovider/ServiceProviderEditProfile';
 import ReportProblemServiceProvider from './serviceprovider/ReportProblemServiceProvider';
 import ReportSystemErrorServiceProvider from './serviceprovider/ReportSystemErrorServiceProvider';
@@ -168,6 +169,7 @@ const App = () => {
         <Stack.Screen name="ServiceProviderHistory" component={ServiceProviderHistory}/>
         <Stack.Screen name="ProviderHistoryDetails" component={ProviderHistoryDetails}/>
         <Stack.Screen name="ServiceProviderProfile" component={ServiceProviderProfile}/>
+        <Stack.Screen name="ProviderReviews" component={ProviderReviews}/>
         <Stack.Screen name="ServiceProviderEditProfile" component={ServiceProviderEditProfile}/>
         <Stack.Screen name="ReportProblemServiceProvider" component={ReportProblemServiceProvider}/>
         <Stack.Screen name="ReportSystemErrorServiceProvider" component={ReportSystemErrorServiceProvider}/>

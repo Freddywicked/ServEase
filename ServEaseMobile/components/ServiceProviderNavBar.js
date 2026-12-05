@@ -33,6 +33,7 @@ const ACTIVE_TAB_BY_ROUTE = {
     Jobs: 'Jobs',
     MessageServiceProvider: 'MessageServiceProvider',
     ServiceProviderProfile: 'ServiceProviderProfile',
+    ProviderReviews: 'ServiceProviderProfile',
     Earnings: 'ServiceProviderDashboard', // Earnings lives under Home
     ServiceProviderHistory: 'ServiceProviderDashboard', // History lives under Home
     ProviderHistoryDetails: 'ServiceProviderDashboard', // opened from History

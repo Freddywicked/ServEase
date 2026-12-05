@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import ServiceProviderSidebar from '../components/ServiceProviderSidebar.jsx';
 import UserAvatar from '../components/UserAvatar.jsx';
+import ReportProblem from '../components/ReportProblem.jsx';
+import RatingSummary, { buildRatingCounts } from '../components/RatingsSummary.jsx';
 import * as api from '../api/client';
 import { useAuth } from '../context/auth_context';
-import starIcon from '../assets/icon_star.png';
 
 // Returns the first non-empty value found under any of the given keys of `source`.
 // Account fields are read from the logged-in user (useAuth) and the provider application
@@ -161,6 +162,10 @@ const buildWorkingHours = (other) => {
   return { days: formatDayRanges(days), hours: other?.availabilityHours || '' };
 };
 
+
+const COMPANY_NAME_KEYS = ['company_name', 'companyName', 'work_name', 'workName'];
+const COMPANY_ADDRESS_KEYS = ['company_address', 'companyAddress', 'work_address', 'workAddress'];
+
 function EditButton({ onClick, className = '' }) {
   return (
     <button
@@ -201,58 +206,27 @@ function ProfileBanner({ name, photoUrl, onEdit }) {
   );
 }
 
-// A label (optional) with one or more bold value lines, placed inside a details card.
-function Field({ label, lines, left, valueTop = 93, lineGap = 0 }) {
+// A label with one or more bold value lines.
+function Field({ label, lines }) {
   return (
-    <div className="absolute font-[SF_Pro,system-ui,sans-serif] text-[16px] leading-[27px]" style={{ left }}>
-      {label && (
-        <p className="absolute m-0 whitespace-nowrap text-[#484040]" style={{ top: 69 }}>
-          {label}
-        </p>
+    <div className="min-w-0 font-[SF_Pro,system-ui,sans-serif] text-[16px] leading-[27px]">
+      <p className="m-0 whitespace-nowrap text-[#484040]">{label}</p>
+      {lines.length > 0 ? (
+        lines.map((line) => (
+          <p key={line} className="m-0 break-words font-bold text-black">
+            {line}
+          </p>
+        ))
+      ) : (
+        <p className="m-0 font-bold text-black">—</p>
       )}
-      <div className="absolute max-w-[240px]" style={{ top: valueTop }}>
-        {lines.length > 0 ? (
-          lines.map((line, index) => (
-            <p
-              key={line}
-              className="m-0 truncate font-bold text-black"
-              style={index > 0 ? { marginTop: lineGap } : undefined}
-            >
-              {line}
-            </p>
-          ))
-        ) : (
-          <p className="m-0 font-bold text-black">—</p>
-        )}
-      </div>
     </div>
   );
 }
 
-function DetailsCard({ title, onEdit, children }) {
+function SectionTitle({ children }) {
   return (
-    <section className="relative box-border h-[173px] rounded-[10px] border border-black/[0.46] bg-[#FDFFFF]">
-      <h2 className="absolute left-[26px] top-[20px] m-0 font-[Quicksand] text-[20px] font-bold leading-[25px] text-[#292727]">
-        {title}
-      </h2>
-      {children}
-      <EditButton onClick={onEdit} className="absolute bottom-[20px] right-[34px]" />
-    </section>
-  );
-}
-
-function ReviewCard({ review }) {
-  return (
-    <div className="box-border h-[83px] w-[350px] max-w-full rounded-[10px] border border-[#818080] bg-white px-[10px] pt-[10px] font-[SF_Pro,system-ui,sans-serif] text-[#484040]">
-      <p className="m-0 text-[11px] leading-[13px]">{review.reviewerName}</p>
-      <div className="mt-px flex">
-        {Array.from({ length: review.rating ?? 0 }, (_, i) => (
-          <img key={i} src={starIcon} alt="" className="h-[11px] w-[11px]" />
-        ))}
-      </div>
-      <p className="m-0 mt-[3px] text-[9px] leading-[11px]">Service Availed: {review.serviceAvailed}</p>
-      <p className="m-0 mt-[3px] max-w-[188px] text-[8px] leading-[10px]">{review.comment}</p>
-    </div>
+    <h2 className="m-0 font-[Quicksand] text-[20px] font-bold leading-[25px] text-[#292727]">{children}</h2>
   );
 }
 
@@ -265,22 +239,9 @@ export default function ServiceProviderProfile() {
   const [providerPhotoUrl, setProviderPhotoUrl] = useState(null); // signed URL from GET /api/providers/me/profile
   const [loadError, setLoadError] = useState('');
 
-  // Feedback summary + reviews for this provider.
-  // Expected shape (adjust to the real API contract):
-  //   {
-  //     positiveFeedbackPercent: number | null,   // e.g. 92
-  //     rating: number,                           // e.g. 4.8
-  //     reviewCount: number,                      // e.g. 95
-  //     insights: string[],                       // AI Summary Insights chips, e.g. ['Professional', 'On Time']
-  //     reviews: [{ id, reviewerName (masked), rating, serviceAvailed, comment }],
-  //   }
-  const [feedback, setFeedback] = useState({
-    positiveFeedbackPercent: null,
-    rating: 0,
-    reviewCount: 0,
-    insights: [],
-    reviews: [],
-  });
+  // Ratings summary for this provider (the same data customers see on ServiceProviderDetails.jsx):
+  //   provider: { rating, reviewCount, ratingBreakdown?: { "5": n, ..., "1": n }, reviews?: [{ rating }] }
+  const [feedback, setFeedback] = useState({ rating: 0, reviewCount: 0, counts: null });
 
   // Load this account's provider application from the backend.
   useEffect(() => {
@@ -322,9 +283,7 @@ export default function ServiceProviderProfile() {
     };
   }, [provider]);
 
-  // The feedback summary (rating, review count, masked reviews, AI insights) is the
-  // same data ServiceProviderDetails.jsx shows customers, fetched for this provider's
-  // own id. Only verified providers have reviews/ratings, so this is skipped otherwise.
+  // Only verified providers have ratings, so this is skipped otherwise.
   useEffect(() => {
     if (!provider || provider.verification_status !== 'verified') return undefined;
     let cancelled = false;
@@ -332,22 +291,14 @@ export default function ServiceProviderProfile() {
       .getServiceProviderDetails(user.user_id)
       .then((data) => {
         if (cancelled) return;
-        const p = data.provider;
+        const p = data.provider || {};
         setFeedback({
-          positiveFeedbackPercent: p.positiveFeedbackPercent ?? null,
           rating: p.rating ?? 0,
           reviewCount: p.reviewCount ?? 0,
-          insights: p.aiSummaryTags || [],
-          reviews: (p.reviews || []).map((r, i) => ({
-            id: r.id ?? i,
-            reviewerName: r.reviewerName || 'Customer',
-            rating: Number(r.rating) || 0,
-            serviceAvailed: r.serviceAvailed || 'Service',
-            comment: r.comment ?? r.review ?? '',
-          })),
+          counts: buildRatingCounts(p),
         });
       })
-      .catch(() => {}); // no reviews yet / not found — the placeholder stays
+      .catch(() => {}); // no ratings yet / not found — the empty container stays
     return () => {
       cancelled = true;
     };
@@ -371,18 +322,16 @@ export default function ServiceProviderProfile() {
       ...valuesByKeyPattern(provider, /phone|mobile|contact/i),
     ]);
   const address = pickFirst(profile, ADDRESS_KEYS);
-  const providerAddress = pickFirst(provider, ADDRESS_KEYS) || address;
   const services = getServices(provider);
+  const companyName = pickFirst(provider, COMPANY_NAME_KEYS);
+  const companyAddress = pickFirst(provider, COMPANY_ADDRESS_KEYS) || pickFirst(provider, ADDRESS_KEYS);
   // Working hours saved on the Edit Profile screen; the provider record's text column until loaded.
   const availability = workingHours ?? getAvailability(provider);
   const availabilityLines = [availability.days, availability.hours].filter(Boolean);
 
-  // All three Edit buttons open the same edit screen (ServiceProviderEditProfile.jsx), which
+  // Both Edit buttons open the same edit screen (ServiceProviderEditProfile.jsx), which
   // loads and saves the photo, account details, availability and company details.
   const goToEditProfile = () => navigate('/serviceprovider/profile/edit');
-  const handleEditProfile = goToEditProfile;
-  const handleEditAccount = goToEditProfile;
-  const handleEditOther = goToEditProfile;
 
   return (
     <ServiceProviderSidebar>
@@ -392,63 +341,46 @@ export default function ServiceProviderProfile() {
         </h1>
 
         <div className="mt-[17px]">
-          <ProfileBanner name={user.name} photoUrl={providerPhotoUrl || profile.photoUrl} onEdit={handleEditProfile} />
+          <ProfileBanner name={user.name} photoUrl={providerPhotoUrl || profile.photoUrl} onEdit={goToEditProfile} />
         </div>
 
-        <div className="font-[SF_Pro,system-ui,sans-serif] text-[#484040]">
-          <p className="m-0 mt-[22px] text-center text-[15px] font-bold leading-[18px]">
-            {feedback.positiveFeedbackPercent !== null
-              ? `${feedback.positiveFeedbackPercent}% Positive Feedback`
-              : 'No feedback yet'}
-          </p>
-
-          <div className="mt-[25px] flex h-[25px] items-center">
-            <p className="m-0 pl-[14px] text-[15px] font-bold leading-[18px]">AI Summary Insights</p>
-            <div className="ml-[29px] flex gap-[14px]">
-              {feedback.insights.length > 0 ? (
-                feedback.insights.map((tag) => (
-                  <span
-                    key={tag}
-                    className="box-border flex h-[25px] min-w-[103px] items-center justify-center rounded-[10px] border border-[#818080] bg-white px-3 text-center text-[13px] leading-[16px]"
-                  >
-                    {tag}
-                  </span>
-                ))
-              ) : (
-                <span className="text-[13px] leading-[16px] text-[#817C7C]">Not enough reviews yet</span>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-[33px] flex h-[21px] items-center pl-1 text-[12px] leading-[14px]">
-            <img src={starIcon} alt="" className="h-[21px] w-[21px]" />
-            <span className="ml-[6px]">{feedback.rating}</span>
-            <span className="ml-5">{feedback.reviewCount} reviews</span>
-          </div>
-
-          <div className="mt-[7px] flex flex-wrap gap-[10px]">
-            {feedback.reviews.length > 0 ? (
-              feedback.reviews.map((review) => <ReviewCard key={review.id} review={review} />)
-            ) : (
-              <p className="m-0 text-[12px] text-[#817C7C]">No reviews yet.</p>
-            )}
-          </div>
+        <div className="mt-[22px] flex justify-end pr-[2px]">
+          <button
+            type="button"
+            onClick={() => navigate('/serviceprovider/reviews')}
+            className="cursor-pointer border-0 bg-transparent p-0 font-[SF_Pro,system-ui,sans-serif] text-[15px] font-bold leading-[18px] text-[#032147] underline"
+          >
+            View Ratings
+          </button>
         </div>
 
-        <div className="mt-[36px]">
-          <DetailsCard title="Account Details" onEdit={handleEditAccount}>
-            <Field label="Email Address" lines={user.email ? [user.email] : []} left={27} />
-            <Field label="Mobile Number" lines={mobile ? [mobile] : []} left={292} />
-            <Field label="Address Details" lines={address ? [address] : []} left={516} />
-          </DetailsCard>
+        <div className="mt-[12px]">
+          <RatingSummary rating={feedback.rating} reviewCount={feedback.reviewCount} counts={feedback.counts} />
         </div>
 
-        <div className="mt-[24px]">
-          <DetailsCard title="Other Details" onEdit={handleEditOther}>
-            <Field lines={services} left={27} valueTop={96} />
-            <Field label="Availability" lines={availabilityLines} left={292} lineGap={3} />
-            <Field label="Address Details" lines={providerAddress ? [providerAddress] : []} left={516} />
-          </DetailsCard>
+        <section className="relative mt-[36px] box-border rounded-[10px] border border-black/[0.46] bg-[#FDFFFF] px-[26px] pb-[20px] pt-[20px]">
+          <EditButton onClick={goToEditProfile} className="absolute right-[34px] top-[21px]" />
+
+          <SectionTitle>Account Details</SectionTitle>
+          <div className="mt-[18px] grid grid-cols-[254fr_286fr_400fr] gap-x-[16px]">
+            <Field label="Email Address" lines={user.email ? [user.email] : []} />
+            <Field label="Address Details" lines={address ? [address] : []} />
+            <Field label="Phone Number" lines={mobile ? [mobile] : []} />
+          </div>
+
+          <div className="mt-[30px]">
+            <SectionTitle>Other Details</SectionTitle>
+          </div>
+          <div className="mt-[18px] grid grid-cols-[256fr_289fr_204fr_300fr] gap-x-[16px]">
+            <Field label="Category" lines={services} />
+            <Field label="Availability" lines={availabilityLines} />
+            <Field label="Company Address" lines={companyAddress ? [companyAddress] : []} />
+            <Field label="Company Name" lines={companyName ? [companyName] : []} />
+          </div>
+        </section>
+
+        <div className="mt-[16px] flex justify-end">
+          <ReportProblem reporterRole="service_provider" />
         </div>
 
         {/* DEV ONLY: raw account data from GET /api/me, to see which fields the backend returns.
@@ -462,6 +394,7 @@ export default function ServiceProviderProfile() {
           </details>
         )}
       </div>
+
     </ServiceProviderSidebar>
   );
 }

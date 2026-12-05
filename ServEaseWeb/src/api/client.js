@@ -605,16 +605,28 @@ export const getProviderDashboard = () => request('/provider/dashboard');
 
 // --- Report a Problem (CustomerProfile / ServiceProviderProfile) ---
 // Sends the Report a Problem form to POST /api/reports (multipart).
-// type: 'system_error' | 'user'; reportedFrom: 'customer' | 'serviceprovider';
-// reportedUsername is only for type 'user' (the username of the one being reported).
-// The reporter is taken from the login token on the server. Resolves { message, report }.
-export const submitReport = ({ type, reportedFrom, subject, details, reportedUsername, images = [] }) => {
+// type: 'system_error' | 'user_report'; reporterRole: 'customer' | 'service_provider'.
+// reportedUserName is required for user reports. The reporter id comes from the JWT.
+export const submitReport = ({
+  type,
+  reporterRole = 'customer',
+  subject,
+  details,
+  reportedUserName,
+  reportedUserId,
+  serviceRequestId,
+  images = [],
+  video,
+}) => {
   const body = new FormData();
   body.append('type', type);
-  body.append('reportedFrom', reportedFrom);
+  body.append('reporter_role', reporterRole);
   body.append('subject', subject);
   body.append('details', details);
-  if (reportedUsername) body.append('reportedUsername', reportedUsername);
+  if (reportedUserName) body.append('reported_user_name', reportedUserName);
+  if (reportedUserId) body.append('reported_user_id', reportedUserId);
+  if (serviceRequestId) body.append('service_request_id', serviceRequestId);
   images.forEach((file) => body.append('images', file));
+  if (video) body.append('video', video);
   return request('/reports', { method: 'POST', body });
 };

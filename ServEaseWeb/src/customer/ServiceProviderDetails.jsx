@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import starIcon from '../assets/icon_star.png';
-import { openChat } from '../components/MessagingWidget.jsx';
 import {
   clearDraftRequestId,
   getDraftRequestId,
@@ -117,12 +116,6 @@ export default function ServiceProviderDetails() {
       cancelled = true;
     };
   }, [providerId]);
-
-  // Opens the chat popup with this provider (only possible once a service request
-  // connects the two accounts — the backend ties conversations to requests).
-  const handleMessage = () => {
-    openChat({ id: provider.id, name: provider.name });
-  };
 
   // If a draft request is in progress (the customer came from the create-request
   // flow), submit it to this provider; otherwise start a new request first.
@@ -282,26 +275,21 @@ export default function ServiceProviderDetails() {
             ))}
           </div>
 
-          {/* Actions: Choose (348px) + Message (348px), 29px apart */}
+          {/* Choose service provider action */}
           <div className="mt-[60px] flex flex-col items-center lg:mt-[118px]">
             {actionError && (
               <p role="alert" className="m-0 mb-3 text-center text-[12px] text-[#B91C1C]">
                 {actionError}
               </p>
             )}
-            <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-center sm:gap-[29px]">
-              <button
-                type="button"
-                onClick={handleChoose}
-                disabled={busy || !provider.available}
-                className={CTA_CLASS}
-              >
-                {busy ? 'Sending…' : provider.available ? 'Choose this Service Provider' : 'Service Provider Unavailable'}
-              </button>
-              <button type="button" onClick={handleMessage} className={CTA_CLASS}>
-                Message
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleChoose}
+              disabled={busy || !provider.available}
+              className={CTA_CLASS}
+            >
+              {busy ? 'Sending…' : provider.available ? 'Choose this Service Provider' : 'Service Provider Unavailable'}
+            </button>
           </div>
         </div>
       </div>

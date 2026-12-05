@@ -47,6 +47,9 @@ const uploadPhoto = (req, res, next) =>
 router.get('/me', authenticate, providers.me);
 router.post('/apply', authenticate, uploadFields, providers.apply);
 
+router.get('/me/reviews/summary', authenticate, providers.getMyReviewSummary);
+router.get('/me/reviews', authenticate, providers.getMyReviews);
+
 // GET /api/providers/me/profile
 // Everything the mobile Profile screen (ServiceProviderProfile.js) shows. Only fields that are
 // safe to show are sent. The verification documents (valid ID, selfie, supporting docs)

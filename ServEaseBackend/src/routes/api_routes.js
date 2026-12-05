@@ -15,6 +15,7 @@ router.get('/health', async (req, res) => {
 router.use('/auth', require('./auth_routes'));
 router.use('/providers', require('./provider_routes'));
 router.use('/users', require('./user_routes'));
+router.use('/reports', require('./report_routes'));
 // Customer side of the service request flow; the provider side is mounted
 // inside provider_routes.js at /api/providers/requests.
 router.use('/service-requests', require('./servicerequest_routes').customer);

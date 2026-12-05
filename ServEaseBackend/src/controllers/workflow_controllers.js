@@ -24,6 +24,7 @@ const Workflow = require('../models/workflow_model');
 const Provider = require('../models/provider_model');
 const { getProviderFileUrl, getUserPhotoUrl } = require('../utils/storage');
 const { analyzeSentiment } = require('../utils/ai_sentiment');
+const { summarizeReviews } = require('../utils/review_summary');
 const { supabase } = require('../config/supabase');
 const {
   APPOINTMENT_HOURS,
@@ -2453,29 +2454,6 @@ const maskNamePart = (part) => {
 const maskReviewerName = (name) =>
   String(name || 'Customer').trim().split(/\s+/).map(maskNamePart).join(' ');
 
-// Chips under "AI Summary Insights": mined from what reviewers actually wrote
-// plus the AI sentiment label stored with each rating, falling back to the
-// provider's stats when there are no comments to mine yet.
-const deriveSummaryTags = (reviews, { rating, experienceYears }) => {
-  const text = reviews.map((r) => (r.comment || '').toLowerCase()).join(' ');
-  const tags = [];
-  const analyzed = reviews.filter((r) => r.sentiment);
-  if (analyzed.length > 0 && analyzed.filter((r) => r.sentiment === 'positive').length / analyzed.length >= 0.7) {
-    tags.push('Positive Reviews');
-  }
-  if (/profession/.test(text)) tags.push('Professional');
-  if (/on time|punctual|prompt/.test(text)) tags.push('Always on Time');
-  if (/clean|neat|tidy/.test(text)) tags.push('Clean Work');
-  if (/afford|fair price|reasonable/.test(text)) tags.push('Fair Pricing');
-  if (/friendly|approachable|accommodat/.test(text)) tags.push('Friendly');
-  if (/recommend/.test(text)) tags.push('Recommended');
-  if (tags.length === 0) {
-    if (rating != null && rating >= 4.5) tags.push('Highly Rated');
-    if ((experienceYears ?? 0) >= 5) tags.push('Experienced');
-  }
-  return tags.slice(0, 4);
-};
-
 // GET /api/service-providers?category&search&available&sort -> { providers: [...] }
 // Verified providers only. Category labels/keys map to one exact specialization so
 // generic words such as "device" cannot make IT providers appear under Phone Device.
@@ -2574,8 +2552,7 @@ const browseProviders = asyncHandler(async (req, res) => {
 });
 
 // GET /api/service-providers/:id -> { provider: {...} }
-// The Find screen's "View Profile" target (ProviderDetails.js): everything the
-// browse card has, plus the full stats block and the masked review list.
+// The Find screen's "View Profile" target: profile, rating distribution and masked reviews.
 const getProviderDetails = asyncHandler(async (req, res) => {
   const p = await Request.findVerifiedProviderById(String(req.params.id || '').trim());
   if (!p) throw new ApiError(404, 'Service provider not found');
@@ -2586,14 +2563,10 @@ const getProviderDetails = asyncHandler(async (req, res) => {
     unavailableProviderIds([p.user_id], calendarSlotFromQuery(req.query)),
   ]);
 
-  const values = reviews.map((r) => Number(r.rating)).filter(Number.isFinite);
-  const reviewCount = values.length;
-  const rating = reviewCount
-    ? Math.round((values.reduce((sum, n) => sum + n, 0) / reviewCount) * 10) / 10
-    : null;
-  const positiveFeedbackPercent = reviewCount
-    ? Math.round((values.filter((n) => n >= 4).length / reviewCount) * 100)
-    : null;
+  const summary = summarizeReviews(reviews, { experienceYears: p.years_of_experience });
+  const reviewCount = summary.total;
+  const rating = reviewCount ? summary.average : null;
+  const positiveFeedbackPercent = summary.positive_feedback_percent;
 
   // AI sentiment breakdown of the reviews that have a label (migration 006).
   // Percentages over the analyzed reviews only, so unlabeled ones don't skew it.
@@ -2628,9 +2601,10 @@ const getProviderDetails = asyncHandler(async (req, res) => {
       homeServiceRadiusKm: p.offers_home_service ? p.home_service_radius_km ?? null : null,
       rating,
       reviewCount,
+      ratingBreakdown: summary.distribution,
       positiveFeedbackPercent,
       sentimentSummary,
-      aiSummaryTags: deriveSummaryTags(reviews, { rating, experienceYears: p.years_of_experience }),
+      aiSummaryTags: summary.tags,
       reviews: reviews.map((r) => ({ ...r, reviewerName: maskReviewerName(r.reviewerName) })),
     },
   });

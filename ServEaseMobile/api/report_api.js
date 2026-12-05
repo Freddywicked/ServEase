@@ -9,10 +9,7 @@
 //              reported_user_id (optional), service_request_id (optional)
 //     files  : images (0-4), video (0-1)
 //
-// `client` is the shared axios instance (api/client.js) that already adds the
-// base URL and the auth token. If your client.js is fetch-based, only the single
-// `client.post(...)` call below needs adapting.
-import client from './client';
+import { request } from './client';
 
 // Values the backend/Admin side filters on. Must match the backend enum.
 export const REPORT_TYPES = {
@@ -59,17 +56,5 @@ export const submitReport = async ({
         });
     });
 
-    try {
-        const res = await client.post('/reports', form, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        return res.data;
-    } catch (err) {
-        const message =
-            err?.response?.data?.message ||
-            err?.response?.data?.error ||
-            err?.message ||
-            'Something went wrong. Please try again.';
-        throw new Error(message);
-    }
+    return request('/reports', { method: 'POST', body: form });
 };

@@ -63,6 +63,7 @@ export function normalizeProfile(raw) {
         account: {
             email: pick(account, 'email') ?? pick(p, 'email'),
             address: pick(account, 'address') ?? pick(p, 'address'),
+            phoneNumber: pick(account, 'phoneNumber', 'phone_number') ?? pick(p, 'phoneNumber', 'phone_number'),
         },
         other: {
             availabilityDays: pick(other, 'availabilityDays', 'availability_days'),

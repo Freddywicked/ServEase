@@ -64,9 +64,15 @@ const formatCode = (type, id, backendCode) => {
   return `${prefix}-${body}`;
 };
 
-const toImageList = (raw) => {
+const toMediaList = (raw) => {
   const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  return list.map((item) => (typeof item === 'string' ? item : item?.url || item?.image_url || '')).filter(Boolean);
+  return list
+    .map((item) => ({
+      url: typeof item === 'string' ? item : item?.url || item?.image_url || '',
+      type: String(item?.media_type || item?.mediaType || item?.type || 'image').toLowerCase(),
+      name: item?.name || item?.original_name || 'Attachment',
+    }))
+    .filter((item) => item.url);
 };
 
 // Single place that maps the backend row -> what the screen uses.
@@ -91,7 +97,7 @@ const normalizeReport = (r = {}) => {
     details: r.details ?? r.description ?? '',
     adminNote: r.admin_note ?? r.adminNote ?? '',
     createdAt: r.created_at ?? r.createdAt ?? null,
-    images: toImageList(r.images ?? r.image_urls ?? r.attachments ?? r.image_url),
+    media: toMediaList(r.attachments ?? r.media ?? r.images ?? r.image_urls ?? r.image_url),
   };
 };
 
@@ -134,12 +140,13 @@ function DetailRow({ label, children }) {
   );
 }
 
-/* ------------------------------ image viewer ------------------------------ */
+/* ------------------------------ media viewer ------------------------------ */
 
-function ImageViewer({ images, onClose }) {
+function ImageViewer({ media, onClose }) {
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState(false);
-  const count = images.length;
+  const count = media.length;
+  const current = media[index];
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -162,7 +169,7 @@ function ImageViewer({ images, onClose }) {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Uploaded image"
+      aria-label="Uploaded attachment"
     >
       <button
         type="button"
@@ -190,11 +197,19 @@ function ImageViewer({ images, onClose }) {
       <div className="flex max-h-full max-w-full flex-col items-center" onClick={(e) => e.stopPropagation()}>
         {failed ? (
           <p className="rounded-[10px] bg-white px-6 py-4 font-[Roboto] text-[15px] text-[#484040]">
-            This image could not be loaded.
+            This attachment could not be loaded.
           </p>
+        ) : current?.type.includes('video') ? (
+          <video
+            src={current.url}
+            controls
+            aria-label={`Video uploaded by the reporter (${index + 1} of ${count})`}
+            onError={() => setFailed(true)}
+            className="max-h-[85vh] max-w-[92vw] rounded-[10px] bg-black"
+          />
         ) : (
           <img
-            src={images[index]}
+            src={current?.url}
             alt={`Uploaded by the reporter (${index + 1} of ${count})`}
             onError={() => setFailed(true)}
             className="max-h-[85vh] max-w-[92vw] rounded-[10px] bg-white object-contain"
@@ -271,7 +286,7 @@ function ReportModal({ reportId, onClose, onUpdated }) {
 
   const isSystem = report?.type === 'system';
   const isPending = report?.status === 'pending';
-  const hasImages = (report?.images?.length || 0) > 0;
+  const hasMedia = (report?.media?.length || 0) > 0;
 
   const submit = async (status) => {
     if (saving) return;
@@ -354,12 +369,12 @@ function ReportModal({ reportId, onClose, onUpdated }) {
               <button
                 type="button"
                 onClick={() => setViewerOpen(true)}
-                disabled={!hasImages}
-                title={hasImages ? undefined : 'The reporter did not upload an image'}
+                disabled={!hasMedia}
+                title={hasMedia ? undefined : 'The reporter did not upload an attachment'}
                 className="mt-6 flex h-[33px] cursor-pointer items-center gap-2 rounded-[10px] border-none bg-[#0E1721] px-2 pr-4 font-[Roboto] text-[15px] font-medium text-white shadow-[0_4px_4px_rgba(0,0,0,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Eye size={20} color="#FFFFFF" />
-                {hasImages ? 'View Image' : 'No Image'}
+                {hasMedia ? 'View Attachments' : 'No Attachments'}
               </button>
 
               {/* Admin note */}
@@ -404,7 +419,7 @@ function ReportModal({ reportId, onClose, onUpdated }) {
         </div>
       </div>
 
-      {viewerOpen && hasImages && <ImageViewer images={report.images} onClose={() => setViewerOpen(false)} />}
+      {viewerOpen && hasMedia && <ImageViewer media={report.media} onClose={() => setViewerOpen(false)} />}
     </>
   );
 }

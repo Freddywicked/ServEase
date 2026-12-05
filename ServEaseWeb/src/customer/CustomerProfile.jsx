@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import UserAvatar from '../components/UserAvatar.jsx';
+import ReportProblem from '../components/ReportProblem.jsx';
 import { me } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import formIconWhite from '../assets/icon_form_white.png';
@@ -164,6 +165,11 @@ export default function CustomerProfile() {
             </button>
           </div>
         )}
+
+        {/* Figma: gold button sits below "Apply as Service Provider", inset 15px from the right edge. */}
+        <div className={`flex justify-end pr-[15px] ${provider === null ? 'mt-[52px]' : 'mt-[41px]'}`}>
+          <ReportProblem reporterRole="customer" />
+        </div>
       </div>
     </CustomerSidebar>
   );

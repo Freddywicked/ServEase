@@ -1,483 +1,275 @@
-import React, { useCallback, useEffect, useState } from 'react';
+// ServiceProviderProfile.js
+// Provider profile, refined to the latest Figma:
+//  - AI Summary Insights (positive feedback % + tags)  <- backend
+//  - NEW Ratings container (summary bars + "View Ratings" -> ProviderReviews) <- backend
+//  - Account Details / Other Details                    <- backend
+//  - Edit Profile / Switch to Customer / Report a problem / Log out
+// No hard-coded data: every value shown comes from the backend.
+import React, { useCallback, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    useWindowDimensions,
-    View,
+  View, Text, Image, ScrollView, TouchableOpacity, ActivityIndicator, Alert,
+  StyleSheet, Platform, StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/auth_context';
+import RatingSummary from '../components/RatingSummary';
+import { getMyReviewSummary } from '../api/reviews_api';
 import { fetchMyProviderProfile } from '../api/providerProfile';
+import { setActiveMode } from '../api/client';
 
-const SIDE = 24; // horizontal screen padding
-const REVIEW_GAP = 10; // space between review cards
-
-const Stars = ({ count = 5, size = 11 }) => (
-    <View style={styles.starsRow} accessibilityLabel={`${count} out of 5 stars`}>
-        {[1, 2, 3, 4, 5].map((n) => (
-            <Text key={n} style={[styles.star, { fontSize: size, lineHeight: size + 3 }]}>
-                {n <= count ? '★' : '☆'}
-            </Text>
-        ))}
-    </View>
-);
-
-const Chip = ({ label }) => (
-    <View style={styles.chip}>
-        <Text style={styles.chipText} numberOfLines={1}>{label}</Text>
-    </View>
-);
-
-const ReviewCard = ({ review, width }) => (
-    <View style={[styles.reviewCard, { width }]}>
-        <Text style={styles.reviewName}>{review.reviewer}</Text>
-        <Stars count={review.rating} />
-        <Text style={styles.reviewService}>Service Availed: {review.service}</Text>
-        <Text style={styles.reviewComment} numberOfLines={2}>{review.comment}</Text>
-    </View>
-);
-
-const ServiceProviderProfile = ({ navigation }) => {
-    const { width } = useWindowDimensions();
-    const { signOut } = useAuth();
-
-    // Everything shown here comes from the backend (api/providerProfile.js), never hard-coded.
-    const [profile, setProfile] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    const loadProfile = useCallback(async () => {
-        try {
-            setError(null);
-            setProfile(await fetchMyProviderProfile());
-        } catch (e) {
-            setError(e.message || 'Could not load your profile.');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProfile();
-        // refresh when coming back from the edit screen
-        const unsubscribe = navigation.addListener('focus', loadProfile);
-        return unsubscribe;
-    }, [loadProfile, navigation]);
-
-    const reviewCardWidth = width - SIDE * 2;
-
-    const goToEdit = () => {
-        navigation.navigate('ServiceProviderEditProfile');
-    };
-
-    const goToReport = () => {
-        // ReportProblemServiceProvider -> ReportSystemErrorServiceProvider | ReportUserServiceProvider
-        navigation.navigate('ReportProblemServiceProvider');
-    };
-
-    const handleSwitchToCustomer = () => {
-        // ---------------------------------------------------------------------
-        // BACKEND-READY: persist the user's active mode as "customer" so the
-        // account opens in Customer mode on future logins too. A single account
-        // holds both roles, so this only flips which side of the app is shown.
-        // ---------------------------------------------------------------------
-        navigation.reset({
-            index: 0,
-            routes: [{ name: 'CustomerDashboard' }],
-        });
-    };
-
-    const handleLogout = () => {
-        Alert.alert('Log out', 'Are you sure you want to log out?', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-                text: 'Log out',
-                style: 'destructive',
-                onPress: async () => {
-                    // signOut() clears the persisted token and resets user/provider
-                    await signOut();
-                    navigation.reset({
-                        index: 0,
-                        routes: [{ name: 'LoginScreen' }],
-                    });
-                },
-            },
-        ]);
-    };
-
-    if (loading) {
-        return (
-            <SafeAreaView style={[styles.safeArea, styles.center]} edges={['top', 'left', 'right']}>
-                <ActivityIndicator size="large" color="#021E79" />
-            </SafeAreaView>
-        );
-    }
-
-    if (error || !profile) {
-        return (
-            <SafeAreaView style={[styles.safeArea, styles.center]} edges={['top', 'left', 'right']}>
-                <Text style={styles.errorTitle}>Could not load your profile</Text>
-                <Text style={styles.errorText}>{error || 'Please try again.'}</Text>
-                <TouchableOpacity
-                    style={styles.retryButton}
-                    onPress={() => {
-                        setLoading(true);
-                        loadProfile();
-                    }}
-                    accessibilityRole="button"
-                >
-                    <Text style={styles.retryText}>Try again</Text>
-                </TouchableOpacity>
-            </SafeAreaView>
-        );
-    }
-
-    const { aiSummary } = profile;
-    const reviewLabel = profile.reviewCount === 1 ? 'review' : 'reviews';
-
-    return (
-        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-            >
-                <Text style={styles.headerTitle}>Profile</Text>
-
-                {/* Header: avatar + name */}
-                <View style={styles.headerRow}>
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={goToEdit}
-                        accessibilityRole="button"
-                        accessibilityLabel="Edit profile photo"
-                    >
-                        <Image
-                            source={
-                                profile.photoUrl
-                                    ? { uri: profile.photoUrl }
-                                    : require('../assets/icon_profile_photo.png')
-                            }
-                            style={styles.avatar}
-                        />
-                    </TouchableOpacity>
-
-                    <View style={styles.headerText}>
-                        <Text style={styles.name} numberOfLines={1}>{profile.fullName || ''}</Text>
-                        {profile.specialty ? (
-                            <Text style={styles.specialty} numberOfLines={1}>{profile.specialty}</Text>
-                        ) : null}
-                        {profile.yearsExperience != null && (
-                            <Text style={styles.experience}>
-                                {profile.yearsExperience} {Number(profile.yearsExperience) === 1 ? 'year' : 'years'} experience
-                            </Text>
-                        )}
-                    </View>
-                </View>
-
-                {/* AI Summary Insights (only when the backend provides one) */}
-                {aiSummary.positiveFeedbackPercent != null && (
-                    <View style={styles.insights}>
-                        <Text style={styles.insightsTitle}>AI Summary Insights</Text>
-                        <View style={styles.insightsRow}>
-                            <Text style={styles.insightsFeedback}>
-                                {aiSummary.positiveFeedbackPercent}% Positive Feedback
-                            </Text>
-                            <View style={styles.chipsRow}>
-                                {aiSummary.tags.map((tag) => (
-                                    <Chip key={tag} label={tag} />
-                                ))}
-                            </View>
-                        </View>
-                    </View>
-                )}
-
-                {/* Rating summary */}
-                <View style={styles.ratingRow}>
-                    <Text style={styles.ratingStar}>★</Text>
-                    <Text style={styles.ratingText}>
-                        {profile.rating != null ? Number(profile.rating).toFixed(1) : '—'}
-                    </Text>
-                    <Text style={styles.ratingText}>{profile.reviewCount} {reviewLabel}</Text>
-                </View>
-
-                {/* Reviews (swipe sideways; the next card peeks in) */}
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    snapToInterval={reviewCardWidth + REVIEW_GAP}
-                    decelerationRate="fast"
-                    style={styles.reviewsScroll}
-                    contentContainerStyle={styles.reviewsContent}
-                >
-                    {profile.reviews.length > 0 ? (
-                        profile.reviews.map((review) => (
-                            <ReviewCard key={review.id} review={review} width={reviewCardWidth} />
-                        ))
-                    ) : (
-                        <View style={[styles.reviewCard, styles.reviewEmpty, { width: reviewCardWidth }]}>
-                            <Text style={styles.reviewComment}>
-                                No reviews yet. Completed jobs will show customer reviews here.
-                            </Text>
-                        </View>
-                    )}
-                </ScrollView>
-
-                {/* Edit Profile / Switch to Customer / Log out */}
-                <View style={styles.menuList}>
-                    <TouchableOpacity style={styles.menuItem} onPress={goToEdit}>
-                        <Image source={require('../assets/icon_edit_profile.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Edit Profile</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.menuItem} onPress={handleSwitchToCustomer}>
-                        <Image source={require('../assets/icon_switch_account.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Switch to Customer</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.menuItem} onPress={goToReport}>
-                        <Image source={require('../assets/icon_report.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Report a problem</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
-                        <Image source={require('../assets/icon_exit.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Log out</Text>
-                    </TouchableOpacity>
-                </View>
-            </ScrollView>
-        </SafeAreaView>
-    );
+// TODO: set these to the font names you linked.
+const FONTS = {
+  robotoBold: 'Roboto-Bold',
+  quicksandBold: 'Quicksand-Bold',
+  sfPro: 'SFPro-Regular',
+  sfProBold: 'SFPro-Bold',
+  sfProItalic: 'SFPro-Italic',
 };
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    center: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: SIDE,
-    },
-    scrollContent: {
-        paddingHorizontal: SIDE,
-        paddingTop: 40,
-        paddingBottom: 120, // clears the static bottom navbar
-    },
-    headerTitle: {
-        fontSize: 24,
-        lineHeight: 28,
-        fontWeight: '700',
-        color: '#021E79',
-        marginBottom: 27,
-    },
+const ICONS = {
+  edit: require('../assets/icon_edit_profile.png'),
+  switchAccount: require('../assets/icon_switch_account.png'),
+  report: require('../assets/icon_report.png'),
+  logout: require('../assets/icon_exit.png'),
+};
 
-    // Error state
-    errorTitle: {
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '700',
-        color: '#484040',
-    },
-    errorText: {
-        fontSize: 12,
-        lineHeight: 16,
-        color: '#484040',
-        textAlign: 'center',
-        marginTop: 6,
-    },
-    retryButton: {
-        marginTop: 16,
-        height: 32,
-        paddingHorizontal: 20,
-        borderWidth: 1,
-        borderColor: '#55575B',
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    retryText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#000000',
-    },
-
-    // Header
-    headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    avatar: {
-        width: 71,
-        height: 71,
-        borderRadius: 36,
-        backgroundColor: '#D9D9D9',
-    },
-    headerText: {
-        flex: 1,
-        marginLeft: 12,
-    },
-    name: {
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '700',
-        color: '#484040',
-    },
-    specialty: {
-        fontSize: 12,
-        lineHeight: 14,
-        fontStyle: 'italic',
-        color: '#484040',
-        marginTop: 5,
-    },
-    experience: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        marginTop: 3,
-    },
-
-    // AI Summary Insights
-    insights: {
-        marginTop: 14,
-        paddingLeft: 12,
-    },
-    insightsTitle: {
-        fontSize: 12,
-        lineHeight: 14,
-        fontWeight: '700',
-        color: '#484040',
-    },
-    insightsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 5,
-    },
-    insightsFeedback: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        marginRight: 8,
-        marginBottom: 6,
-    },
-    chipsRow: {
-        flexDirection: 'row',
-        marginBottom: 6,
-    },
-    chip: {
-        minWidth: 98,
-        height: 21,
-        paddingHorizontal: 8,
-        marginLeft: 4,
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    chipText: {
-        fontSize: 9,
-        lineHeight: 11,
-        textAlign: 'center',
-        color: '#484040',
-    },
-
-    // Rating summary
-    ratingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 8,
-        paddingLeft: 4,
-    },
-    ratingStar: {
-        fontSize: 24,
-        lineHeight: 28,
-        color: '#FFDD03',
-        marginRight: 6,
-    },
-    ratingText: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        marginRight: 12,
-    },
-
-    // Reviews
-    starsRow: {
-        flexDirection: 'row',
-        marginTop: 1,
-    },
-    star: {
-        color: '#FFDD03',
-    },
-    reviewsScroll: {
-        marginTop: 7,
-        marginHorizontal: -SIDE,
-        flexGrow: 0,
-    },
-    reviewsContent: {
-        paddingHorizontal: SIDE,
-    },
-    reviewCard: {
-        minHeight: 83,
-        marginRight: REVIEW_GAP,
-        paddingHorizontal: 11,
-        paddingVertical: 10,
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-    },
-    reviewEmpty: {
-        justifyContent: 'center',
-    },
-    reviewName: {
-        fontSize: 11,
-        lineHeight: 13,
-        color: '#484040',
-    },
-    reviewService: {
-        fontSize: 9,
-        lineHeight: 11,
-        color: '#484040',
-        marginTop: 3,
-    },
-    reviewComment: {
-        fontSize: 8,
-        lineHeight: 10,
-        color: '#484040',
-        marginTop: 3,
-    },
-
-    // Edit Profile / Switch to Customer / Log out
-    menuList: {
-        marginTop: 15,
-        paddingLeft: 2,
-    },
-    menuItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 4,
-    },
-    menuIcon: {
-        width: 24,
-        height: 24,
-        resizeMode: 'contain',
-        marginRight: 12,
-    },
-    menuLabel: {
-        fontSize: 14,
-        lineHeight: 17,
-        color: '#484040',
-    },
+const mapProfile = (p = {}) => ({
+  name: p.fullName || '',
+  title: p.specialty || '',
+  years: p.yearsExperience ?? null,
+  avatarUrl: p.photoUrl || null,
+  email: p.account?.email || '',
+  address: p.account?.address || '',
+  phone: p.account?.phoneNumber || '',
+  category: p.specialty || '',
+  availability: [
+    Array.isArray(p.other?.availabilityDays) ? p.other.availabilityDays.join(', ') : '',
+    p.other?.availabilityHours || '',
+  ].filter(Boolean).join(' · '),
+  companyAddress: p.other?.companyAddress || '',
+  companyName: p.other?.companyName || '',
 });
 
-export default ServiceProviderProfile;
+const Field = ({ label, value, style }) => (
+  <View style={style}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <Text style={styles.fieldValue}>{value || '—'}</Text>
+  </View>
+);
+
+export default function ServiceProviderProfile({ navigation }) {
+  const { signOut, refreshUser } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Reload on focus so new reviews / edited details appear when coming back.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          const [p, s] = await Promise.all([fetchMyProviderProfile(), getMyReviewSummary()]);
+          if (!active) return;
+          setProfile(mapProfile(p?.provider || p));
+          setSummary(s);
+          setError('');
+        } catch (e) {
+          if (active) setError('Unable to load your profile. Please try again.');
+        } finally {
+          if (active) setLoading(false);
+        }
+      })();
+      return () => { active = false; };
+    }, [])
+  );
+
+  if (loading) {
+    return <View style={[styles.screen, styles.center]}><ActivityIndicator color="#183468" /></View>;
+  }
+  if (!profile) {
+    return <View style={[styles.screen, styles.center]}><Text style={styles.error}>{error}</Text></View>;
+  }
+
+  const hasReviews = (summary?.total ?? 0) > 0;
+  const years = profile.years;
+
+  const switchToCustomer = async () => {
+    try {
+      await setActiveMode('customer');
+      await refreshUser();
+      navigation.reset({ index: 0, routes: [{ name: 'CustomerDashboard' }] });
+    } catch (e) {
+      Alert.alert('Unable to switch account', e.message || 'Please try again.');
+    }
+  };
+
+  const logout = () => {
+    Alert.alert('Log out', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+        },
+      },
+    ]);
+  };
+
+  const menu = [
+    { key: 'edit', label: 'Edit Profile', icon: ICONS.edit, onPress: () => navigation.navigate('ServiceProviderEditProfile') },
+    { key: 'switch', label: 'Switch to Customer', icon: ICONS.switchAccount, onPress: () => switchToCustomer?.() },
+    { key: 'report', label: 'Report a problem', icon: ICONS.report, onPress: () => navigation.navigate('ReportProblemServiceProvider') },
+    { key: 'logout', label: 'Log out', icon: ICONS.logout, onPress: () => logout?.() },
+  ];
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <Text style={styles.title}>Profile</Text>
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          {profile.avatarUrl
+            ? <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
+            : <View style={styles.avatar} />}
+          <TouchableOpacity
+            style={styles.avatarEdit}
+            onPress={() => navigation.navigate('ServiceProviderEditProfile')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Image source={ICONS.edit} style={styles.avatarEditIcon} />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.headerText}>
+          <Text style={styles.name}>{profile.name}</Text>
+          {!!profile.title && <Text style={styles.specialty}>{profile.title}</Text>}
+          {years != null && (
+            <Text style={styles.years}>{years} {Number(years) === 1 ? 'year' : 'years'} experience</Text>
+          )}
+        </View>
+      </View>
+
+      {/* AI Summary Insights */}
+      <View style={styles.insights}>
+        <View style={{ flexShrink: 1 }}>
+          <Text style={styles.insightsTitle}>AI Summary Insights</Text>
+          <Text style={styles.insightsText}>
+            {hasReviews && summary?.positive_feedback_percent != null
+              ? `${summary.positive_feedback_percent}% Positive Feedback`
+              : 'No feedback yet'}
+          </Text>
+        </View>
+        <View style={styles.tags}>
+          {(summary?.tags || []).slice(0, 2).map((t) => (
+            <View key={t} style={styles.tag}><Text style={styles.tagText}>{t}</Text></View>
+          ))}
+        </View>
+      </View>
+
+      {/* Ratings container (NEW) */}
+      <View style={[styles.card, { marginTop: 22 }]}>
+        <View style={styles.cardHeaderRow}>
+          <Text style={styles.cardTitle}>Ratings</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('ProviderReviews')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Text style={styles.viewRatings}>View Ratings</Text>
+          </TouchableOpacity>
+        </View>
+        <RatingSummary
+          compact
+          average={summary?.average}
+          total={summary?.total}
+          distribution={summary?.distribution}
+        />
+      </View>
+
+      {/* Account Details */}
+      <View style={[styles.card, { marginTop: 12 }]}>
+        <Text style={styles.cardTitle}>Account Details</Text>
+        <View style={styles.cols}>
+          <Field label="Email Address" value={profile.email} style={styles.col} />
+          <Field label="Address Details" value={profile.address} style={styles.col} />
+          <Field label="Phone Number" value={profile.phone} style={styles.col} />
+        </View>
+      </View>
+
+      {/* Other Details */}
+      <View style={[styles.card, { marginTop: 12 }]}>
+        <Text style={styles.cardTitle}>Other Details</Text>
+        <View style={styles.cols2}>
+          <Field label="Category" value={profile.category} style={styles.col2} />
+          <Field label="Availability" value={profile.availability} style={styles.col2} />
+        </View>
+        <View style={[styles.cols2, { marginTop: 14 }]}>
+          <Field label="Company Address" value={profile.companyAddress} style={styles.col2} />
+          <Field label="Company Name" value={profile.companyName} style={styles.col2} />
+        </View>
+      </View>
+
+      {/* Menu */}
+      <View style={styles.menu}>
+        {menu.map((m) => (
+          <TouchableOpacity key={m.key} style={styles.menuItem} onPress={m.onPress} activeOpacity={0.7}>
+            <Image source={m.icon} style={styles.menuIcon} resizeMode="contain" />
+            <Text style={styles.menuLabel}>{m.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+const TOP = Platform.OS === 'ios' ? 62 : (StatusBar.currentHeight || 24) + 14;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  error: { fontFamily: FONTS.sfPro, fontSize: 12, color: '#484040' },
+  content: { paddingHorizontal: 24, paddingTop: TOP, paddingBottom: 120 }, // room for the navbar
+  title: { fontFamily: FONTS.robotoBold, fontSize: 24, lineHeight: 28, color: '#021E79', marginTop: 24 },
+
+  header: { flexDirection: 'row', alignItems: 'center', marginTop: 22 },
+  avatar: { width: 71, height: 71, borderRadius: 36, backgroundColor: '#D9D9D9' },
+  avatarEdit: {
+    position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10,
+    backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+  },
+  avatarEditIcon: { width: 14, height: 14, resizeMode: 'contain' },
+  headerText: { flex: 1, marginLeft: 16 },
+  name: { fontFamily: FONTS.sfProBold, fontSize: 16, lineHeight: 19, color: '#484040' },
+  specialty: { fontFamily: FONTS.sfProItalic, fontStyle: 'italic', fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 2 },
+  years: { fontFamily: FONTS.sfPro, fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 2 },
+
+  insights: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12 },
+  insightsTitle: { fontFamily: FONTS.sfProBold, fontSize: 12, lineHeight: 14, color: '#484040' },
+  insightsText: { fontFamily: FONTS.sfPro, fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 4 },
+  tags: { flexDirection: 'row' },
+  tag: {
+    height: 21, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#818080',
+    backgroundColor: '#FFFFFF', justifyContent: 'center', marginLeft: 4,
+  },
+  tagText: { fontFamily: FONTS.sfPro, fontSize: 9, lineHeight: 11, color: '#484040', textAlign: 'center' },
+
+  card: {
+    backgroundColor: '#FDFFFF', borderWidth: 1, borderColor: 'rgba(0,0,0,0.46)',
+    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10,
+  },
+  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  cardTitle: { fontFamily: FONTS.quicksandBold, fontSize: 11, lineHeight: 14, color: '#292727' },
+  viewRatings: { fontFamily: FONTS.sfProBold, fontSize: 9, lineHeight: 11, color: '#18315B', textDecorationLine: 'underline' },
+
+  cols: { flexDirection: 'row', marginTop: 8 },
+  col: { flex: 1, paddingRight: 6 },
+  cols2: { flexDirection: 'row', marginTop: 8 },
+  col2: { flex: 1, paddingRight: 8 },
+  fieldLabel: { fontFamily: FONTS.sfPro, fontSize: 10, lineHeight: 17, color: '#484040' },
+  fieldValue: { fontFamily: FONTS.sfProBold, fontSize: 10, lineHeight: 17, color: '#000000' },
+
+  menu: { marginTop: 28 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', height: 36, marginBottom: 8, paddingLeft: 4 },
+  menuIcon: { width: 24, height: 24, marginRight: 18 },
+  menuLabel: { fontFamily: FONTS.sfPro, fontSize: 13, lineHeight: 16, color: '#484040' },
+});

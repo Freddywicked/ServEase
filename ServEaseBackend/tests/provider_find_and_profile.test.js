@@ -226,3 +226,48 @@ test('provider own profile keeps empty-state values when there are no reviews', 
   assert.equal(res.body.aiSummary.positiveFeedbackPercent, null);
   assert.deepEqual(res.body.reviews, []);
 });
+
+test('provider review summary returns totals, distribution, positive feedback and real tags', async () => {
+  reviews = [
+    { id: 'r1', reviewerName: 'Ana Cruz', rating: 5, comment: 'Professional and always on time', sentiment: 'positive' },
+    { id: 'r2', reviewerName: 'Marco Otea', rating: 4, comment: 'Recommended', sentiment: 'positive' },
+    { id: 'r3', reviewerName: 'Jo Reyes', rating: 3, comment: 'Okay', sentiment: 'positive' },
+  ];
+  const res = await invoke(providerController.getMyReviewSummary, {
+    user: { user_id: 'provider-1' }, query: {},
+  });
+  assert.equal(res.body.average, 4);
+  assert.equal(res.body.total, 3);
+  assert.deepEqual(res.body.distribution, { 1: 0, 2: 0, 3: 1, 4: 1, 5: 1 });
+  assert.equal(res.body.positive_feedback_percent, 67);
+  assert.deepEqual(res.body.tags, ['Positive Reviews', 'Professional', 'Always on Time', 'Recommended']);
+});
+
+test('provider reviews are filtered, paginated and masked by the backend', async () => {
+  reviews = Array.from({ length: 12 }, (_, index) => ({
+    id: `r${index + 1}`, reviewerName: 'Marco Otea', rating: 5,
+    serviceAvailed: 'Phone Repair', comment: 'Great work', createdAt: `2026-12-${String(index + 1).padStart(2, '0')}`,
+  }));
+  reviews.push({ id: 'other', reviewerName: 'Ana Cruz', rating: 4 });
+  const res = await invoke(providerController.getMyReviews, {
+    user: { user_id: 'provider-1' }, query: { rating: '5', page: '2', limit: '10' },
+  });
+  assert.equal(res.body.total, 12);
+  assert.equal(res.body.reviews.length, 2);
+  assert.equal(res.body.has_more, false);
+  assert.equal(res.body.reviews[0].reviewer_name, 'M**co O***');
+  assert.equal(res.body.reviews[0].service_availed, 'Phone Repair');
+});
+
+test('public provider details include the rating breakdown used by web summaries', async () => {
+  reviews = [
+    { id: 'r1', reviewerName: 'Ana Cruz', rating: 5 },
+    { id: 'r2', reviewerName: 'Marco Otea', rating: 5 },
+    { id: 'r3', reviewerName: 'Jo Reyes', rating: 2 },
+  ];
+  const res = await invoke(workflowController.getProviderDetails, {
+    user: { user_id: 'customer-1' }, params: { id: 'provider-1' }, query: {},
+  });
+  assert.deepEqual(res.body.provider.ratingBreakdown, { 1: 0, 2: 1, 3: 0, 4: 0, 5: 2 });
+  assert.equal(res.body.provider.reviewCount, 3);
+});

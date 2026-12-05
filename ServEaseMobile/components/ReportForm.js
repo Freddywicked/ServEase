@@ -34,6 +34,7 @@ const ReportForm = ({
     showUserName = false, // user reports only: adds the "Name" field
     reporterRole = REPORTER_ROLES.CUSTOMER,
     defaultReturnTo = 'CustomerProfile',
+    onSubmitSuccess,
 }) => {
     // Optional context passed by whichever screen opens the form
     // (e.g. Chat / ProviderDetails -> ReportUser with the person being reported).
@@ -137,9 +138,13 @@ const ReportForm = ({
                 serviceRequestId,
                 reporterRole,
             });
-            Alert.alert('Report sent', 'Thank you. Our team will review your report.', [
-                { text: 'OK', onPress: () => navigation.navigate(returnTo) },
-            ]);
+            if (onSubmitSuccess) {
+                onSubmitSuccess();
+            } else {
+                Alert.alert('Report sent', 'Thank you. Our team will review your report.', [
+                    { text: 'OK', onPress: () => navigation.navigate(returnTo) },
+                ]);
+            }
         } catch (e) {
             Alert.alert('Unable to send report', e.message);
         } finally {

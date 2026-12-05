@@ -6,6 +6,7 @@ const User = require('../models/user_model');
 const { uploadProviderFile, getProviderFileUrl } = require('../utils/storage');
 const { EMAIL_RE } = require('../utils/validators');
 const { DEFAULT_PROVIDER_RADIUS_KM, parseRadiusKm } = require('../utils/radius');
+const { maskReviewerName, summarizeReviews } = require('../utils/review_summary');
 
 const HOME_REPAIR_CATEGORY = 'Home Repair Services';
 
@@ -162,15 +163,6 @@ const formatAvailability = (days, hours) => {
   return parts.length ? parts.join(AVAILABILITY_SEP) : null;
 };
 
-// Reviewer names stay masked on the provider's own profile too.
-const maskNamePart = (part) => {
-  if (part.length <= 1) return part;
-  if (part.length <= 4) return part[0] + '*'.repeat(part.length - 1);
-  return part[0] + '*'.repeat(part.length - 3) + part.slice(-2);
-};
-const maskReviewerName = (name) =>
-  String(name || 'Customer').trim().split(/\s+/).map(maskNamePart).join(' ');
-
 // The payload both GET and PATCH /api/providers/me/profile return — exactly what the
 // mobile Profile screen (ServiceProviderProfile.js) renders. The verification documents
 // (valid ID, selfie, supporting docs) are never included.
@@ -180,14 +172,10 @@ const profilePayload = async (user, profile) => {
     getProviderFileUrl(profile.profile_photo),
     Request.listReviewsForProvider(user.user_id),
   ]);
-  const values = reviews.map((review) => Number(review.rating)).filter(Number.isFinite);
-  const reviewCount = values.length;
-  const rating = reviewCount
-    ? Math.round((values.reduce((sum, value) => sum + value, 0) / reviewCount) * 10) / 10
-    : null;
-  const positiveFeedbackPercent = reviewCount
-    ? Math.round((values.filter((value) => value >= 4).length / reviewCount) * 100)
-    : null;
+  const summary = summarizeReviews(reviews, { experienceYears: profile.years_of_experience });
+  const reviewCount = summary.total;
+  const rating = reviewCount ? summary.average : null;
+  const positiveFeedbackPercent = summary.positive_feedback_percent;
 
   return {
     fullName: user.name || null,
@@ -197,7 +185,7 @@ const profilePayload = async (user, profile) => {
     photoUrl,
     rating,
     reviewCount,
-    aiSummary: { positiveFeedbackPercent, tags: [] },
+    aiSummary: { positiveFeedbackPercent, tags: summary.tags },
     reviews: reviews.map((review) => ({
       id: review.id,
       reviewer: maskReviewerName(review.reviewerName),
@@ -208,6 +196,7 @@ const profilePayload = async (user, profile) => {
     account: {
       email: user.email || null,
       address: user.address || null,
+      phoneNumber: user.phone_number || null,
     },
     other: {
       availabilityDays: days,
@@ -320,4 +309,57 @@ const uploadMyPhoto = asyncHandler(async (req, res) => {
   res.json({ photoUrl: await getProviderFileUrl(path) });
 });
 
-module.exports = { me, apply, getMyProfile, updateMyProfile, uploadMyPhoto };
+// GET /api/providers/me/reviews/summary — totals always cover all reviews, not one page.
+const getMyReviewSummary = asyncHandler(async (req, res) => {
+  const profile = await Provider.findProfile(req.user.user_id);
+  if (!profile) throw new ApiError(403, 'Provider account required');
+  const reviews = await Request.listReviewsForProvider(req.user.user_id);
+  res.json(summarizeReviews(reviews, { experienceYears: profile.years_of_experience }));
+});
+
+const queryInteger = (value, fallback, maximum) => {
+  if (value === undefined || value === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > maximum) {
+    throw new ApiError(400, `Page values must be whole numbers between 1 and ${maximum}`);
+  }
+  return parsed;
+};
+
+// GET /api/providers/me/reviews?rating=1..5&page=1&limit=10
+const getMyReviews = asyncHandler(async (req, res) => {
+  const profile = await Provider.findProfile(req.user.user_id);
+  if (!profile) throw new ApiError(403, 'Provider account required');
+  const page = queryInteger(req.query.page, 1, 1000000);
+  const limit = queryInteger(req.query.limit, 10, 50);
+  let rating = null;
+  if (req.query.rating !== undefined && req.query.rating !== '') {
+    rating = Number(req.query.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new ApiError(400, 'Rating filter must be a whole number from 1 to 5');
+    }
+  }
+
+  const allReviews = await Request.listReviewsForProvider(req.user.user_id);
+  const filtered = rating ? allReviews.filter((review) => Number(review.rating) === rating) : allReviews;
+  const start = (page - 1) * limit;
+  const reviews = filtered.slice(start, start + limit).map((review) => ({
+    id: review.id,
+    reviewer_name: maskReviewerName(review.reviewerName),
+    rating: Number(review.rating),
+    service_availed: review.serviceAvailed || null,
+    comment: review.comment || '',
+    created_at: review.createdAt || null,
+  }));
+  res.json({ reviews, page, limit, total: filtered.length, has_more: start + reviews.length < filtered.length });
+});
+
+module.exports = {
+  me,
+  apply,
+  getMyProfile,
+  updateMyProfile,
+  uploadMyPhoto,
+  getMyReviewSummary,
+  getMyReviews,
+};

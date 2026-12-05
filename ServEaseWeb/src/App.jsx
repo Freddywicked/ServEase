@@ -35,6 +35,7 @@ import ServiceRequestDetails from './serviceprovider/ServiceRequestDetails'
 import ActiveJobs from './serviceprovider/ActiveJobs'
 import Earnings from './serviceprovider/Earnings'
 import ServiceProviderProfile from './serviceprovider/ServiceProviderProfile'
+import ProviderReviews from './serviceprovider/ProviderReviews'
 import ServiceProviderEditProfile from './serviceprovider/ServiceProviderEditProfile'
 import ServiceProviderHistory from './serviceprovider/ServiceProviderHistory'
 import ProviderHistoryDetails from './serviceprovider/ProviderHistoryDetails'
@@ -102,6 +103,7 @@ function App() {
         <Route path="/serviceprovider/history/:requestId" element={<ProviderHistoryDetails />} />
         {/* Opened from the ServiceProviderSidebar account dropdown (name + email) */}
         <Route path="/serviceprovider/profile" element={<ServiceProviderProfile />} />
+        <Route path="/serviceprovider/reviews" element={<ProviderReviews />} />
         <Route path="/serviceprovider/profile/edit" element={<ServiceProviderEditProfile />} />
       </Routes>
     </BrowserRouter>

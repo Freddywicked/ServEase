@@ -8,6 +8,7 @@ const supabase = supabaseModule.supabase || supabaseModule;
 const BUCKET = 'provider-applications';
 const SERVICE_REQUEST_BUCKET = 'service-request-photos';
 const PROFILE_PHOTO_BUCKET = 'profile-photos';
+const REPORT_ATTACHMENT_BUCKET = 'report-attachments';
 
 // Creates a bucket (private) if it doesn't exist yet. Runs once per bucket per server
 // start; later uploads reuse the result. Needs the service/secret key, which your config
@@ -83,6 +84,15 @@ const getUserPhotoUrl = async (path, seconds = 60 * 10) => {
   return error ? null : data.signedUrl;
 };
 
+const uploadReportAttachment = (userId, file) =>
+  uploadFile(REPORT_ATTACHMENT_BUCKET, userId, file.mimetype.startsWith('video/') ? 'video' : 'image', file);
+
+const getReportAttachmentUrl = async (path, seconds = 60 * 10) => {
+  if (!path) return null;
+  const { data, error } = await supabase.storage.from(REPORT_ATTACHMENT_BUCKET).createSignedUrl(path, seconds);
+  return error ? null : data.signedUrl;
+};
+
 module.exports = {
   uploadProviderFile,
   uploadServiceRequestPhoto,
@@ -90,7 +100,10 @@ module.exports = {
   getProviderFileUrl,
   uploadUserPhoto,
   getUserPhotoUrl,
+  uploadReportAttachment,
+  getReportAttachmentUrl,
   BUCKET,
   SERVICE_REQUEST_BUCKET,
   PROFILE_PHOTO_BUCKET,
+  REPORT_ATTACHMENT_BUCKET,
 };

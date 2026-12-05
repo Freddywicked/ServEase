@@ -75,15 +75,6 @@ const ProviderDetails = ({ navigation, route }) => {
         else navigation.navigate('FindServiceProvider');
     };
 
-    const handleMessage = () => {
-        // Same Chat -> Conversation flow Track uses to message a provider.
-        navigation.navigate(ROUTES.CONVERSATION, {
-            senderName: provider.name,
-            contactName: provider.name,
-            providerId: provider.id,
-        });
-    };
-
     const handleChooseProvider = () => {
         // Never start a draft for an unavailable provider. The backend checks the selected
         // appointment again on submit in case availability changes while the form is open.
@@ -196,17 +187,6 @@ const ProviderDetails = ({ navigation, route }) => {
                         <Text style={styles.stateText}>Couldn't load the full profile. Tap to retry.</Text>
                     </TouchableOpacity>
                 )}
-
-                <TouchableOpacity activeOpacity={0.85} onPress={handleMessage} style={styles.ctaWrap}>
-                    <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.cta}
-                    >
-                        <Text style={styles.ctaText}>Message Service Provider</Text>
-                    </LinearGradient>
-                </TouchableOpacity>
 
                 <TouchableOpacity
                     activeOpacity={0.85}
