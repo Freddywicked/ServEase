@@ -4,9 +4,11 @@ import { Check, ChevronDown, Search, X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
 import { openChat } from '../components/MessagingWidget';
 import {
-  AdditionalPaymentChoiceModal,
-  RejectAdditionalPaymentModal,
-} from '../components/AdditionalPaymentModals';
+  PaymentReceiptModal,
+  STAGE_COPY,
+  clearPendingReceipt,
+  loadPendingReceipt,
+} from './Payment';
 import {
   answerPaymentRequest,
   answerScheduleProposal,
@@ -28,11 +30,10 @@ import {
      - Search bar + two dropdowns: "Categories" and "Status". The two filters are independent:
        a card is listed only when it passes the Status, the Category AND the search box.
      - Status: All | Pending | Active | Completed | Closed
-         Pending   -> backend group "sent" (requests still waiting for the provider)
-         Active    -> sub-tab "Quotations": every quotation waiting for the customer's answer
-                      (they arrive in backend group "sent", mapCard()/regroup moves them here)
-                      plus the provider's answer-needed cards (backend group "approved");
-                      sub-tab "On-going": backend group "ongoing"
+         Pending   -> backend group "sent": initial quotations, requests waiting for a provider,
+                      and approved quotations whose initial payment has not been paid
+         Active    -> sub-tab "Quotations": additional payments waiting for the customer's answer
+                      (backend group "approved"); sub-tab "On-going": backend group "ongoing"
          Completed -> backend group "done" (final payment settled)
          Closed    -> backend group "declined"
      - Categories: All | IT-Related Devices | Phone Devices | Automotive | Home.
@@ -180,9 +181,8 @@ export const mapCard = (tab) => (card) => {
     case 'quotation':
       return {
         ...base,
-        // Every quotation belongs in Active > Quotations (not Pending), even though the
-        // backend files it under "sent" while the request is still open.
-        status: 'approved',
+        // Initial quotations stay in Pending, matching mobile. Active > Quotations is reserved
+        // for additional-payment cards supplied by the backend's "approved" group.
         kind: 'quotation',
         badge: card.statusLabel || 'Approve Quote?',
         quotation: {
@@ -762,30 +762,115 @@ function ProgressCard({ request, onPayFinal, onView, onMessage }) {
   );
 }
 
-/* ------------------------------------ negotiate modal ------------------------------------ */
+/* ------------------------------------ modals ------------------------------------ */
+// Built from the Figma frames: "SR - ONGOINGaCEEPT" (Additional Payment Approved),
+// "SR - pricenego" (Request a Price Negotiation) and "SR - ongoingrejection"
+// (Warning! + Reason for rejection). Overlay rgba(0,0,0,0.35), radius 10, X top-right.
 
-// Opened by the Negotiate button of an additional-payment card. The customer can counter with an
-// amount, a message, or both; it is sent to the provider without answering the request, so
-// Approve / Decline stay available afterwards.
+function ModalFrame({ titleId, onClose, widthClass, bordered = false, closeClass, locked = false, children }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !locked) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose, locked]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !locked) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`relative box-border w-full rounded-[10px] bg-white ${
+          bordered ? 'border border-[#818080]' : ''
+        } ${widthClass}`}
+      >
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          disabled={locked}
+          className={`absolute flex cursor-pointer items-center justify-center border-none bg-transparent p-0 ${closeClass}`}
+        >
+          <X size={22} strokeWidth={2.5} color="#000" />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Figma gradient button (#0255AF -> #04A5A5, white bold 12px, radius 10).
+function ModalGradientButton({ children, onClick, type = 'button', disabled = false, className = '' }) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      style={{ background: 'linear-gradient(90deg, #0255AF 0%, #04A5A5 100%)' }}
+      className={`box-border h-[47px] cursor-pointer rounded-[10px] border border-[#B1A8A8] font-[Inter] text-[12px] font-bold leading-[20px] text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:brightness-100 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const MODAL_FIELD =
+  'box-border block w-full rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[14px] text-[#292727] outline-none focus-visible:border-[#0255AF] focus-visible:ring-1 focus-visible:ring-[#0255AF]';
+
+// "Additional Payment Approved" — Proceed to Payment / Pay Later (Figma 424x344).
+function AdditionalPaymentApprovedModal({ request, busy, error, onClose, onPayNow, onPayLater }) {
+  return (
+    <ModalFrame
+      titleId="payment-approved-title"
+      onClose={onClose}
+      locked={busy}
+      widthClass="max-w-[424px]"
+      closeClass="right-[22px] top-[22px]"
+    >
+      <div className="flex min-h-[344px] flex-col items-center px-6 pb-8 pt-[52px] text-center">
+        <h2
+          id="payment-approved-title"
+          className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
+        >
+          Additional Payment Approved
+        </h2>
+        <p className="sr-only">Request #{request.id}</p>
+        <ModalGradientButton onClick={onPayNow} disabled={busy} className="mt-[44px] w-[195px]">
+          Proceed to Payment
+        </ModalGradientButton>
+        <ModalGradientButton onClick={onPayLater} disabled={busy} className="mt-[28px] w-[195px]">
+          Pay Later
+        </ModalGradientButton>
+        {error && (
+          <p role="alert" className="m-0 mt-4 font-[Inter] text-[13px] text-[#B91C1C]">
+            {error}
+          </p>
+        )}
+      </div>
+    </ModalFrame>
+  );
+}
+
+// "Request a Price Negotiation" (Figma 509x441). The customer can counter with an amount, a
+// message, or both; it is sent to the provider without answering the request, so Approve /
+// Decline stay available afterwards.
 function NegotiateModal({ request, onClose, onSubmit }) {
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
   const amountRef = useRef(null);
-  const requested = Number(request.additionalPayment.amount || 0);
 
   useEffect(() => {
     amountRef.current?.focus();
   }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !sending) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose, sending]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -812,107 +897,149 @@ function NegotiateModal({ request, onClose, onSubmit }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !sending) onClose();
-      }}
+    <ModalFrame
+      titleId="negotiate-title"
+      onClose={onClose}
+      locked={sending}
+      widthClass="max-w-[509px]"
+      closeClass="right-[24px] top-[22px]"
     >
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="negotiate-title"
-        onSubmit={submit}
-        className="box-border w-full max-w-[460px] rounded-[14px] border border-[#818080] bg-white p-6 shadow-xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id="negotiate-title" className="m-0 font-[Inter] text-[18px] font-bold leading-[26px] text-[#292727]">
-              Negotiate additional payment
-            </h2>
-            <p className="m-0 font-[Inter] text-[13px] leading-[20px] text-[#5B5959]">
-              Request #{request.id} · {request.providerName}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            disabled={sending}
-            className="flex-none cursor-pointer rounded-full border-none bg-transparent p-1 text-[#484040] hover:bg-[#F3F3F3]"
-          >
-            <X size={18} />
-          </button>
-        </div>
+      <form onSubmit={submit} className="box-border pb-[26px] pl-[28px] pr-[40px] pt-[34px]">
+        <h2
+          id="negotiate-title"
+          className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
+        >
+          Request a Price Negotiation
+        </h2>
+        <p className="sr-only">
+          Request #{request.id} · {request.providerName}
+        </p>
 
-        <div className="mt-4 box-border rounded-[10px] border border-[#B1A8A8] bg-[#FFFED3] px-3 py-2">
-          <p className="m-0 font-[Inter] text-[12px] font-bold leading-[20px] text-[#BB8157]">
-            Provider is asking for ₱ {formatAmount(requested)}
-          </p>
-          {request.additionalPayment.note && (
-            <p className="m-0 font-[Inter] text-[11px] leading-[17px] text-[#292727]">
-              {request.additionalPayment.note}
-            </p>
-          )}
-        </div>
-
-        <label htmlFor="negotiate-amount" className="mt-4 block font-[Inter] text-[12px] font-bold text-[#191818]">
-          Amount you can pay (optional)
+        <label
+          htmlFor="negotiate-amount"
+          className="mt-[24px] block font-[Inter] text-[16px] leading-[24px] text-[#414141]"
+        >
+          Suggested Additional Amount
         </label>
-        <div className="relative mt-1">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-[Inter] text-[14px] text-[#484040]">
-            ₱
-          </span>
-          <input
-            id="negotiate-amount"
-            ref={amountRef}
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0.00"
-            className="box-border h-[40px] w-full rounded-[10px] border border-[#7E7A7A] bg-white pl-8 pr-3 font-[Inter] text-[14px] text-[#292727] outline-none focus-visible:border-[#0255AF] focus-visible:ring-1 focus-visible:ring-[#0255AF]"
-          />
-        </div>
+        <input
+          id="negotiate-amount"
+          ref={amountRef}
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          className={`${MODAL_FIELD} mt-[13px] h-[48px] px-4`}
+        />
 
-        <label htmlFor="negotiate-message" className="mt-3 block font-[Inter] text-[12px] font-bold text-[#191818]">
-          Message to the service provider
+        <label
+          htmlFor="negotiate-message"
+          className="mt-[18px] block font-[Inter] text-[16px] leading-[24px] text-[#414141]"
+        >
+          Your Message
         </label>
         <textarea
           id="negotiate-message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           maxLength={500}
-          rows={4}
-          placeholder="Explain your offer or ask for a breakdown of the extra cost."
-          className="mt-1 box-border w-full resize-none rounded-[10px] border border-[#7E7A7A] bg-white p-3 font-[Inter] text-[14px] leading-[20px] text-[#292727] outline-none placeholder:text-[#718096] focus-visible:border-[#0255AF] focus-visible:ring-1 focus-visible:ring-[#0255AF]"
+          className={`${MODAL_FIELD} mt-[10px] h-[114px] resize-none p-4 leading-[20px]`}
         />
-        <p className="m-0 mt-1 text-right font-[Inter] text-[11px] text-[#7C7979]">{message.length}/500</p>
 
         {problem && (
-          <p role="alert" className="m-0 mt-2 font-[Inter] text-[13px] text-[#B91C1C]">
+          <p role="alert" className="m-0 mt-3 font-[Inter] text-[13px] text-[#B91C1C]">
             {problem}
           </p>
         )}
 
-        <p className="m-0 mt-3 font-[Inter] text-[11px] leading-[16px] text-[#7C7979]">
-          Your offer is sent to the provider. The request stays open until you approve or decline it.
-        </p>
-
-        <div className="mt-4 flex justify-end gap-2">
-          <OutlineButton onClick={onClose}>Cancel</OutlineButton>
-          <button
-            type="submit"
-            disabled={sending}
-            className="box-border h-[31px] min-w-[110px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#DEBF6A] px-5 font-[Inter] text-[12px] font-bold leading-[20px] text-white hover:bg-[#CFAF55] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
-          >
-            {sending ? 'Sending…' : 'Send offer'}
-          </button>
+        <div className="mt-[27px] flex justify-center pl-[12px]">
+          <ModalGradientButton type="submit" disabled={sending} className="h-[45px] w-[260px]">
+            {sending ? 'Sending…' : 'Send'}
+          </ModalGradientButton>
         </div>
       </form>
-    </div>
+    </ModalFrame>
+  );
+}
+
+// Declining an on-going additional payment: "Warning!" first (Figma 400x255), then
+// "Reason for rejection" (Figma 426x400). The reason is sent to the service provider.
+function DeclineAdditionalPaymentFlow({ request, busy, error, onClose, onConfirm }) {
+  const [step, setStep] = useState('warning'); // 'warning' | 'reason'
+  const [reason, setReason] = useState('');
+  const canConfirm = reason.trim().length > 0 && !busy;
+
+  if (step === 'warning') {
+    return (
+      <ModalFrame
+        titleId="decline-warning-title"
+        onClose={onClose}
+        locked={busy}
+        bordered
+        widthClass="max-w-[400px]"
+        closeClass="right-[18px] top-[20px]"
+      >
+        <div className="flex flex-col items-center px-6 pb-[36px] pt-[43px] text-center">
+          <h2
+            id="decline-warning-title"
+            className="m-0 font-[Inter] text-[24px] font-bold leading-[41px] text-[#414141]"
+          >
+            Warning!
+          </h2>
+          <p className="m-0 mt-[2px] max-w-[303px] font-[Inter] text-[15px] leading-[26px] text-[#5B5959]">
+            By declining the request, the on-going repair will be interrupted.
+          </p>
+          <ModalGradientButton onClick={() => setStep('reason')} className="mt-[33px] w-[268px]">
+            Confirm
+          </ModalGradientButton>
+          <p className="sr-only">Request #{request.id}</p>
+        </div>
+      </ModalFrame>
+    );
+  }
+
+  return (
+    <ModalFrame
+      titleId="decline-reason-title"
+      onClose={onClose}
+      locked={busy}
+      widthClass="max-w-[426px]"
+      closeClass="right-[22px] top-[22px]"
+    >
+      <div className="box-border min-h-[400px] pb-[24px] pl-[24px] pr-[40px] pt-[30px]">
+        <label
+          id="decline-reason-title"
+          htmlFor="decline-reason"
+          className="block font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
+        >
+          Reason for rejection
+        </label>
+        <textarea
+          id="decline-reason"
+          autoFocus
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={500}
+          className={`${MODAL_FIELD} mt-[17px] h-[236px] resize-none p-3 leading-[20px]`}
+        />
+        {error && (
+          <p role="alert" className="m-0 mt-2 font-[Inter] text-[13px] text-[#B91C1C]">
+            {error}
+          </p>
+        )}
+        <div className="mt-[19px] flex justify-end">
+          <button
+            type="button"
+            onClick={canConfirm ? () => onConfirm(reason.trim()) : undefined}
+            disabled={!canConfirm}
+            className="box-border h-[39px] w-[121px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[12px] font-bold leading-[20px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#FFFDFD]"
+          >
+            {busy ? 'Sending…' : 'Confirm'}
+          </button>
+        </div>
+      </div>
+    </ModalFrame>
   );
 }
 
@@ -957,7 +1084,23 @@ export default function TrackRequest() {
   const [paymentChoice, setPaymentChoice] = useState(null); // pending extra awaiting Pay Now / Pay Later
   const [rejectingPayment, setRejectingPayment] = useState(null); // extra being declined with a reason
   const [decisionError, setDecisionError] = useState('');
+  const [returnReceipt, setReturnReceipt] = useState(null); // receipt after a checkout redirect
   const loadSeq = useRef(0);
+  const receiptCheckInFlight = useRef(false);
+
+  // Only one confirmation loop may read/clear the stored checkout at a time. The caller
+  // decides whether it is still mounted before displaying the returned receipt.
+  const checkPendingReceipt = useCallback(async () => {
+    if (receiptCheckInFlight.current) return null;
+    receiptCheckInFlight.current = true;
+    try {
+      return await loadPendingReceipt();
+    } catch {
+      return null;
+    } finally {
+      receiptCheckInFlight.current = false;
+    }
+  }, []);
 
   // GET /api/service-requests/tracking — one call fills every group. Resolves the regrouped
   // cards (or null on failure) so callers can look at the fresh data.
@@ -969,7 +1112,7 @@ export default function TrackRequest() {
       GROUP_ORDER.forEach((key) => {
         mapped[key] = (groups?.[key] ?? []).map(mapCard(key));
       });
-      // mapCard() sets the final `status` of every card: quotations -> approved (Quotations tab),
+      // mapCard() normally preserves the backend group. Completed cards are regrouped by payment:
       // a paid completed job -> done, an unpaid completed job -> ongoing.
       const regrouped = EMPTY_GROUPS();
       Object.values(mapped)
@@ -1032,6 +1175,7 @@ export default function TrackRequest() {
     };
     if (paymentParam !== 'success') {
       setNotice({ tone: 'info', text: 'Payment cancelled. No charge was made.' });
+      clearPendingReceipt();
       clearParam();
       return undefined;
     }
@@ -1047,6 +1191,11 @@ export default function TrackRequest() {
         await new Promise((resolve) => setTimeout(resolve, 2500));
       }
       if (stop) return;
+      // Same receipt popup as the Payment screen: the checkout redirect leaves that screen, so
+      // it is opened here once the payment is confirmed.
+      const pending = await checkPendingReceipt();
+      if (stop) return;
+      if (pending) setReturnReceipt(pending);
       setNotice(
         settled
           ? { tone: 'success', text: 'Payment received. Your requests have been updated.' }
@@ -1059,6 +1208,24 @@ export default function TrackRequest() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentParam]);
+
+  // A slow webhook can outlast the checkout-return attempts above. Keep checking while
+  // Track Requests is open, and resume here when the customer revisits without a payment
+  // query parameter. loadPendingReceipt() clears storage only after a paid response.
+  useEffect(() => {
+    if (paymentParam) return undefined;
+    let stop = false;
+    const restoreReceipt = async () => {
+      const pending = await checkPendingReceipt();
+      if (!stop && pending) setReturnReceipt(pending);
+    };
+    restoreReceipt();
+    const timer = setInterval(restoreReceipt, POLL_INTERVAL_MS);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [paymentParam, checkPendingReceipt]);
 
   const statusKey = status ?? 'all';
   const showSubTabs = statusKey === 'active';
@@ -1432,7 +1599,7 @@ export default function TrackRequest() {
         />
       )}
       {paymentChoice && (
-        <AdditionalPaymentChoiceModal
+        <AdditionalPaymentApprovedModal
           request={paymentChoice}
           busy={busyCardId === paymentChoice.cardId}
           error={decisionError}
@@ -1444,7 +1611,7 @@ export default function TrackRequest() {
         />
       )}
       {rejectingPayment && (
-        <RejectAdditionalPaymentModal
+        <DeclineAdditionalPaymentFlow
           request={rejectingPayment}
           busy={busyCardId === rejectingPayment.cardId}
           error={decisionError}
@@ -1452,6 +1619,19 @@ export default function TrackRequest() {
             if (!busyCardId) setRejectingPayment(null);
           }}
           onConfirm={handleRejectAdditionalPayment}
+        />
+      )}
+      {returnReceipt && (
+        <PaymentReceiptModal
+          receipt={returnReceipt.receipt}
+          subtitle={(STAGE_COPY[returnReceipt.stage] || STAGE_COPY.initial).subtitle}
+          primaryLabel={returnReceipt.stage === 'final' ? 'Rate and Review' : 'Done'}
+          onClose={() => setReturnReceipt(null)}
+          onPrimary={() => {
+            const { stage, requestId } = returnReceipt;
+            setReturnReceipt(null);
+            if (stage === 'final') navigate(`/customer/requests/${requestId}/review`);
+          }}
         />
       )}
     </CustomerSidebar>

@@ -73,23 +73,42 @@ const METHOD_LABELS = { gcash: 'GCash', qrph: 'QRPh', card: 'Debit/Credit Card',
 // Per payment stage: what the receipt calls it, the line item, and the modal subtitle.
 // `subtitle` receives the receipt so the initial-fee wording can show the percentage the
 // backend charged (e.g. "Your 20% initial payment has been processed.").
+// Figma receipts differ per stage:
+//   initial    -> "Initial Fee"        rows: Initial repair payment, Parts, Service Fee
+//   additional -> "Additional Fee"     rows: Additional repair payment (fees folded into the amount)
+//   final      -> "Final Payment Fee"  rows: Final repair payment, Service Fee
 export const STAGE_COPY = {
   initial: {
     type: 'Initial Fee',
     lineItem: 'Initial repair payment',
+    showParts: true,
+    showServiceFee: true,
+    foldFees: false,
+    compact: false,
+    itemsGap: 0,
     subtitle: (r) =>
       r?.initialPercent
         ? `Your ${r.initialPercent}% initial payment has been processed.`
         : 'Your initial payment has been processed.',
   },
   additional: {
-    type: 'Additional payment fee',
-    lineItem: 'Additional payment',
-    subtitle: () => 'The payment for additional parts has been processed.',
+    type: 'Additional Fee',
+    lineItem: 'Additional repair payment',
+    showParts: false,
+    showServiceFee: false,
+    foldFees: true,
+    compact: true,
+    itemsGap: 10,
+    subtitle: () => 'Your additional payment has been processed.',
   },
   final: {
-    type: 'Final Fee',
+    type: 'Final Payment Fee',
     lineItem: 'Final repair payment',
+    showParts: false,
+    showServiceFee: true,
+    foldFees: false,
+    compact: true,
+    itemsGap: 3,
     subtitle: () => 'Your final payment has been processed.',
   },
 };
@@ -122,7 +141,8 @@ export function buildReceipt(payment, methodId, fallback = {}) {
   const total = Number(src.total ?? src.amount ?? fallback.total) || 0;
   const serviceFee = Number(src.serviceFee ?? src.service_fee ?? fallback.serviceFee ?? 0) || 0;
   const parts = Number(src.parts ?? src.partsTotal ?? src.parts_total ?? 0) || 0;
-  const subtotal = Number(src.subtotal ?? total - serviceFee - parts) || 0;
+  const folded = stageCopy.foldFees;
+  const subtotal = folded ? total : Number(src.subtotal ?? total - serviceFee - parts) || 0;
   const method = src.method ?? methodId;
 
   // The charged total includes this stage's service fee, so it retains the configured 20%
@@ -144,12 +164,87 @@ export function buildReceipt(payment, methodId, fallback = {}) {
     providerName: src.providerName ?? src.provider_name ?? fallback.providerName ?? '',
     lineItem: stageCopy.lineItem,
     subtotal,
-    parts,
-    serviceFee,
+    parts: folded ? 0 : parts,
+    serviceFee: folded ? 0 : serviceFee,
+    // Rows that appear on this stage's receipt. Parts / Service Fee still appear when they
+    // carry money, so the lines always add up to the total.
+    showParts: !folded && (stageCopy.showParts || parts > 0),
+    showServiceFee: !folded && (stageCopy.showServiceFee || serviceFee > 0),
     total,
+    compact: stageCopy.compact,
+    itemsGap: stageCopy.itemsGap,
     initialPercent,
     methodLabel: METHOD_LABELS[method] || METHOD_LABELS[methodId] || '—',
     reference: src.reference ?? src.paymentReference ?? src.payment_reference ?? '',
+  };
+}
+
+/* -------------------------------------------------------------------------------------
+   CONFIRMING A PAYMENT + RECEIPT AFTER A CHECKOUT REDIRECT
+   The receipt used to open only when the payment finished without leaving the page. Two
+   cases skipped it, and both are handled here:
+     1. PayMongo checkout: the browser leaves for the checkout page and comes back to
+        My Requests (TrackRequest.jsx), where this Payment screen no longer exists. Before
+        leaving, rememberPendingReceipt() keeps what the receipt needs in sessionStorage;
+        TrackRequest calls loadPendingReceipt() when the customer returns and opens the
+        same PaymentReceiptModal.
+     2. Slow confirmation: the old code silently navigated away after 5 tries. It now waits
+        longer and, if the payment is still unconfirmed, tells the customer instead.
+   ------------------------------------------------------------------------------------- */
+const PENDING_RECEIPT_KEY = 'servease:pending-receipt';
+
+export const rememberPendingReceipt = (context) => {
+  try {
+    sessionStorage.setItem(PENDING_RECEIPT_KEY, JSON.stringify(context));
+  } catch {
+    // storage unavailable — the receipt is then only reachable from the payment history
+  }
+};
+
+export const clearPendingReceipt = () => {
+  try {
+    sessionStorage.removeItem(PENDING_RECEIPT_KEY);
+  } catch {
+    // ignore
+  }
+};
+
+// Polls GET /payment-status until the payment of THIS stage is paid. Returns the payment
+// record, or null when it is still unconfirmed after `attempts` tries.
+// A payment recorded for another stage (e.g. the earlier initial fee) is ignored, so an
+// additional / final payment never shows an old receipt.
+export async function waitForPaidPayment(requestId, stage, attempts = 8, delayMs = 1500) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const { payment } = await getPaymentStatus(requestId);
+      const paymentStage = payment?.stage ?? payment?.paymentType ?? payment?.payment_type;
+      if (payment?.status === 'paid' && (!paymentStage || paymentStage === stage)) return payment;
+    } catch {
+      // keep polling — a status hiccup must not strand the customer
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return null;
+}
+
+// Called by TrackRequest.jsx after PayMongo sends the customer back. Resolves
+// { requestId, stage, receipt } or null when nothing is pending / not confirmed yet.
+export async function loadPendingReceipt() {
+  let context = null;
+  try {
+    context = JSON.parse(sessionStorage.getItem(PENDING_RECEIPT_KEY) || 'null');
+  } catch {
+    context = null;
+  }
+  if (!context?.requestId) return null;
+  const payment = await waitForPaidPayment(context.requestId, context.stage, 4, 1500);
+  if (!payment) return null;
+  clearPendingReceipt();
+  return {
+    requestId: context.requestId,
+    stage: context.stage,
+    receipt: buildReceipt(payment, context.method, { ...context, total: context.total }),
   };
 }
 
@@ -204,7 +299,7 @@ function ReceiptCard({ receipt }) {
 
       <Divider />
 
-      {/* Items — Parts and Service Fee always appear (₱0 when there are none), as in the Figma */}
+      {/* Items — the rows depend on the payment stage (see STAGE_COPY) */}
       <div className="mt-[8px] pl-[4px] text-[11px] leading-[17px] text-black">
         <div className="flex h-[17px] items-center font-bold">
           <span className="flex-1">Description</span>
@@ -214,17 +309,21 @@ function ReceiptCard({ receipt }) {
           <span className="flex-1">{receipt.lineItem}</span>
           <span className={AMOUNT_COL}>{formatReceiptPeso(receipt.subtotal)}</span>
         </div>
-        <div className="flex h-[17px] items-center">
-          <span className="flex-1">Parts</span>
-          <span className={AMOUNT_COL}>{formatReceiptPeso(receipt.parts)}</span>
-        </div>
-        <div className="flex h-[17px] items-center">
-          <span className="flex-1">Service Fee</span>
-          <span className={AMOUNT_COL}>{formatReceiptPeso(receipt.serviceFee)}</span>
-        </div>
+        {receipt.showParts && (
+          <div className="flex h-[17px] items-center">
+            <span className="flex-1">Parts</span>
+            <span className={AMOUNT_COL}>{formatReceiptPeso(receipt.parts)}</span>
+          </div>
+        )}
+        {receipt.showServiceFee && (
+          <div className="flex h-[17px] items-center">
+            <span className="flex-1">Service Fee</span>
+            <span className={AMOUNT_COL}>{formatReceiptPeso(receipt.serviceFee)}</span>
+          </div>
+        )}
       </div>
 
-      <div className="mt-[0px]">
+      <div style={{ marginTop: receipt.itemsGap || 0 }}>
         <Divider />
       </div>
 
@@ -234,7 +333,7 @@ function ReceiptCard({ receipt }) {
       </div>
 
       {/* Footer */}
-      <div className="mt-[21px]">
+      <div className={receipt.compact ? 'mt-[33px]' : 'mt-[21px]'}>
         <MetaRow label="Payment Method" value={receipt.methodLabel} className="leading-[24px]" />
         <MetaRow label="Payment Reference" value={receipt.reference} className="leading-[24px]" />
       </div>
@@ -281,7 +380,7 @@ export function PaymentReceiptModal({
         aria-labelledby="payment-receipt-title"
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4"
       >
-        <div className="relative box-border flex max-h-[92vh] w-full max-w-[701px] flex-col rounded-[10px] bg-white pb-[29px] pl-[44px] pr-[33px] pt-[37px]">
+        <div className="relative box-border flex max-h-[92vh] w-full max-w-[700px] flex-col rounded-[10px] bg-white pb-[47px] pl-[44px] pr-[33px] pt-[37px]">
           <button
             type="button"
             onClick={onClose}
@@ -307,18 +406,18 @@ export function PaymentReceiptModal({
             </div>
           </div>
 
-          <div className="mt-[28px] flex items-center justify-end gap-[17px]">
+          <div className="mt-[37px] flex items-center justify-end gap-[33px]">
             <button
               type="button"
               onClick={() => window.print()}
-              className="h-[35px] w-[150px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[linear-gradient(270deg,#04A5A5_0%,#0255AF_100%)] font-[Inter] text-[13px] font-bold leading-[22px] text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
+              className="h-[50px] w-[200px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[linear-gradient(270deg,#04A5A5_0%,#0255AF_100%)] font-[Inter] text-[15px] font-bold leading-[26px] text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
             >
               Download Receipt
             </button>
             <button
               type="button"
               onClick={onPrimary}
-              className="h-[35px] w-[150px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[13px] font-bold leading-[22px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
+              className="h-[50px] w-[200px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[15px] font-bold leading-[26px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
             >
               {primaryLabel}
             </button>
@@ -346,6 +445,7 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
   const [repairTotal, setRepairTotal] = useState(null);
   const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [pendingNotice, setPendingNotice] = useState('');
   // Receipt popup ("Payment Processed" / "Payment Completed") shown after every payment.
   const [receipt, setReceipt] = useState(null);
 
@@ -404,23 +504,6 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
     else navigate(trackPathForStage(resolvedType));
   };
 
-  // Confirm the payment is recorded (dev mode pays instantly; PayMongo checkouts are
-  // confirmed server-side via the webhook / status check). Returns the paid payment
-  // record (used for the receipt), or null if it could not be confirmed.
-  const waitForConfirmation = async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        const { payment } = await getPaymentStatus(resolvedRequestId);
-        if (payment?.status === 'paid') return payment;
-      } catch {
-        // keep polling — a status hiccup must not strand the customer
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    return null;
-  };
-
   const handleContinue = async () => {
     if (!selectedMethod || processing) return;
 
@@ -429,34 +512,8 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
       return;
     }
 
-    // Cash is paid in person, so there is no checkout:
-    //  - initial / additional: nothing is sent, just go back to the previous screen;
-    //  - final: the backend records the cash payment (marks the request completed/paid so it
-    //    moves to the Done tab) and the receipt popup ("Payment Completed") offers
-    //    "Rate and Review".
-    if (selectedMethod === 'cash') {
-      if (resolvedType !== 'final') {
-        handleBack();
-        return;
-      }
-      setProcessing(true);
-      setError('');
-      try {
-        const cashResult = await payForRequest(resolvedRequestId, {
-          amount: dueAmount,
-          method: 'cash',
-          stage: 'final',
-          paymentRequestId: resolvedPaymentRequestId,
-        });
-        openReceipt(cashResult?.payment ?? cashResult, 'cash');
-      } catch (err) {
-        setError(err.message || 'Could not complete the request. Please try again.');
-      } finally {
-        setProcessing(false);
-      }
-      return;
-    }
-
+    // Every method and stage is recorded by the backend. Cash is confirmed immediately;
+    // PayMongo methods either redirect to checkout or are confirmed immediately in dev mode.
     setProcessing(true);
     setError('');
     try {
@@ -466,18 +523,38 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
         stage: resolvedType,
         paymentRequestId: resolvedPaymentRequestId,
       });
+      const receiptContext = {
+        requestId: resolvedRequestId,
+        stage: resolvedType,
+        method: selectedMethod,
+        total: dueAmount,
+        requestNumber: state?.requestNumber ?? resolvedRequestId,
+        customerName: state?.customerName,
+        providerName: state?.providerName,
+        serviceFee: state?.serviceFee,
+        repairTotal,
+      };
       if (result.checkoutUrl) {
-        // PayMongo checkout page; it returns to {backend}/api/payments/return afterwards.
+        // PayMongo checkout page; it returns to {backend}/api/payments/return and then to My
+        // Requests, which opens the receipt (loadPendingReceipt) once the payment is confirmed.
+        rememberPendingReceipt(receiptContext);
         window.location.assign(result.checkoutUrl);
         return;
       }
-      const paidPayment = await waitForConfirmation();
+      // Cash and dev-mode PayMongo payments are normally paid in the response already.
+      const paidPayment = result?.payment?.status === 'paid'
+        ? result.payment
+        : await waitForPaidPayment(resolvedRequestId, resolvedType);
       if (paidPayment) {
         openReceipt(paidPayment, selectedMethod);
-        setProcessing(false);
       } else {
-        navigate(trackPathForStage(resolvedType));
+        // Keep enough context for TrackRequest to resume confirmation after navigation.
+        rememberPendingReceipt(receiptContext);
+        setPendingNotice(
+          'Your payment was submitted but is not confirmed yet. Check My Requests; your receipt will open there once it is confirmed.',
+        );
       }
+      setProcessing(false);
     } catch (err) {
       setError(err.message || 'The payment could not be started. Please try again.');
       setProcessing(false);
@@ -514,6 +591,21 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
             <p role="alert" className="m-0 mt-3 font-[Inter] text-[13px] text-[#B91C1C]">
               {error}
             </p>
+          )}
+          {pendingNotice && (
+            <div
+              role="status"
+              className="mt-3 box-border max-w-[560px] rounded-[10px] border border-[#577FBB]/40 bg-[#EEF3FB] px-4 py-3 text-center font-[Inter] text-[13px] leading-[20px] text-[#18315B]"
+            >
+              <p className="m-0">{pendingNotice}</p>
+              <button
+                type="button"
+                onClick={() => navigate(trackPathForStage(resolvedType))}
+                className="mt-2 cursor-pointer border-none bg-transparent p-0 font-[Inter] text-[13px] font-bold text-[#0255AF] underline"
+              >
+                Go to My Requests
+              </button>
+            </div>
           )}
 
           <h3 className="m-0 mt-[48px] font-[Inter] text-[16px] font-bold leading-[27px] text-[#18315B]">

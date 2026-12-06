@@ -51,6 +51,33 @@ test('web Track retains approved additional payments like mobile', async () => {
   assert.equal(url.searchParams.get('includeAwaitingPayment'), 'true');
 });
 
+test('initial quotations stay Pending while additional-payment quotations stay Active', () => {
+  const initial = track.mapCard('sent')({
+    id: 'quotation-1',
+    requestId: 'SR-0104',
+    requestNumber: 'SR-0104',
+    cardType: 'quotation',
+    statusLabel: 'Quotation received',
+    laborCost: 800,
+    partsCost: 200,
+    serviceFee: 50,
+    total: 1050,
+  });
+  assert.equal(initial.status, 'sent');
+  assert.equal(initial.kind, 'quotation');
+
+  const additional = track.mapCard('approved')({
+    id: 'payment-1',
+    requestId: 'SR-0104',
+    requestNumber: 'SR-0104',
+    cardType: 'payment',
+    paymentRequestId: 'payment-request-1',
+    paymentAmount: 250,
+  });
+  assert.equal(additional.status, 'approved');
+  assert.equal(additional.kind, 'additional_payment');
+});
+
 test('quotation approval and rejection use the shared response contract', async () => {
   await client.respondToQuotation('SR-0104', { approve: true });
   assert.deepEqual(JSON.parse(calls[0].options.body), { approve: true });
@@ -142,6 +169,7 @@ test('initial payment and deferred extras remain visible on customer tracking ca
     deferredAdditionalAmount: 200,
     timeline: [],
   });
+  assert.equal(initial.status, 'sent');
   assert.equal(initial.awaitingPayment, true);
   assert.equal(initial.initialPaymentPaid, false);
   assert.equal(initial.deferredAdditionalAmount, 200);

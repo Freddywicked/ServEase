@@ -159,9 +159,49 @@ test('Pay Now uses and links only the selected additional request', async () => 
   });
   assert.equal(res.body.payment.status, 'paid');
   assert.equal(addedPayments[0].payment_request_id, 'pr-2');
+  assert.equal(res.body.payment.receipt.requestNumber, 'SR-0001');
+  assert.equal(res.body.payment.receipt.customerName, 'Customer One');
+  assert.equal(res.body.payment.receipt.providerName, 'Provider One');
+  assert.equal(res.body.payment.receipt.total, 200);
+  assert.equal(res.body.payment.receipt.subtotal, 200);
+  assert.equal(res.body.payment.receipt.serviceFee, 0);
+  assert.equal(res.body.payment.receipt.method, 'gcash');
 
   const tracking = await invoke(getTracking, { user: { user_id: 'customer-1' }, query: { includeAwaitingPayment: 'true' } });
   assert.deepEqual(cardIds(tracking.body), ['pr-1', 'pr-4']);
+});
+
+test('cash initial and final payments return receipt data immediately', async () => {
+  payments = [];
+  const initialDue = await invoke(getPaymentDue, {
+    user: { user_id: 'customer-1' },
+    params: { requestId: 'SR-0001' },
+  });
+  const initial = await invoke(payForRequest, {
+    user: { user_id: 'customer-1' },
+    params: { requestId: 'SR-0001' },
+    body: { amount: initialDue.body.due.initial, method: 'cash', stage: 'initial' },
+  });
+  assert.equal(initial.body.payment.status, 'paid');
+  assert.equal(initial.body.payment.receipt.method, 'cash');
+  assert.equal(initial.body.payment.receipt.total, initialDue.body.due.initial);
+  assert.equal(initial.body.payment.receipt.serviceFee, 10);
+  assert.equal(initial.body.payment.receipt.customerName, 'Customer One');
+
+  const finalDue = await invoke(getPaymentDue, {
+    user: { user_id: 'customer-1' },
+    params: { requestId: 'SR-0001' },
+  });
+  const final = await invoke(payForRequest, {
+    user: { user_id: 'customer-1' },
+    params: { requestId: 'SR-0001' },
+    body: { amount: finalDue.body.due.final, method: 'cash', stage: 'final' },
+  });
+  assert.equal(final.body.payment.status, 'paid');
+  assert.equal(final.body.payment.receipt.method, 'cash');
+  assert.equal(final.body.payment.receipt.total, finalDue.body.due.final);
+  assert.equal(final.body.payment.receipt.serviceFee, 40);
+  assert.equal(final.body.payment.receipt.providerName, 'Provider One');
 });
 
 test('customer additional-payment rejection still requires a nonblank reason', async () => {

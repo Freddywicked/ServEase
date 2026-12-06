@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
 import { getServiceRequest, respondToQuotation } from '../api/client';
 
@@ -50,24 +50,35 @@ const formatAmount = (n) =>
 
 /* ------------------------------------ small UI parts ------------------------------------ */
 
-function SmallButton({ children, onClick, className = '' }) {
+// Gradient button used inside the modals (Figma: #0255AF -> #04A5A5, white bold text).
+function GradientButton({ children, onClick, disabled = false, className = '' }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`h-[26px] cursor-pointer rounded-[8px] border border-[#B1A8A8] bg-[#FFFDFD] px-4 font-[Inter] text-[11px] font-bold text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] ${className}`}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      style={{ background: 'linear-gradient(90deg, #0255AF 0%, #04A5A5 100%)' }}
+      className={`box-border cursor-pointer rounded-[10px] border border-[#B1A8A8] font-[Inter] font-bold text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100 ${className}`}
     >
       {children}
     </button>
   );
 }
 
-function OutlineButton({ children, onClick, className = '' }) {
+// Approve / Decline (Figma "SR - quote": 150x55, radius 10, white bold 20px;
+// Approve #167713, Decline #C62828).
+const DECISION_TONES = {
+  approve: 'bg-[#167713] hover:bg-[#126010] active:bg-[#0E4D0C]',
+  decline: 'bg-[#C62828] hover:bg-[#A82020] active:bg-[#8F1B1B]',
+};
+
+function DecisionButton({ children, onClick, tone, disabled = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`h-[46px] w-[150px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[15px] font-bold text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] ${className}`}
+      disabled={disabled}
+      className={`box-border h-[55px] w-[150px] cursor-pointer rounded-[10px] border border-[#B1A8A8] font-[Inter] text-[20px] font-bold leading-[34px] text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-60 ${DECISION_TONES[tone]}`}
     >
       {children}
     </button>
@@ -87,7 +98,7 @@ function Modal({ onClose, titleId, widthClass, children }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -96,15 +107,15 @@ function Modal({ onClose, titleId, widthClass, children }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative box-border w-full rounded-[8px] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.2)] ${widthClass}`}
+        className={`relative box-border w-full rounded-[10px] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.2)] ${widthClass}`}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-3 top-3 flex cursor-pointer items-center justify-center border-none bg-transparent p-0"
+          className="absolute right-[14px] top-[12px] flex cursor-pointer items-center justify-center border-none bg-transparent p-0"
         >
-          <X size={20} color="#000" />
+          <X size={22} strokeWidth={2.5} color="#000" />
         </button>
         {children}
       </div>
@@ -112,37 +123,39 @@ function Modal({ onClose, titleId, widthClass, children }) {
   );
 }
 
+// Figma "SR - APPROVE": small centred title + note, one gradient button.
 function ApproveModal({ onClose, onProceed, percent }) {
   return (
-    <Modal onClose={onClose} titleId="approve-title" widthClass="max-w-[344px]">
-      <div className="flex flex-col items-center px-8 pb-6 pt-9 text-center">
+    <Modal onClose={onClose} titleId="approve-title" widthClass="max-w-[334px]">
+      <div className="flex flex-col items-center px-[26px] pb-[26px] pt-[30px] text-center">
         <h2
           id="approve-title"
-          className="m-0 font-[Inter] text-[15px] font-bold leading-[20px] text-[#292727]"
+          className="m-0 font-[Inter] text-[13px] font-bold leading-[20px] text-[#414141]"
         >
           Service Request Approved
         </h2>
-        <p className="m-0 mt-3 font-[Inter] text-[12px] leading-[18px] text-[#5B5959]">
-          You are required to pay the initial fee which is {percent != null ? `${percent}% of` : 'a part of'} the total
-          service repair cost.
+        <p className="m-0 mt-[12px] font-[Inter] text-[11px] leading-[17px] text-[#5B5959]">
+          You are required to pay the initial fee which is the{' '}
+          {percent != null ? `${percent}% of` : 'a part of'} the total service repair cost.
         </p>
-        <SmallButton className="mt-5" onClick={onProceed}>
+        <GradientButton onClick={onProceed} className="mt-[20px] h-[36px] w-full text-[11px]">
           Proceed to Payment
-        </SmallButton>
+        </GradientButton>
       </div>
     </Modal>
   );
 }
 
-function DeclineModal({ reason, onReasonChange, onClose, onConfirm }) {
-  const canConfirm = reason.trim().length > 0;
+// Figma "SR - DECLINE": title, big text box, centred gradient Confirm.
+function DeclineModal({ reason, onReasonChange, onClose, onConfirm, busy }) {
+  const canConfirm = reason.trim().length > 0 && !busy;
   return (
-    <Modal onClose={onClose} titleId="decline-title" widthClass="max-w-[425px]">
-      <div className="px-[34px] pb-6 pt-[46px]">
+    <Modal onClose={onClose} titleId="decline-title" widthClass="max-w-[379px]">
+      <div className="px-[22px] pb-[20px] pt-[24px]">
         <label
           id="decline-title"
           htmlFor="reject-reason"
-          className="font-[Inter] text-[15px] font-bold leading-[20px] text-[#292727]"
+          className="block font-[Inter] text-[15px] font-bold leading-[24px] text-[#414141]"
         >
           Reason for rejection
         </label>
@@ -151,15 +164,16 @@ function DeclineModal({ reason, onReasonChange, onClose, onConfirm }) {
           autoFocus
           value={reason}
           onChange={(e) => onReasonChange(e.target.value)}
-          className="mt-3 box-border block h-[236px] w-full resize-none rounded-[4px] border border-[#818080] bg-white p-3 font-[Inter] text-[14px] text-[#292727] outline-none focus:border-[#0255AF]"
+          className="mt-[10px] box-border block h-[170px] w-full resize-none rounded-[6px] border-2 border-[#1E9BFF] bg-white p-3 font-[Inter] text-[13px] leading-[20px] text-[#292727] outline-none"
         />
-        <div className="mt-4 flex justify-end">
-          <SmallButton
-            onClick={canConfirm ? onConfirm : undefined}
-            className={canConfirm ? '' : 'cursor-not-allowed opacity-50 hover:bg-[#FFFDFD]'}
+        <div className="mt-[16px] flex justify-center">
+          <GradientButton
+            onClick={onConfirm}
+            disabled={!canConfirm}
+            className="h-[34px] w-[150px] text-[11px]"
           >
-            Confirm
-          </SmallButton>
+            {busy ? 'Sending…' : 'Confirm'}
+          </GradientButton>
         </div>
       </div>
     </Modal>
@@ -195,8 +209,6 @@ export default function MyRequestDetails() {
       cancelled = true;
     };
   }, [requestId]);
-
-  const handleBack = () => navigate('/customer/requests');
 
   const handleApprove = async () => {
     setBusy(true);
@@ -280,19 +292,9 @@ export default function MyRequestDetails() {
         </h1>
 
         <div className="mt-[25px] max-w-[876px]">
-          <div className="-ml-2 flex items-center gap-5">
-            <button
-              type="button"
-              onClick={handleBack}
-              aria-label="Back to My Requests"
-              className="flex cursor-pointer items-center justify-center border-none bg-transparent p-0"
-            >
-              <ChevronLeft size={32} strokeWidth={2.5} color="#000" />
-            </button>
-            <h2 className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#292727]">
-              Request #{request?.id ?? requestId}
-            </h2>
-          </div>
+          <h2 className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#292727]">
+            Request #{request?.id ?? requestId}
+          </h2>
 
           {actionError && (
             <p role="alert" className="m-0 mt-3 font-[Inter] text-[13px] text-[#B91C1C]">
@@ -303,10 +305,10 @@ export default function MyRequestDetails() {
           {body ?? (
 
           <div className="mt-2 pl-[2px]">
-            <p className="m-0 font-[Inter] text-[15px] leading-[22px] text-[#484040]">
+            <p className="m-0 font-[Inter] text-[16px] leading-[26px] text-[#5B5959]">
               {request.providerName} sent a quotation
             </p>
-            <p className="m-0 font-[Inter] text-[15px] leading-[22px] text-[#5B5959]">
+            <p className="m-0 font-[Inter] text-[16px] leading-[26px] text-[#5B5959]">
               {quotation.reason}
             </p>
 
@@ -332,9 +334,13 @@ export default function MyRequestDetails() {
               repair cost.
             </p>
 
-            <div className="mt-5 flex justify-end gap-3">
-              <OutlineButton onClick={busy ? undefined : handleApprove}>Approve</OutlineButton>
-              <OutlineButton onClick={busy ? undefined : handleOpenDecline}>Decline</OutlineButton>
+            <div className="mt-6 flex justify-end gap-[18px]">
+              <DecisionButton tone="approve" disabled={busy} onClick={handleApprove}>
+                Approve
+              </DecisionButton>
+              <DecisionButton tone="decline" disabled={busy} onClick={handleOpenDecline}>
+                Decline
+              </DecisionButton>
             </div>
           </div>
           )}
@@ -354,6 +360,7 @@ export default function MyRequestDetails() {
           onReasonChange={setRejectReason}
           onClose={() => setModal(null)}
           onConfirm={handleConfirmDecline}
+          busy={busy}
         />
       )}
     </CustomerSidebar>
