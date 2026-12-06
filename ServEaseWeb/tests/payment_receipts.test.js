@@ -18,6 +18,7 @@ const storage = () => {
 
 let server;
 let payment;
+let receiptImage;
 let calls;
 let responses;
 const originalFetch = globalThis.fetch;
@@ -38,6 +39,7 @@ test.before(async () => {
     server: { middlewareMode: true },
   });
   payment = await server.ssrLoadModule('/src/customer/Payment.jsx');
+  receiptImage = await server.ssrLoadModule('/src/customer/receiptImage.js');
 });
 
 test.after(async () => {
@@ -101,6 +103,8 @@ test('all payment stages render backend receipt data in the shared modal', () =>
     assert.ok(html.includes(expected[stage][2]));
     assert.ok(html.includes(`RCP-${stage.toUpperCase()}`));
     assert.ok(html.includes(`pay_${stage}`));
+    assert.match(html, /aria-label="Download receipt as PNG"/);
+    assert.doesNotMatch(html, /@media print|payment-receipt-print/);
   }
 });
 
@@ -118,6 +122,87 @@ test('a final cash payment uses the completion wording and cash method', () => {
   assert.match(html, /Payment Completed/);
   assert.match(html, /Payment completed\./);
   assert.match(html, /Cash/);
+});
+
+test('receipt download renders its data and clicks a PNG download link', async () => {
+  const originalDocument = globalThis.document;
+  const originalImage = globalThis.Image;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const drawnText = [];
+  const revokedUrls = [];
+  const context = {
+    measureText: (text) => ({ width: String(text).length * 7 }),
+    fillText: (text) => drawnText.push(String(text)),
+    scale: () => {},
+    fillRect: () => {},
+    strokeRect: () => {},
+    drawImage: () => {},
+  };
+  let blobType;
+  const canvas = {
+    getContext: () => context,
+    toBlob: (callback, type) => {
+      blobType = type;
+      callback(new Blob(['png'], { type }));
+    },
+  };
+  const link = {
+    style: {},
+    clicked: false,
+    removed: false,
+    click() { this.clicked = true; },
+    remove() { this.removed = true; },
+  };
+
+  globalThis.document = {
+    createElement: (tag) => {
+      if (tag === 'canvas') return canvas;
+      if (tag === 'a') return link;
+      throw new Error(`Unexpected element: ${tag}`);
+    },
+    body: { appendChild: () => {} },
+  };
+  globalThis.Image = class {
+    set src(value) {
+      this.source = value;
+      queueMicrotask(() => this.onload?.());
+    }
+  };
+  URL.createObjectURL = () => 'blob:receipt-test';
+  URL.revokeObjectURL = (url) => revokedUrls.push(url);
+
+  try {
+    const receipt = payment.buildReceipt(
+      { receipt: backendReceipt('initial') },
+      'gcash',
+      { stage: 'initial' },
+    );
+    const filename = await receiptImage.downloadReceiptImage(receipt);
+
+    assert.equal(filename, 'ServEase-Receipt-RCP-INITIAL.png');
+    assert.equal(link.download, filename);
+    assert.equal(link.href, 'blob:receipt-test');
+    assert.equal(link.clicked, true);
+    assert.equal(link.removed, true);
+    assert.equal(blobType, 'image/png');
+    assert.equal(canvas.width, 1280);
+    assert.equal(canvas.height, 960);
+    assert.deepEqual(revokedUrls, ['blob:receipt-test']);
+    assert.ok(drawnText.includes('PAYMENT RECEIPT'));
+    assert.ok(drawnText.includes('RCP-INITIAL'));
+    assert.ok(drawnText.includes('#SR-0104'));
+    assert.ok(drawnText.includes('₱315'));
+    assert.ok(drawnText.includes('pay_initial'));
+    assert.ok(!drawnText.includes('₱0'));
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+    if (originalImage === undefined) delete globalThis.Image;
+    else globalThis.Image = originalImage;
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+  }
 });
 
 test('checkout return polls the backend and restores then clears the pending receipt', async () => {

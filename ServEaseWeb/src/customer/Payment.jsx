@@ -7,6 +7,7 @@ import qrphLogo from '../assets/qrph_logo.png';
 import cardLogo from '../assets/cc_logo.png';
 import receiptLogo from '../assets/servease_logo.png'; // ServEase logo shown on the receipt
 import { getPaymentDue, getPaymentStatus, payForRequest } from '../api/client';
+import { downloadReceiptImage, formatReceiptPeso } from './receiptImage';
 
 /* =====================================================================================
    PAYMENT SCREEN — shared by every payment process
@@ -61,7 +62,8 @@ const formatPeso = (n) =>
    BACKEND — ideally the payment response / payment-status returns a `receipt` object:
      { receiptNo, requestNumber, paidAt, customerName, providerName,
        subtotal, serviceFee, total, method, reference }   (snake_case keys also accepted)
-   "Download Receipt" opens the print dialog with only the receipt ("Save as PDF").
+   "Download Receipt" renders the receipt to a high-resolution canvas and downloads a PNG image,
+   matching the mobile app's image receipt without opening the browser's print/PDF dialog.
    ------------------------------------------------------------------------------------- */
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -122,14 +124,7 @@ const formatReceiptDate = (value) => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${hours % 12 || 12}:${minutes} ${hours >= 12 ? 'PM' : 'AM'}`;
 };
 
-// ₱2,000 for whole amounts, ₱2,000.50 when there are centavos (matches the Figma).
-const formatReceiptPeso = (value) => {
-  const n = Number(value) || 0;
-  return `₱${n.toLocaleString('en-PH', {
-    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-};
+// Receipt amounts use the same formatter in the modal and the downloaded PNG (receiptImage.js).
 
 /**
  * Builds the receipt from whatever the backend returned for the payment.
@@ -358,22 +353,26 @@ export function PaymentReceiptModal({
   onClose,
   onPrimary,
 }) {
+  const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
+  const [receiptDownloadError, setReceiptDownloadError] = useState('');
+
+  const handleDownloadReceipt = async () => {
+    if (!receipt || isDownloadingReceipt) return;
+    setIsDownloadingReceipt(true);
+    setReceiptDownloadError('');
+    try {
+      await downloadReceiptImage(receipt);
+    } catch {
+      setReceiptDownloadError('Could not download the receipt image. Please try again.');
+    } finally {
+      setIsDownloadingReceipt(false);
+    }
+  };
+
   if (!receipt) return null;
 
   return (
     <>
-      {/* Print only the receipt when "Download Receipt" opens the print dialog. */}
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          #payment-receipt-print, #payment-receipt-print * { visibility: visible !important; }
-          #payment-receipt-print {
-            position: fixed; left: 0; top: 0; width: 100%;
-            -webkit-print-color-adjust: exact; print-color-adjust: exact;
-          }
-        }
-      `}</style>
-
       <div
         role="dialog"
         aria-modal="true"
@@ -401,18 +400,27 @@ export function PaymentReceiptModal({
           </p>
 
           <div className="mt-[20px] min-h-0 flex-1 overflow-y-auto">
-            <div id="payment-receipt-print" className="bg-white">
+            <div id="payment-receipt" className="bg-white">
               <ReceiptCard receipt={receipt} />
             </div>
           </div>
 
+          {receiptDownloadError && (
+            <p role="alert" className="m-0 mt-[12px] text-right font-[Inter] text-[12px] text-[#B91C1C]">
+              {receiptDownloadError}
+            </p>
+          )}
+
           <div className="mt-[37px] flex items-center justify-end gap-[33px]">
             <button
               type="button"
-              onClick={() => window.print()}
-              className="h-[50px] w-[200px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[linear-gradient(270deg,#04A5A5_0%,#0255AF_100%)] font-[Inter] text-[15px] font-bold leading-[26px] text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF]"
+              onClick={handleDownloadReceipt}
+              disabled={isDownloadingReceipt}
+              aria-label="Download receipt as PNG"
+              aria-busy={isDownloadingReceipt}
+              className="h-[50px] w-[200px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[linear-gradient(270deg,#04A5A5_0%,#0255AF_100%)] font-[Inter] text-[15px] font-bold leading-[26px] text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-wait disabled:opacity-60"
             >
-              Download Receipt
+              {isDownloadingReceipt ? 'Saving…' : 'Download Receipt'}
             </button>
             <button
               type="button"
