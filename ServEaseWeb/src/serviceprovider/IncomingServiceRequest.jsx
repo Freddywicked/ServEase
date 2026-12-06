@@ -238,7 +238,7 @@ export default function IncomingServiceRequest() {
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('new');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const [requests, setRequests] = useState([]);
   const [backendCategories, setBackendCategories] = useState([]);
