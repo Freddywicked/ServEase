@@ -75,10 +75,15 @@ const PUBLIC_ROUTES = new Set([
 const SessionRouteGuard = ({ routeName }) => {
   const { user, provider, restoring } = useAuth();
   useEffect(() => {
-    if (restoring || !routeName || !navigationRef.isReady()) return;
-    if (user && LOGIN_ONLY_ROUTES.has(routeName)) {
+    if (restoring || !navigationRef.isReady()) return;
+    // Auth state and navigation state update separately. Consult the navigator itself
+    // so a stale routeName cannot override a newer explicit destination such as
+    // CompleteProfile immediately after Google sign-in.
+    const currentRouteName = navigationRef.getCurrentRoute()?.name ?? routeName;
+    if (!currentRouteName) return;
+    if (user && LOGIN_ONLY_ROUTES.has(currentRouteName)) {
       navigationRef.reset({ index: 0, routes: [{ name: homeRouteFor(provider) }] });
-    } else if (!user && !PUBLIC_ROUTES.has(routeName)) {
+    } else if (!user && !PUBLIC_ROUTES.has(currentRouteName)) {
       navigationRef.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }
   }, [user, provider, restoring, routeName]);
@@ -189,4 +194,5 @@ const App = () => {
   );
 };
 
+export { navigationRef, SessionRouteGuard };
 export default App;
