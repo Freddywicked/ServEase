@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
+import RejectionReasonModal from '../components/RejectionReasonModal';
 import { openChat } from '../components/MessagingWidget';
 import {
   PaymentReceiptModal,
@@ -963,81 +964,38 @@ function NegotiateModal({ request, onClose, onSubmit }) {
   );
 }
 
-// Declining an on-going additional payment: "Warning!" first (Figma 400x255), then
-// "Reason for rejection" (Figma 426x400). The reason is sent to the service provider.
+// Declining an on-going additional payment: "Warning!" first (Figma 400x255), then the shared
+// RejectionReasonModal (the same popup MyRequestDetails uses to decline a quotation).
 function DeclineAdditionalPaymentFlow({ request, busy, error, onClose, onConfirm }) {
   const [step, setStep] = useState('warning'); // 'warning' | 'reason'
-  const [reason, setReason] = useState('');
-  const canConfirm = reason.trim().length > 0 && !busy;
 
-  if (step === 'warning') {
-    return (
-      <ModalFrame
-        titleId="decline-warning-title"
-        onClose={onClose}
-        locked={busy}
-        bordered
-        widthClass="max-w-[400px]"
-        closeClass="right-[18px] top-[20px]"
-      >
-        <div className="flex flex-col items-center px-6 pb-[36px] pt-[43px] text-center">
-          <h2
-            id="decline-warning-title"
-            className="m-0 font-[Inter] text-[24px] font-bold leading-[41px] text-[#414141]"
-          >
-            Warning!
-          </h2>
-          <p className="m-0 mt-[2px] max-w-[303px] font-[Inter] text-[15px] leading-[26px] text-[#5B5959]">
-            By declining the request, the on-going repair will be interrupted.
-          </p>
-          <ModalGradientButton onClick={() => setStep('reason')} className="mt-[33px] w-[268px]">
-            Confirm
-          </ModalGradientButton>
-          <p className="sr-only">Request #{request.id}</p>
-        </div>
-      </ModalFrame>
-    );
+  if (step === 'reason') {
+    return <RejectionReasonModal busy={busy} error={error} onClose={onClose} onConfirm={onConfirm} />;
   }
 
   return (
     <ModalFrame
-      titleId="decline-reason-title"
+      titleId="decline-warning-title"
       onClose={onClose}
       locked={busy}
-      widthClass="max-w-[426px]"
-      closeClass="right-[22px] top-[22px]"
+      bordered
+      widthClass="max-w-[400px]"
+      closeClass="right-[18px] top-[20px]"
     >
-      <div className="box-border min-h-[400px] pb-[24px] pl-[24px] pr-[40px] pt-[30px]">
-        <label
-          id="decline-reason-title"
-          htmlFor="decline-reason"
-          className="block font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
+      <div className="flex flex-col items-center px-6 pb-[36px] pt-[43px] text-center">
+        <h2
+          id="decline-warning-title"
+          className="m-0 font-[Inter] text-[24px] font-bold leading-[41px] text-[#414141]"
         >
-          Reason for rejection
-        </label>
-        <textarea
-          id="decline-reason"
-          autoFocus
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          maxLength={500}
-          className={`${MODAL_FIELD} mt-[17px] h-[236px] resize-none p-3 leading-[20px]`}
-        />
-        {error && (
-          <p role="alert" className="m-0 mt-2 font-[Inter] text-[13px] text-[#B91C1C]">
-            {error}
-          </p>
-        )}
-        <div className="mt-[19px] flex justify-end">
-          <button
-            type="button"
-            onClick={canConfirm ? () => onConfirm(reason.trim()) : undefined}
-            disabled={!canConfirm}
-            className="box-border h-[39px] w-[121px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[12px] font-bold leading-[20px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#FFFDFD]"
-          >
-            {busy ? 'Sending…' : 'Confirm'}
-          </button>
-        </div>
+          Warning!
+        </h2>
+        <p className="m-0 mt-[2px] max-w-[303px] font-[Inter] text-[15px] leading-[26px] text-[#5B5959]">
+          By declining the request, the on-going repair will be interrupted.
+        </p>
+        <ModalGradientButton onClick={() => setStep('reason')} className="mt-[33px] w-[268px]">
+          Confirm
+        </ModalGradientButton>
+        <p className="sr-only">Request #{request.id}</p>
       </div>
     </ModalFrame>
   );

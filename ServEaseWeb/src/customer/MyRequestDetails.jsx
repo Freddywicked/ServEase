@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
+import RejectionReasonModal from '../components/RejectionReasonModal';
 import { getServiceRequest, respondToQuotation } from '../api/client';
 
 /* =====================================================================================
@@ -146,40 +147,6 @@ function ApproveModal({ onClose, onProceed, percent }) {
   );
 }
 
-// Figma "SR - DECLINE": title, big text box, centred gradient Confirm.
-function DeclineModal({ reason, onReasonChange, onClose, onConfirm, busy }) {
-  const canConfirm = reason.trim().length > 0 && !busy;
-  return (
-    <Modal onClose={onClose} titleId="decline-title" widthClass="max-w-[379px]">
-      <div className="px-[22px] pb-[20px] pt-[24px]">
-        <label
-          id="decline-title"
-          htmlFor="reject-reason"
-          className="block font-[Inter] text-[15px] font-bold leading-[24px] text-[#414141]"
-        >
-          Reason for rejection
-        </label>
-        <textarea
-          id="reject-reason"
-          autoFocus
-          value={reason}
-          onChange={(e) => onReasonChange(e.target.value)}
-          className="mt-[10px] box-border block h-[170px] w-full resize-none rounded-[6px] border-2 border-[#1E9BFF] bg-white p-3 font-[Inter] text-[13px] leading-[20px] text-[#292727] outline-none"
-        />
-        <div className="mt-[16px] flex justify-center">
-          <GradientButton
-            onClick={onConfirm}
-            disabled={!canConfirm}
-            className="h-[34px] w-[150px] text-[11px]"
-          >
-            {busy ? 'Sending…' : 'Confirm'}
-          </GradientButton>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 /* ------------------------------------ page ------------------------------------ */
 
 export default function MyRequestDetails() {
@@ -191,7 +158,6 @@ export default function MyRequestDetails() {
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [modal, setModal] = useState(null); // null | 'approve' | 'decline'
-  const [rejectReason, setRejectReason] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -237,22 +203,19 @@ export default function MyRequestDetails() {
   };
 
   const handleOpenDecline = () => {
-    setRejectReason('');
+    setActionError('');
     setModal('decline');
   };
 
-  const handleConfirmDecline = async () => {
-    const reason = rejectReason.trim();
-    if (!reason || busy) return;
+  // Called by the shared RejectionReasonModal with the trimmed reason. Errors are shown inside
+  // that popup (it keeps the typed reason so the customer can retry).
+  const handleConfirmDecline = async (reason) => {
+    if (busy) return;
     setBusy(true);
-    setActionError('');
     try {
       await respondToQuotation(request.id, { approve: false, reason });
       setModal(null);
       navigate('/customer/requests?tab=declined');
-    } catch (err) {
-      setActionError(err.message || 'Could not decline the quotation. Please try again.');
-      setModal(null);
     } finally {
       setBusy(false);
     }
@@ -355,13 +318,7 @@ export default function MyRequestDetails() {
         />
       )}
       {modal === 'decline' && (
-        <DeclineModal
-          reason={rejectReason}
-          onReasonChange={setRejectReason}
-          onClose={() => setModal(null)}
-          onConfirm={handleConfirmDecline}
-          busy={busy}
-        />
+        <RejectionReasonModal onClose={() => setModal(null)} onConfirm={handleConfirmDecline} />
       )}
     </CustomerSidebar>
   );
