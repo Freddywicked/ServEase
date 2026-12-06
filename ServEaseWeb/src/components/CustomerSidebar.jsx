@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { logout } from '../api/client';
 import { useAuth } from '../context/auth_context';
+import { hasProviderAccount } from '../utils/providerAccount';
 import useSidebarCollapsed from '../hooks/SidebarCollapse';
 import fullLogo from '../assets/servease_web_sidebar.png';
 import iconLogo from '../assets/servease_icon.png';
@@ -30,13 +31,6 @@ const DEFAULT_INITIALS = 'CG';
 const APPLY_PROVIDER_PATH = '/serviceprovider/service-category';
 // Where "Switch Account" goes once the customer also has a service provider account.
 const PROVIDER_HOME_PATH = '/serviceprovider/dashboard';
-
-// Does this customer already have an (approved) service provider account?
-// TODO (BACKEND): adjust to the field the backend sends on the logged-in user. A pending or
-// rejected application counts as "no provider account yet", so "Apply as Service Provider"
-// stays visible for them.
-const hasProviderAccount = (user) =>
-  Boolean(user?.hasProviderAccount || user?.providerStatus === 'approved');
 
 // Screens of the "create service request" flow. Creating a request starts from the Dashboard,
 // so these routes highlight the Dashboard tab (not Track Requests). Add any other step routes
@@ -94,7 +88,7 @@ export default function CustomerSidebar({ children, initials }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
-  const { user, setUser } = useAuth();
+  const { user, provider, setUser } = useAuth();
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
   // Figma shows the first letter of the customer's name (e.g. "J" for Juan).
   const avatarInitials = initials || (firstName ? firstName[0].toUpperCase() : DEFAULT_INITIALS);
@@ -209,7 +203,7 @@ export default function CustomerSidebar({ children, initials }) {
                     {user?.email}
                   </span>
                 </button>
-                {hasProviderAccount(user) ? (
+                {hasProviderAccount(provider) ? (
                   <button
                     type="button"
                     role="menuitem"

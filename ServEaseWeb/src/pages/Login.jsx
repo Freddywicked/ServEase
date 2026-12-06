@@ -216,7 +216,7 @@ const styles = {
 
 export default function Login() {
   const navigate = useNavigate();
-  const { setUser } = useAuth();
+  const { setUser, setProvider } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -242,6 +242,7 @@ export default function Login() {
     try {
       const { user, provider } = await login(email, password);
       setUser(user);
+      setProvider(provider || null);
       routeAfterLogin(user, provider);
     } catch (err) {
       setError(err.message || 'Invalid email or password.');
@@ -257,6 +258,7 @@ export default function Login() {
     try {
       const { user, provider, needsPhone } = await loginWithGoogle(tokenResponse.access_token);
       setUser(user);
+      setProvider(provider || null);
       // Brand-new Google accounts still need a verified phone number (BR-01).
       if (needsPhone) {
         navigate('/complete-profile');

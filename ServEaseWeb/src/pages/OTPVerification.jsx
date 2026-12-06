@@ -148,7 +148,7 @@ const styles = {
 export default function VerifyOTP() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setUser } = useAuth();
+  const { setUser, setProvider } = useAuth();
   const [digits, setDigits] = useState(Array(OTP_LENGTH).fill(''));
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -192,6 +192,7 @@ export default function VerifyOTP() {
       // Backend verifies the code that was sent to the chosen channel, then creates the account.
       const user = await register(form, code, otpChannel);
       setUser(user);
+      setProvider(null);
       // Brand-new account: straight to the Customer Dashboard (role selection was removed).
       navigate('/customer/dashboard');
     } catch (err) {

@@ -163,7 +163,7 @@ const styles = {
 
 export default function CompleteProfile() {
   const navigate = useNavigate();
-  const { setUser } = useAuth();
+  const { setUser, setProvider } = useAuth();
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -201,6 +201,7 @@ export default function CompleteProfile() {
       setUser(updatedUser);
       // Re-fetch to learn the provider status, then route like the login screen does.
       const { provider } = await me();
+      setProvider(provider || null);
       if (updatedUser.role === 'admin') {
         navigate('/admin/dashboard');
       } else if (provider) {
