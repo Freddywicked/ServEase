@@ -7,11 +7,11 @@ const { supabase } = require('../config/supabase');
 const { unwrap } = require('../utils/db');
 
 // ---------- notifications ----------
-const addNotification = async ({ userId, type = 'general', message, requestId = null }) =>
+const addNotification = async ({ userId, type = 'general', message, requestId = null, audience = null }) =>
   unwrap(
     await supabase
       .from('notifications')
-      .insert({ user_id: userId, type, message, request_id: requestId })
+      .insert({ user_id: userId, type, message, request_id: requestId, audience })
       .select()
       .single()
   );
@@ -41,11 +41,13 @@ const notify = (args) =>
         .sendPushToUser(args.userId, {
           title: 'ServEase',
           body: args.message,
+          audience: args.audience || null,
           data: {
             type: args.type || 'general',
             requestId: args.requestId || '',
             requestRef,
             notificationId: row.notification_id,
+            ...(args.audience ? { audience: args.audience } : {}),
           },
         })
         .catch((err) => console.error('[push]', err.message));
@@ -282,11 +284,11 @@ const setUnavailableSlot = async (providerId, date, slot, unavailable) => {
 // ---------- device_tokens (FCM) ----------
 // A token belongs to whoever registered it most recently (a phone can change hands
 // between logins), so upsert re-assigns the user_id.
-const upsertDeviceToken = async (userId, fcmToken, platform = 'android') =>
+const upsertDeviceToken = async (userId, fcmToken, platform = 'android', audience = null) =>
   unwrap(
     await supabase
       .from('device_tokens')
-      .upsert({ fcm_token: fcmToken, user_id: userId, platform, updated_at: new Date().toISOString() })
+      .upsert({ fcm_token: fcmToken, user_id: userId, platform, audience, updated_at: new Date().toISOString() })
       .select()
       .single()
   );
@@ -296,16 +298,19 @@ const deleteDeviceToken = async (fcmToken) => {
   if (error) console.error('[devices] delete failed:', error.message);
 };
 
-const listDeviceTokens = async (userId) => {
+const listDeviceTokens = async (userId, audience = null) => {
   // A closed app cannot revoke its own token when the seven-day rolling
   // session expires. Enforce the same inactivity window on the server so stale
   // devices stop receiving account pushes even if they never reopen the app.
   const activeSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase
+  let query = supabase
     .from('device_tokens')
     .select('fcm_token')
-    .eq('user_id', userId)
-    .gte('updated_at', activeSince);
+    .eq('user_id', userId);
+  // Role-targeted notifications deliberately exclude legacy NULL-audience tokens.
+  // General notifications keep their existing user-wide delivery behavior.
+  if (audience) query = query.eq('audience', audience);
+  const { data, error } = await query.gte('updated_at', activeSince);
   if (error) return []; // table missing (migration 004 not run) -> just skip pushes
   return (data || []).map((r) => r.fcm_token);
 };

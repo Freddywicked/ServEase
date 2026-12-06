@@ -8,9 +8,10 @@ const mockModule = (request, exports) => {
 
 let activityField;
 let activityCutoff;
+let equalityFilters = [];
 const deviceQuery = {
   select() { return this; },
-  eq() { return this; },
+  eq(field, value) { equalityFilters.push([field, value]); return this; },
   gte(field, value) {
     activityField = field;
     activityCutoff = value;
@@ -36,13 +37,15 @@ mockModule('../src/utils/jwt', { signToken, verifyToken: () => ({}) });
 const Workflow = require('../src/models/workflow_model');
 const AuthController = require('../src/controllers/auth_controllers');
 
-test('push lookup excludes device tokens inactive for seven days', async () => {
+test('push lookup excludes inactive tokens and scopes targeted pushes to the registered role', async () => {
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const earliest = Date.now() - sevenDaysMs;
-  const tokens = await Workflow.listDeviceTokens('user-1');
+  equalityFilters = [];
+  const tokens = await Workflow.listDeviceTokens('user-1', 'provider');
   const latest = Date.now() - sevenDaysMs;
 
   assert.deepEqual(tokens, ['active-device']);
+  assert.deepEqual(equalityFilters, [['user_id', 'user-1'], ['audience', 'provider']]);
   assert.equal(activityField, 'updated_at');
   const cutoffTime = new Date(activityCutoff).getTime();
   assert.ok(cutoffTime >= earliest && cutoffTime <= latest);

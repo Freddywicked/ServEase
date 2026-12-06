@@ -9,6 +9,8 @@ const mockModule = (request, exports) => {
 let created;
 let listQuery;
 let statusUpdate;
+let notificationCalls;
+let updateReturnsRow = true;
 let storedRow;
 const Report = {
   create: async (fields) => {
@@ -22,6 +24,7 @@ const Report = {
   findById: async () => storedRow,
   updateStatus: async (id, update) => {
     statusUpdate = { id, ...update };
+    if (!updateReturnsRow) return null;
     return { ...storedRow, ...update, status: update.status, admin_note: update.adminNote };
   },
 };
@@ -33,6 +36,12 @@ const reportedUser = {
   active_mode: 'customer',
 };
 mockModule('../src/models/report_model', Report);
+mockModule('../src/models/workflow_model', {
+  notify: async (args) => {
+    notificationCalls.push(args);
+    return { notification_id: `notification-${notificationCalls.length}` };
+  },
+});
 mockModule('../src/models/user_model', {
   findByUsername: async () => reportedUser,
   findById: async () => reportedUser,
@@ -60,6 +69,8 @@ test.beforeEach(() => {
   created = null;
   listQuery = null;
   statusUpdate = null;
+  notificationCalls = [];
+  updateReturnsRow = true;
   storedRow = {
     report_id: 'report-1', report_number: 7, report_type: 'user_report',
     reporter_id: 'provider-1', reporter_role: 'service_provider',
@@ -120,7 +131,7 @@ test('admin list preserves filters and detail returns fresh signed media URLs', 
   ]);
 });
 
-test('admin resolution records the note and reviewer', async () => {
+test('admin resolution records the note and notifies only the reporting provider role', async () => {
   const res = await invoke(controller.updateAdminReportStatus, {
     user: { user_id: 'admin-1' }, params: { id: 'report-1' },
     body: { status: 'resolved', admin_note: 'Account warned' },
@@ -128,6 +139,43 @@ test('admin resolution records the note and reviewer', async () => {
   assert.equal(statusUpdate.reviewedBy, 'admin-1');
   assert.equal(statusUpdate.adminNote, 'Account warned');
   assert.equal(res.body.report.status, 'resolved');
+  assert.equal(res.body.notificationSent, true);
+  assert.deepEqual(notificationCalls, [{
+    userId: 'provider-1',
+    type: 'report_resolved',
+    message: 'Your report R-0007 has been resolved.',
+    audience: 'provider',
+  }]);
+});
+
+test('dismissal notifies only the customer who submitted the report', async () => {
+  storedRow.reporter_id = 'customer-1';
+  storedRow.reporter_role = 'customer';
+  const res = await invoke(controller.updateAdminReportStatus, {
+    user: { user_id: 'admin-1' }, params: { id: 'report-1' },
+    body: { status: 'dismissed' },
+  });
+
+  assert.equal(res.body.report.status, 'dismissed');
+  assert.deepEqual(notificationCalls, [{
+    userId: 'customer-1',
+    type: 'report_dismissed',
+    message: 'Your report R-0007 has been reviewed and dismissed.',
+    audience: 'customer',
+  }]);
+});
+
+test('an already reviewed report does not send a duplicate notification', async () => {
+  updateReturnsRow = false;
+  storedRow.status = 'resolved';
+  await assert.rejects(
+    invoke(controller.updateAdminReportStatus, {
+      user: { user_id: 'admin-1' }, params: { id: 'report-1' },
+      body: { status: 'dismissed' },
+    }),
+    (error) => error.status === 409
+  );
+  assert.equal(notificationCalls.length, 0);
 });
 
 test('invalid reports are rejected before anything is stored', async () => {

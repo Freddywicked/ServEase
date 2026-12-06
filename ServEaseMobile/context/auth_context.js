@@ -70,7 +70,8 @@ export const AuthProvider = ({ children }) => {
         if (!user) return undefined;
         let cleanup;
         let cancelled = false;
-        setupPushNotifications().then((fn) => {
+        const notificationAudience = user.active_mode === 'service_provider' ? 'provider' : 'customer';
+        setupPushNotifications(notificationAudience).then((fn) => {
             // Setup can finish after logout/user refresh. Never leave its native
             // listeners alive in that case.
             if (cancelled) fn?.();

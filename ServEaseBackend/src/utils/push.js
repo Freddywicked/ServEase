@@ -44,7 +44,7 @@ const getAdmin = () => {
 
 // Sends a push to every registered device of the user. Tokens FCM rejects as
 // dead are removed so the table stays clean.
-const sendPushToUser = async (userId, { title, body, data = {} }) => {
+const sendPushToUser = async (userId, { title, body, data = {}, audience = null }) => {
   const firebaseAdmin = getAdmin();
   if (!firebaseAdmin) {
     if (initError) console.log(`[push] skipped (${initError})`);
@@ -52,7 +52,7 @@ const sendPushToUser = async (userId, { title, body, data = {} }) => {
   }
   // Lazy require avoids a load-time cycle: workflow_model <-> push.
   const Workflow = require('../models/workflow_model');
-  const tokens = await Workflow.listDeviceTokens(userId);
+  const tokens = await Workflow.listDeviceTokens(userId, audience);
   if (!tokens.length) return;
 
   const response = await require('firebase-admin/messaging').getMessaging().sendEachForMulticast({

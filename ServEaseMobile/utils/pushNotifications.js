@@ -86,9 +86,9 @@ const getFcmToken = async () => {
     }
 };
 
-const registerFcmToken = async (token) => {
+const registerFcmToken = async (token, audience) => {
     try {
-        await registerDeviceToken(token, Platform.OS);
+        await registerDeviceToken(token, Platform.OS, audience);
         if (__DEV__) console.log('[push] device token registered');
     } catch (error) {
         // A backend/network failure must not disable foreground FCM listeners.
@@ -105,7 +105,8 @@ const registerFcmToken = async (token) => {
 // device with the backend, keeps the token fresh, and shows incoming pushes in
 // the app-level banner while the app is in the FOREGROUND (in the background/quit
 // state the system tray shows them automatically).
-export const setupPushNotifications = async () => {
+export const setupPushNotifications = async (audience = 'customer') => {
+    const sessionAudience = audience === 'provider' ? 'provider' : 'customer';
     const unavailableReason = messagingUnavailableReason();
     if (unavailableReason) {
         console.warn(`[push] ${unavailableReason}`);
@@ -130,7 +131,7 @@ export const setupPushNotifications = async () => {
             if (!isCurrentSession()) return;
             const token = await getFcmToken();
             if (!isCurrentSession()) return;
-            if (token) await registerFcmToken(token);
+            if (token) await registerFcmToken(token, sessionAudience);
             else {
                 showReleaseDiagnostic(
                     'Notification setup failed',
@@ -143,7 +144,7 @@ export const setupPushNotifications = async () => {
         // failure must never prevent an incoming foreground message from displaying.
         const unsubscribeRefresh = messaging().onTokenRefresh((newToken) => {
             enqueueTokenOperation(async () => {
-                if (isCurrentSession()) await registerFcmToken(newToken);
+                if (isCurrentSession()) await registerFcmToken(newToken, sessionAudience);
             });
         });
         const unsubscribeMessages = messaging().onMessage((remoteMessage) => {
@@ -151,6 +152,9 @@ export const setupPushNotifications = async () => {
             // banner after logout has invalidated this push session.
             if (!isCurrentSession()) return;
             const notification = normalizeRemoteMessage(remoteMessage);
+            // A stale native delivery for the account's other role must not appear
+            // after the user has switched customer/provider mode.
+            if (notification.audience && notification.audience !== sessionAudience) return;
             useNotificationBannerStore.getState().showNotification(notification);
             if (['new_request', 'quotation_accepted'].includes(notification.type)) {
                 refreshProviderBadgeCounts();

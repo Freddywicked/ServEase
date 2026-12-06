@@ -76,7 +76,7 @@ describe('push notification setup', () => {
 
     cleanup = await setupPushNotifications();
 
-    expect(registerDeviceToken).toHaveBeenCalledWith('test-fcm-token', 'android');
+    expect(registerDeviceToken).toHaveBeenCalledWith('test-fcm-token', 'android', 'customer');
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(messagingInstance.onMessage).toHaveBeenCalledTimes(1);
     expect(cleanup).toEqual(expect.any(Function));
@@ -107,13 +107,43 @@ describe('push notification setup', () => {
     await appStateHandler('active');
 
     expect(registerDeviceToken).toHaveBeenCalledTimes(2);
-    expect(registerDeviceToken).toHaveBeenLastCalledWith('test-fcm-token', 'android');
+    expect(registerDeviceToken).toHaveBeenLastCalledWith('test-fcm-token', 'android', 'customer');
 
     cleanup();
     cleanup = undefined;
     expect(appStateRemove).toHaveBeenCalledTimes(1);
     expect(unsubscribeRefresh).toHaveBeenCalledTimes(1);
     expect(unsubscribeMessages).toHaveBeenCalledTimes(1);
+  });
+
+  test('provider registration rejects a stale customer report banner', async () => {
+    cleanup = await setupPushNotifications('provider');
+
+    expect(registerDeviceToken).toHaveBeenCalledWith('test-fcm-token', 'android', 'provider');
+    messageHandler({
+      messageId: 'customer-only-report',
+      notification: { title: 'ServEase', body: 'Customer report resolved' },
+      data: {
+        notificationId: 'notification-customer',
+        type: 'report_resolved',
+        audience: 'customer',
+      },
+    });
+    expect(useNotificationBannerStore.getState().current).toBeNull();
+
+    messageHandler({
+      messageId: 'provider-report',
+      notification: { title: 'ServEase', body: 'Provider report dismissed' },
+      data: {
+        notificationId: 'notification-provider',
+        type: 'report_dismissed',
+        audience: 'provider',
+      },
+    });
+    expect(useNotificationBannerStore.getState().current).toMatchObject({
+      id: 'notification-provider',
+      audience: 'provider',
+    });
   });
 
   test('logout revokes system-push delivery and blocks late foreground banners', async () => {
@@ -155,7 +185,7 @@ describe('push notification setup', () => {
 
     const setupPromise = setupPushNotifications();
     await new Promise(setImmediate);
-    expect(registerDeviceToken).toHaveBeenCalledWith('test-fcm-token', 'android');
+    expect(registerDeviceToken).toHaveBeenCalledWith('test-fcm-token', 'android', 'customer');
 
     const teardownPromise = teardownPushNotifications();
     expect(unregisterDeviceToken).not.toHaveBeenCalled();

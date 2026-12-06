@@ -82,6 +82,7 @@ export function normalizeRemoteMessage(remoteMessage) {
     title: notification.title || data.title || 'ServEase',
     message: notification.body || data.body || '',
     type: data.type || 'general',
+    audience: data.audience || null,
     requestId: data.requestRef || data.requestId || null,
     createdAt: Date.now(),
   };

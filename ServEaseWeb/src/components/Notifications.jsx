@@ -141,7 +141,7 @@ const notificationsService = {
     const data = await getNotifications(viewer);
     return (data?.notifications ?? [])
       .filter((n) => {
-        const role = n.role ?? n.recipientRole;
+        const role = n.role ?? n.recipientRole ?? n.audience;
         return !role || role === viewer;
       })
       .map((n) => ({ ...n, read: Boolean(n.readAt) }));

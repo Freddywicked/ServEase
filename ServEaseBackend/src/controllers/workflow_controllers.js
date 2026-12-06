@@ -222,9 +222,12 @@ const audienceOf = (req) => (['customer', 'provider'].includes(req.query.audienc
 
 // Drops the OTHER role's types from a notifications query.
 const forAudience = (query, audience) => {
-  if (audience === 'customer') return query.not('type', 'in', `(${PROVIDER_NOTIFICATION_TYPES.join(',')})`);
-  if (audience === 'provider') return query.not('type', 'in', `(${CUSTOMER_NOTIFICATION_TYPES.join(',')})`);
-  return query;
+  // New rows carry an explicit audience. NULL keeps legacy rows governed by the
+  // established notification-type lists below.
+  const scoped = query.or(`audience.is.null,audience.eq.${audience}`);
+  if (audience === 'customer') return scoped.not('type', 'in', `(${PROVIDER_NOTIFICATION_TYPES.join(',')})`);
+  if (audience === 'provider') return scoped.not('type', 'in', `(${CUSTOMER_NOTIFICATION_TYPES.join(',')})`);
+  return scoped;
 };
 
 const listNotificationsForAudience = async (userId, limit, audience) => {
@@ -337,6 +340,7 @@ const listNotifications = asyncHandler(async (req, res) => {
       id: n.notification_id,
       type: n.type,
       message: n.message,
+      audience: n.audience || null,
       requestId: n.request_id ? refByUuid[n.request_id] || null : null,
       readAt: n.read_at,
       createdAt: n.created_at,
@@ -2342,13 +2346,28 @@ const sendMessage = asyncHandler(async (req, res) => {
 
 // ===================== DEVICES (FCM push registration) =====================
 
-// POST /api/devices  { fcmToken, platform } — the mobile app calls this after login
-// and whenever Firebase rotates the token.
+const notificationAudience = (value) => {
+  const role = String(value || '').trim().toLowerCase();
+  if (role === 'customer') return 'customer';
+  if (['provider', 'service_provider'].includes(role)) return 'provider';
+  return null;
+};
+
+// POST /api/devices  { fcmToken, platform, audience } — after login/mode changes
+// and whenever Firebase rotates the token. Older clients inherit the server's active mode.
 const registerDevice = asyncHandler(async (req, res) => {
-  const fcmToken = String(req.body.fcmToken || '').trim();
+  const body = req.body || {};
+  const fcmToken = String(body.fcmToken || '').trim();
   if (!fcmToken) throw new ApiError(400, 'fcmToken is required');
-  await Workflow.upsertDeviceToken(req.user.user_id, fcmToken, String(req.body.platform || 'android'));
-  res.status(201).json({ ok: true });
+  const audience = notificationAudience(body.audience || req.user.active_mode || 'customer');
+  if (!audience) throw new ApiError(400, 'audience must be customer or provider');
+  await Workflow.upsertDeviceToken(
+    req.user.user_id,
+    fcmToken,
+    String(body.platform || 'android'),
+    audience
+  );
+  res.status(201).json({ ok: true, audience });
 });
 
 // DELETE /api/devices  { fcmToken } — on logout, so this phone stops getting the

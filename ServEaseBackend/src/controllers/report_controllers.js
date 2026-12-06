@@ -1,6 +1,7 @@
 const ApiError = require('../utils/api_error');
 const asyncHandler = require('../utils/async_handler');
 const Report = require('../models/report_model');
+const Workflow = require('../models/workflow_model');
 const User = require('../models/user_model');
 const Provider = require('../models/provider_model');
 const { uploadReportAttachment, getReportAttachmentUrl } = require('../utils/storage');
@@ -178,7 +179,20 @@ const updateAdminReportStatus = asyncHandler(async (req, res) => {
     if (!existing) throw new ApiError(404, 'Report not found');
     throw new ApiError(409, 'This report has already been reviewed');
   }
-  res.json({ message: `Report marked as ${status}`, report: adminReport(row, await signedAttachments(row)) });
+  const audience = row.reporter_role === 'service_provider' ? 'provider' : 'customer';
+  const notification = await Workflow.notify({
+    userId: row.reporter_id,
+    type: `report_${status}`,
+    message: status === 'resolved'
+      ? `Your report ${reportCode(row)} has been resolved.`
+      : `Your report ${reportCode(row)} has been reviewed and dismissed.`,
+    audience,
+  });
+  res.json({
+    message: `Report marked as ${status}`,
+    notificationSent: Boolean(notification),
+    report: adminReport(row, await signedAttachments(row)),
+  });
 });
 
 module.exports = { submitReport, getAdminReports, getAdminReport, updateAdminReportStatus };

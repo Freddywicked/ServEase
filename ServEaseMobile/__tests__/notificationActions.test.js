@@ -30,6 +30,7 @@ test('normalizes FCM data and prefers the public request reference', () => {
       type: 'quotation_received',
       requestId: 'database-uuid',
       requestRef: 'SR-0007',
+      audience: 'customer',
     },
   })).toMatchObject({
     id: 'notification-1',
@@ -37,6 +38,7 @@ test('normalizes FCM data and prefers the public request reference', () => {
     title: 'ServEase',
     message: 'New quotation',
     type: 'quotation_received',
+    audience: 'customer',
     requestId: 'SR-0007',
   });
 });

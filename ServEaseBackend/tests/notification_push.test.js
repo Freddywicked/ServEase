@@ -9,11 +9,12 @@ const mockModule = (request, exports) => {
 const notificationRow = { notification_id: 'notification-1' };
 let pushCalls;
 let lookupCalls;
+let insertedNotifications;
 const supabase = {
   from(table) {
     assert.equal(table, 'notifications');
     return {
-      insert() { return this; },
+      insert(fields) { insertedNotifications.push(fields); return this; },
       select() { return this; },
       single: async () => ({ data: notificationRow, error: null }),
     };
@@ -40,6 +41,7 @@ const Workflow = require('../src/models/workflow_model');
 test.beforeEach(() => {
   pushCalls = [];
   lookupCalls = [];
+  insertedNotifications = [];
 });
 
 test('push payload includes the public request ref and preserves the UUID', async () => {
@@ -60,6 +62,27 @@ test('push payload includes the public request ref and preserves the UUID', asyn
     requestRef: 'SR-0007',
     notificationId: 'notification-1',
   });
+});
+
+test('report notifications persist and push only to the requested reporter audience', async () => {
+  await Workflow.notify({
+    userId: 'dual-role-user-1',
+    type: 'report_resolved',
+    message: 'Your report R-0007 has been resolved.',
+    audience: 'customer',
+  });
+
+  assert.deepEqual(insertedNotifications, [{
+    user_id: 'dual-role-user-1',
+    type: 'report_resolved',
+    message: 'Your report R-0007 has been resolved.',
+    request_id: null,
+    audience: 'customer',
+  }]);
+  assert.equal(pushCalls[0].userId, 'dual-role-user-1');
+  assert.equal(pushCalls[0].payload.audience, 'customer');
+  assert.equal(pushCalls[0].payload.data.audience, 'customer');
+  assert.equal(pushCalls[0].payload.data.requestId, '');
 });
 
 test('an existing public request ref does not require another database lookup', async () => {

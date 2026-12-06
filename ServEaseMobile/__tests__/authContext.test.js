@@ -122,4 +122,21 @@ describe('authentication push lifecycle', () => {
     expect(me).toHaveBeenCalledTimes(1);
     expect(auth.isAuthenticated).toBe(true);
   });
+
+  test('push registration follows the active role when a dual-role user switches modes', async () => {
+    getToken.mockResolvedValue('saved-jwt');
+    me.mockResolvedValue({
+      user: { user_id: 'dual-role-user', active_mode: 'service_provider' },
+      provider: { verification_status: 'verified' },
+    });
+    await renderProvider();
+    expect(setupPushNotifications).toHaveBeenLastCalledWith('provider');
+
+    me.mockResolvedValue({
+      user: { user_id: 'dual-role-user', active_mode: 'customer' },
+      provider: { verification_status: 'verified' },
+    });
+    await ReactTestRenderer.act(async () => auth.refreshUser());
+    expect(setupPushNotifications).toHaveBeenLastCalledWith('customer');
+  });
 });

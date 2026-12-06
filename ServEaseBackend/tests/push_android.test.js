@@ -7,6 +7,7 @@ const mockModule = (request, exports) => {
 };
 
 let sentMessage;
+let tokenLookup;
 const firebaseAdmin = {
   cert: (serviceAccount) => serviceAccount,
   initializeApp: () => {},
@@ -23,7 +24,10 @@ mockModule('firebase-admin/messaging', {
   }),
 });
 mockModule('../src/models/workflow_model', {
-  listDeviceTokens: async () => ['device-token-1'],
+  listDeviceTokens: async (userId, audience) => {
+    tokenLookup = { userId, audience };
+    return ['device-token-1'];
+  },
   deleteDeviceToken: async () => {},
 });
 
@@ -52,4 +56,17 @@ test('Android pushes use high priority and the ServEase notification channel', a
     },
   });
   assert.deepEqual(sentMessage.data, { notificationId: 'notification-1', attempt: '2' });
+  assert.deepEqual(tokenLookup, { userId: 'user-1', audience: null });
+});
+
+test('role-targeted pushes request tokens for that exact user and audience', async () => {
+  await sendPushToUser('dual-role-user', {
+    title: 'ServEase',
+    body: 'Your report R-0007 has been resolved.',
+    audience: 'customer',
+    data: { type: 'report_resolved', audience: 'customer' },
+  });
+
+  assert.deepEqual(tokenLookup, { userId: 'dual-role-user', audience: 'customer' });
+  assert.equal(sentMessage.data.audience, 'customer');
 });

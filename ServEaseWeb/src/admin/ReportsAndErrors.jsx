@@ -293,8 +293,13 @@ function ReportModal({ reportId, onClose, onUpdated }) {
     setSaving(true);
     setSaveError('');
     try {
-      await updateAdminReportStatus(reportId, { status, admin_note: note.trim() });
-      onUpdated();
+      const res = await updateAdminReportStatus(reportId, { status, admin_note: note.trim() });
+      const body = res?.data ?? res;
+      onUpdated({
+        status,
+        code: report.code,
+        notificationSent: body?.notificationSent !== false,
+      });
     } catch (err) {
       setSaveError(errorMessage(err, 'Could not update this report. Please try again.'));
       setSaving(false);
@@ -435,6 +440,7 @@ export default function ReportsAndErrors() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const requestId = useRef(0);
 
@@ -481,8 +487,14 @@ export default function ReportsAndErrors() {
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
 
-  const handleUpdated = () => {
+  const handleUpdated = ({ status, code, notificationSent }) => {
     setSelectedId(null);
+    setNotice({
+      type: notificationSent ? 'success' : 'warning',
+      message: notificationSent
+        ? `Report ${code} was marked as ${status}. The reporter has been notified.`
+        : `Report ${code} was marked as ${status}, but the reporter notification could not be created.`,
+    });
     loadReports();
   };
 
@@ -492,6 +504,27 @@ export default function ReportsAndErrors() {
         <h1 className="m-0 font-[Quicksand] text-[25px] font-bold leading-[31px] text-[#0255AF]">
           Reports and Errors
         </h1>
+
+        {notice && (
+          <div
+            role={notice.type === 'warning' ? 'alert' : 'status'}
+            className={`mt-5 flex items-start justify-between gap-4 rounded-[10px] border px-4 py-3 font-[Roboto] text-[14px] ${
+              notice.type === 'warning'
+                ? 'border-[#D8A29A] bg-[#FFF3F1] text-[#771F13]'
+                : 'border-[#9AC7A0] bg-[#F0FAF1] text-[#125E10]'
+            }`}
+          >
+            <span>{notice.message}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss update message"
+              className="cursor-pointer border-none bg-transparent p-0 text-current"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
 
         {/* Search */}
         <div className="mt-8 flex h-[49px] items-center gap-4 rounded-[14px] border border-[#7E7A7A] bg-white px-5">
