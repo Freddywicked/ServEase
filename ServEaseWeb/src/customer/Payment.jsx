@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
 import gcashLogo from '../assets/gcash_logo.png';
 import qrphLogo from '../assets/qrph_logo.png';
@@ -19,7 +19,7 @@ import { downloadReceiptImage, formatReceiptPeso } from './receiptImage';
      navigate(`/customer/requests/${id}/payment`, {
        state: { requestId: id, amount: 170, paymentType: 'initial' }, // 'initial' | 'additional' | 'final'
      });
-   It can also be rendered with props: <Payment requestId amount paymentType onBack onContinue />.
+   It can also be rendered with props: <Payment requestId amount paymentType onContinue />.
 
    BACKEND INTEGRATION (LIVE)
      GET  /api/service-requests/:requestId/payment-due
@@ -436,7 +436,7 @@ export function PaymentReceiptModal({
   );
 }
 
-export default function Payment({ requestId, amount, paymentType, paymentRequestId, onBack, onContinue }) {
+export default function Payment({ requestId, amount, paymentType, paymentRequestId, onContinue }) {
   const navigate = useNavigate();
   const params = useParams();
   const { state } = useLocation();
@@ -478,8 +478,6 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedRequestId, resolvedType, resolvedPaymentRequestId]);
-
-  const handleBack = () => (onBack ? onBack() : navigate(-1));
 
   const stageCopy = STAGE_COPY[resolvedType] || STAGE_COPY.initial;
   const isCashFinal = resolvedType === 'final' && selectedMethod === 'cash';
@@ -576,21 +574,12 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
           My Requests
         </h1>
 
-        <div className="-ml-2 mt-[25px] flex items-center gap-6">
-          <button
-            type="button"
-            onClick={handleBack}
-            aria-label="Back"
-            className="flex cursor-pointer items-center justify-center border-none bg-transparent p-0"
-          >
-            <ChevronLeft size={32} strokeWidth={2.5} color="#000" />
-          </button>
-          <h2 className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#292727]">
-            Request #{state?.requestNumber ?? resolvedRequestId}
-          </h2>
-        </div>
+        {/* Figma: "Request #SR-0000" sits flush with the "My Requests" title (x 271), 25px below it. */}
+        <h2 className="m-0 mt-[25px] font-[Inter] text-[20px] font-bold leading-[34px] text-[#292727]">
+          Request #{state?.requestNumber ?? resolvedRequestId}
+        </h2>
 
-        <div className="mt-[34px] flex max-w-[986px] flex-col items-center">
+        <div className="mt-[42px] flex max-w-[986px] flex-col items-center">
           <p className="m-0 font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]">
             {dueAmount != null ? formatPeso(dueAmount) : 'Loading…'}
           </p>

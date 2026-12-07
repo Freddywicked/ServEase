@@ -113,7 +113,7 @@ export default function RecommendServiceProvider() {
 
   const [providers, setProviders] = useState([]);
   const [status, setStatus] = useState('loading'); // 'loading' | 'done' | 'error'
-  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [selectedProviderId, setSelectedProviderId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [notice, setNotice] = useState('');
@@ -233,8 +233,8 @@ export default function RecommendServiceProvider() {
 
         next.forEach((p) => seenIdsRef.current.add(p.id));
         setProviders(next);
-        // The providers the backend recommends (recommended: true) start selected.
-        setSelectedIds(new Set(next.filter((p) => p.recommended).map((p) => p.id)));
+        // Only the first recommended provider starts selected; choosing another card replaces it.
+        setSelectedProviderId(next.find((p) => p.recommended)?.id ?? null);
         if (restarted) {
           setNotice("You've seen every available service provider — showing the best matches again.");
         }
@@ -281,13 +281,12 @@ export default function RecommendServiceProvider() {
         merged.forEach((p) => seenIdsRef.current.add(p.id));
 
         setProviders(merged);
-        // Keep the customer's picks that survived; if none did, fall back to the recommended ones.
-        setSelectedIds((current) => {
-          const mergedIds = new Set(merged.map((p) => p.id));
-          const next = new Set([...current].filter((id) => mergedIds.has(id)));
-          if (next.size === 0) merged.filter((p) => p.recommended).forEach((p) => next.add(p.id));
-          return next;
-        });
+        // Keep the customer's pick if it survived; otherwise fall back to one recommendation.
+        setSelectedProviderId((current) =>
+          merged.some((p) => p.id === current)
+            ? current
+            : merged.find((p) => p.recommended)?.id ?? null
+        );
         setScope({ radiusKm: radiusKm ?? km, schedule, hidden });
         // The backend clamps the radius to its allowed range: show the value it really used.
         if (radiusKm && radiusKm !== km) {
@@ -327,29 +326,23 @@ export default function RecommendServiceProvider() {
 
   if (!requestId) return <Navigate to="/customer/requests/new" replace />;
 
-  // Clicking a card toggles it; the selected ids are submitted with the request.
+  // Clicking a different card replaces the current selection; clicking it again clears it.
   const toggleProvider = (id) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setSelectedProviderId((current) => (current === id ? null : id));
   };
 
-  // Sends the draft request to the chosen providers (POST /:id/submit); it then
-  // shows up in their Incoming Service Requests list.
+  // Sends the draft request to the one chosen provider (POST /:id/submit); it then
+  // shows up in that provider's Incoming Service Requests list.
   const handleSubmit = async () => {
-    if (submitting || status === 'loading' || selectedIds.size === 0) return;
+    if (submitting || status === 'loading' || !selectedProviderId) return;
     if (radiusDebounceRef.current) clearTimeout(radiusDebounceRef.current);
     setSubmitting(true);
     setSubmitError('');
     try {
-      await submitServiceRequest(requestId, [...selectedIds]);
-      // The confirmation screen shows which request went to which providers.
-      const sentTo = providers
-        .filter((p) => selectedIds.has(p.id))
-        .map((p) => ({ id: p.id, name: p.name }));
+      await submitServiceRequest(requestId, [selectedProviderId]);
+      // The confirmation screen shows which request went to which provider.
+      const selectedProvider = providers.find((p) => p.id === selectedProviderId);
+      const sentTo = selectedProvider ? [{ id: selectedProvider.id, name: selectedProvider.name }] : [];
       clearDraftRequestId();
       navigate('/customer/requests/new/request-submitted', {
         state: { requestId, providers: sentTo },
@@ -440,7 +433,7 @@ export default function RecommendServiceProvider() {
           <div className="mt-[41px] overflow-x-auto">
             <div className="grid max-w-[927px] grid-cols-1 gap-x-[31px] gap-y-[21px] xl:grid-cols-2">
               {providers.map((provider) => {
-                const selected = selectedIds.has(provider.id);
+                const selected = selectedProviderId === provider.id;
                 return (
                   <button
                     key={provider.id}
@@ -527,7 +520,7 @@ export default function RecommendServiceProvider() {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={selectedIds.size === 0 || submitting || status === 'loading'}
+            disabled={!selectedProviderId || submitting || status === 'loading'}
             className="box-border flex h-[46px] w-full max-w-[348px] cursor-pointer items-center justify-center rounded-lg border border-black/30 bg-gradient-to-r from-[#0255AF] to-[#04A5A5] font-[Quicksand] text-[16px] font-bold leading-[23px] text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Submitting…' : 'Submit Service Request'}

@@ -187,6 +187,10 @@ export const submitProviderApplication = (step1, files) => {
   body.append('otherServices', JSON.stringify(step1.services || []));
   body.append('yearsOfExperience', String(step1.yearsOfExperience));
   body.append('offersHomeServices', step1.offersHomeService ? 'yes' : 'no');
+  // Only providers offering home service have a travel radius (same contract as mobile).
+  if (step1.offersHomeService && step1.homeServiceRadiusKm != null) {
+    body.append('homeServiceRadiusKm', String(step1.homeServiceRadiusKm));
+  }
   body.append('validId', files.validId);
   body.append('selfie', files.selfie);
   files.supportingDocs.forEach((f) => body.append('supportingDocs', f));

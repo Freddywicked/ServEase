@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { getHomeRepairServices } from '../api/client';
+import RadiusSlider, {
+  FALLBACK_MAX_RADIUS_KM,
+  FALLBACK_MIN_RADIUS_KM,
+} from '../components/RadiusSlider.jsx';
 import iconLogo from '../assets/servease_logo.png';
 
 /* =====================================================================================
@@ -180,6 +184,8 @@ export default function ServiceCategory() {
   const [companyAddress, setCompanyAddress] = useState('');
   const [yearsOfExperience, setYearsOfExperience] = useState('');
   const [offersHomeService, setOffersHomeService] = useState(null); // 'yes' | 'no' | null
+  // Matches the mobile application form and the backend's provider-radius default.
+  const [homeServiceRadiusKm, setHomeServiceRadiusKm] = useState(10);
   const [serviceInput, setServiceInput] = useState('');
   const [services, setServices] = useState([]); // services typed in by the applicant
   const [homeRepairOptions, setHomeRepairOptions] = useState([]); // loaded from the backend
@@ -274,9 +280,8 @@ export default function ServiceCategory() {
     }
     setError(null);
 
-    // TODO: persist this step (categories, companyName, companyAddress, services, homeRepairServices, yearsOfExperience,
-    // offersHomeService) on the backend or in a shared application-form context before moving on.
-    // e.g. POST /api/provider/application/service-category
+    // Step 2 submits these answers with the verification files. The radius is null when
+    // home service is not offered, matching the mobile application payload.
     navigate(NEXT_STEP_ROUTE, {
       state: {
         categories,
@@ -286,6 +291,7 @@ export default function ServiceCategory() {
         homeRepairServices, // [{ id, name }] chosen in the home repair dropdown
         yearsOfExperience: Number(yearsOfExperience),
         offersHomeService: offersHomeService === 'yes',
+        homeServiceRadiusKm: offersHomeService === 'yes' ? homeServiceRadiusKm : null,
       },
     });
   };
@@ -483,6 +489,22 @@ export default function ServiceCategory() {
                 />
               ))}
             </div>
+
+            {offersHomeService === 'yes' && (
+              <div className="mt-7 lg:ml-[5px]">
+                <p className={fieldLabel}>How far will you travel for home service?</p>
+                <div className="mt-5 w-full max-w-[445px]">
+                  <RadiusSlider
+                    label="Home service range"
+                    value={homeServiceRadiusKm}
+                    onChange={setHomeServiceRadiusKm}
+                    min={FALLBACK_MIN_RADIUS_KM}
+                    max={FALLBACK_MAX_RADIUS_KM}
+                    step={5}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

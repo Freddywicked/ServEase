@@ -87,15 +87,17 @@ export default function Rating() {
           </p>
         )}
 
-        <div className="mt-[48px] w-full max-w-[642px] lg:ml-[128px]">
-          <p className="m-0 pl-1 font-[Roboto] text-[14px] font-semibold leading-[16px] text-[#292727]">
+        {/* Figma: content column is 1000px wide, starting at the same x as the title. */}
+        <div className="w-full max-w-[1000px]">
+          <p className="m-0 mt-[46px] font-[Roboto] text-[20px] font-semibold leading-[23px] text-[#292727]">
             Rate
           </p>
 
+          {/* Stars: 59px each, 86px apart (27px gap), first star 248px from the left edge. */}
           <div
             role="radiogroup"
             aria-label="Rating"
-            className="mt-[30px] flex justify-center gap-[2px] lg:justify-start lg:pl-[178px]"
+            className="mt-[27px] flex justify-center gap-[27px] lg:justify-start lg:pl-[248px]"
             onMouseLeave={() => setHoverRating(0)}
           >
             {Array.from({ length: MAX_STARS }, (_, i) => i + 1).map((value) => (
@@ -118,7 +120,7 @@ export default function Rating() {
 
           <label
             htmlFor="review-text"
-            className="mt-[37px] block pl-1 font-[Roboto] text-[14px] font-semibold leading-[16px] text-[#292727]"
+            className="mt-[37px] block font-[Roboto] text-[20px] font-semibold leading-[23px] text-[#292727]"
           >
             Review
           </label>
@@ -129,17 +131,19 @@ export default function Rating() {
             onChange={(e) => setReview(e.target.value)}
             maxLength={MAX_REVIEW_LENGTH}
             placeholder="Enter your review and sentiments here."
-            className="mt-[32px] box-border block h-[131px] w-full resize-none rounded-[10px] border border-[#818080] bg-white px-[21px] py-[19px] font-[Inter] text-[12px] leading-[14px] text-[#333333] outline-none placeholder:text-[#333333] focus:border-[#0255AF]"
+            className="mt-[41px] box-border block h-[300px] w-full resize-none rounded-[10px] border border-[#818080] bg-white px-[27px] py-[15px] font-[Inter] text-[12px] leading-[14px] text-[#333333] outline-none placeholder:text-[#333333] focus:border-[#0255AF]"
           />
 
-          <div className="mt-[34px] flex justify-end pr-[11px]">
+          {/* Submit: 400 x 50 gradient button aligned to the right edge of the text box. */}
+          <div className="mt-[83px] flex justify-end">
             <button
               type="button"
               onClick={handleSend}
               disabled={!canSend}
-              className="h-[27px] w-[82px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[10px] font-bold leading-[17px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#FFFDFD]"
+              style={{ background: 'linear-gradient(270deg, #04A5A5 0%, #0255AF 100%)' }}
+              className="box-border h-[50px] w-full max-w-[400px] cursor-pointer rounded-[10px] border border-[#B1A8A8] font-[Inter] text-[15px] font-bold leading-[26px] text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100"
             >
-              Send
+              {submitting ? 'Submitting…' : 'Submit'}
             </button>
           </div>
         </div>

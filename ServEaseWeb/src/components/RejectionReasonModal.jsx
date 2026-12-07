@@ -3,7 +3,8 @@ import { X } from 'lucide-react';
 
 /* =====================================================================================
    RejectionReasonModal — the ONE "Reason for rejection" popup for every reject / decline
-   choice a customer makes (Figma "SR - ongoingrejection", 426 x 400).
+   choice a customer makes (Figma "SR - ongoingrejection", 426 x 430: 20px bold title,
+   362 x 236 text box, 268 x 47 gradient "Send" button centred under it, X top-right).
    Used by:
      - MyRequestDetails.jsx   decline a quotation
      - TrackRequest.jsx       decline an additional payment (after the "Warning!" popup)
@@ -17,7 +18,8 @@ import { X } from 'lucide-react';
      busy               optional: lock the popup while the parent is working.
      error              optional: error text from the parent, shown under the text box.
      title              optional, default "Reason for rejection".
-   The reason is never pre-filled and Confirm stays disabled until something is typed.
+     confirmLabel       optional, default "Send" (the Figma label).
+   The reason is never pre-filled and Send stays disabled until something is typed.
    ===================================================================================== */
 
 export default function RejectionReasonModal({
@@ -26,6 +28,7 @@ export default function RejectionReasonModal({
   busy = false,
   error = '',
   title = 'Reason for rejection',
+  confirmLabel = 'Send',
   maxLength = 500,
 }) {
   const [reason, setReason] = useState('');
@@ -74,22 +77,22 @@ export default function RejectionReasonModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="rejection-reason-title"
-        className="relative box-border min-h-[400px] w-full max-w-[426px] rounded-[10px] bg-white pb-[24px] pl-[24px] pr-[40px] pt-[30px]"
+        className="relative box-border min-h-[430px] w-full max-w-[426px] rounded-[10px] bg-white px-[32px] pb-[30px] pt-[34px]"
       >
         <button
           type="button"
           aria-label="Close"
           onClick={onClose}
           disabled={locked}
-          className="absolute right-[22px] top-[22px] flex cursor-pointer items-center justify-center border-none bg-transparent p-0 disabled:cursor-not-allowed"
+          className="absolute right-[21px] top-[23px] flex cursor-pointer items-center justify-center border-none bg-transparent p-0 disabled:cursor-not-allowed"
         >
-          <X size={22} strokeWidth={2.5} color="#000" />
+          <X size={20} strokeWidth={2.5} color="#000" />
         </button>
 
         <label
           id="rejection-reason-title"
           htmlFor="rejection-reason"
-          className="block font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
+          className="block pr-[36px] font-[Inter] text-[20px] font-bold leading-[34px] text-[#414141]"
         >
           {title}
         </label>
@@ -100,21 +103,22 @@ export default function RejectionReasonModal({
           onChange={(e) => setReason(e.target.value)}
           maxLength={maxLength}
           disabled={locked}
-          className="mt-[17px] box-border block h-[236px] w-full resize-none rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] p-3 font-[Inter] text-[14px] leading-[20px] text-[#292727] outline-none focus-visible:border-[#0255AF] focus-visible:ring-1 focus-visible:ring-[#0255AF]"
+          className="mt-[14px] box-border block h-[236px] w-full resize-none rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] p-3 font-[Inter] text-[14px] leading-[20px] text-[#292727] outline-none focus:border-[#818080]"
         />
         {shownError && (
           <p role="alert" className="m-0 mt-2 font-[Inter] text-[13px] text-[#B91C1C]">
             {shownError}
           </p>
         )}
-        <div className="mt-[19px] flex justify-end">
+        <div className="mt-[35px] flex justify-center">
           <button
             type="button"
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className="box-border h-[39px] w-[121px] cursor-pointer rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] font-[Inter] text-[12px] font-bold leading-[20px] text-[#414141] hover:bg-[#F3F3F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#FFFDFD]"
+            style={{ background: 'linear-gradient(90deg, #0255AF 0%, #04A5A5 100%)' }}
+            className="box-border h-[47px] w-[268px] max-w-full cursor-pointer rounded-[10px] border border-[#B1A8A8] font-[Inter] text-[15px] font-bold leading-[26px] text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0255AF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100"
           >
-            {locked ? 'Sending…' : 'Confirm'}
+            {locked ? 'Sending…' : confirmLabel}
           </button>
         </div>
       </div>
