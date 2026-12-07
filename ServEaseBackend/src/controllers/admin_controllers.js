@@ -1,5 +1,6 @@
 const { supabase } = require('../config/supabase');
 const { BUCKET } = require('../utils/storage');
+const Workflow = require('../models/workflow_model');
 
 const fail = (message) => {
   const error = new Error(message);
@@ -192,6 +193,16 @@ const reviewApplication = (status) => async (req, res, next) => {
       .select('user_id, verification_status');
     if (error) throw fail(error.message);
     if (!data || data.length === 0) throw httpError(404, 'No provider application found for this user.');
+
+    const approved = status === 'verified';
+    await Workflow.notify({
+      userId: req.params.id,
+      type: approved ? 'application_approved' : 'application_rejected',
+      message: approved
+        ? 'Your Service Provider application has been approved. You can now switch to your Service Provider account.'
+        : `Your Service Provider application was declined. Reason: ${update.rejection_reason}`,
+      audience: 'customer',
+    });
 
     res.json({ provider: data[0] });
   } catch (err) {

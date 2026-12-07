@@ -216,6 +216,7 @@ const CUSTOMER_NOTIFICATION_TYPES = [
   'request_accepted', 'request_declined', 'quotation_received', 'schedule_proposal',
   'payment_request', 'progress_update', 'job_completed',
   'negotiation_accepted', 'negotiation_rejected',
+  'application_approved', 'application_rejected',
 ];
 
 const audienceOf = (req) => (['customer', 'provider'].includes(req.query.audience) ? req.query.audience : null);

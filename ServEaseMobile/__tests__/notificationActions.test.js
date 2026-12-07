@@ -100,3 +100,13 @@ test('routes payment requests to the customer quotation section', () => {
     tab: 'ongoing', section: 'quotations',
   });
 });
+
+test('routes provider application outcomes to the appropriate account screen', () => {
+  const navigation = navigationFor(() => 'CustomerDashboard');
+
+  openNotification(navigation, { type: 'application_approved' });
+  expect(navigation.navigate).toHaveBeenCalledWith('ServiceProviderDashboard', undefined);
+
+  openNotification(navigation, { type: 'application_rejected' });
+  expect(navigation.navigate).toHaveBeenCalledWith('ServiceProviderServiceCategory', undefined);
+});

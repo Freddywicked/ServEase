@@ -40,6 +40,10 @@ const buildRoute = (type, requestId, isProvider) => {
       return { name: 'Earnings' };
     case 'rating_received':
       return { name: 'ServiceProviderDashboard' };
+    case 'application_approved':
+      return { name: 'ServiceProviderDashboard' };
+    case 'application_rejected':
+      return { name: 'ServiceProviderServiceCategory' };
     case 'quotation_accepted':
     case 'schedule_accepted':
     case 'schedule_rejected':

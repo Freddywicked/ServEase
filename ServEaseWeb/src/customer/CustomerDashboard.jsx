@@ -4,6 +4,25 @@ import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import { useAuth } from '../context/auth_context';
 import { clearDraftRequestId, getCustomerHistory, getTrackingCards } from '../api/client';
 
+const APPLICATION_STATUS_POLL_MS = 30000;
+const APPLICATION_NOTICES = {
+  pending: {
+    title: 'Service Provider application pending',
+    message: "Your application is under review. We'll notify you here when the admin makes a decision.",
+    className: 'border-[#F2C94C] bg-[#FFFBEB] text-[#854D0E]',
+  },
+  verified: {
+    title: 'Service Provider application approved',
+    message: 'Congratulations! Your application has been approved. You can now switch to your Service Provider account.',
+    className: 'border-[#86C5A0] bg-[#F0FDF4] text-[#166534]',
+  },
+  rejected: {
+    title: 'Service Provider application declined',
+    message: 'Your application was declined. Open your notifications to see the reason and review your application details.',
+    className: 'border-[#E5A2A2] bg-[#FEF2F2] text-[#991B1B]',
+  },
+};
+
 // "Mark Frederick Cerillo" -> "MC"
 const getInitials = (name = '') => {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -122,7 +141,10 @@ function RequestRow({ title, summary }) {
 }
 
 export default function CustomerDashboard() {
-  const { user, loading } = useAuth();
+  const { user, provider, loading, refreshUser } = useAuth();
+  const isLoggedIn = Boolean(user);
+  const applicationStatus = provider?.verification_status ?? null;
+  const applicationNotice = APPLICATION_NOTICES[applicationStatus];
 
   // [{ id, title, summary }] for each list below, all loaded from the backend.
   const [pendingRequests, setPendingRequests] = useState([]);
@@ -160,6 +182,29 @@ export default function CustomerDashboard() {
     };
   }, [user]);
 
+  // Keep the review result current while this dashboard is open. The application
+  // indicator uses the provider data returned by /auth/me as its source of truth.
+  useEffect(() => {
+    if (!isLoggedIn) return undefined;
+    let cancelled = false;
+    const refreshApplicationStatus = () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      refreshUser().catch((err) => console.error('Failed to refresh the provider application status', err));
+    };
+
+    refreshApplicationStatus();
+    window.addEventListener('focus', refreshApplicationStatus);
+    const timer = applicationStatus === 'pending'
+      ? setInterval(refreshApplicationStatus, APPLICATION_STATUS_POLL_MS)
+      : null;
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refreshApplicationStatus);
+      if (timer) clearInterval(timer);
+    };
+  }, [isLoggedIn, applicationStatus, refreshUser]);
+
   // Wait while the saved login is being restored, then require a logged-in user.
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
@@ -176,6 +221,18 @@ export default function CustomerDashboard() {
         <p className="m-0 mb-5 font-[Quicksand] text-[18px] font-bold text-black/70 sm:text-[20px]">
           What needs fixing today?
         </p>
+
+        {applicationNotice && (
+          <section
+            role="status"
+            aria-live="polite"
+            aria-label={applicationNotice.title}
+            className={`mb-5 box-border rounded-[12px] border px-4 py-3 font-[Quicksand] ${applicationNotice.className}`}
+          >
+            <h2 className="m-0 text-[16px] font-bold leading-[22px]">{applicationNotice.title}</h2>
+            <p className="m-0 mt-1 text-[14px] font-medium leading-[20px]">{applicationNotice.message}</p>
+          </section>
+        )}
 
         <Link
           to="/customer/requests/new"

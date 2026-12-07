@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -11,10 +11,30 @@ import { formatTimeAgo, formatAiSuggestion } from '../utils/formatters';
 import NotificationsModal from '../components/NotificationsModal';
 import NotificationBell from '../components/NotificationBell';
 import useNotificationBadge from '../hooks/useNotificationBadge';
+import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 import { DashboardSection, DashboardItem, DashboardEmpty } from '../components/DashboardSection';
 
 // Preview limit set to 5 items per container
 const PREVIEW_LIMIT = 5;
+const APPLICATION_STATUS_POLL_MS = 30000;
+const APPLICATION_NOTIFICATION_TYPES = new Set(['application_approved', 'application_rejected']);
+const APPLICATION_NOTICES = {
+    pending: {
+        title: 'Service Provider application pending',
+        message: "Your application is under review. We'll notify you here when the admin makes a decision.",
+        tone: 'pending',
+    },
+    verified: {
+        title: 'Service Provider application approved',
+        message: 'Congratulations! Your application has been approved. You can now switch to your Service Provider account.',
+        tone: 'approved',
+    },
+    rejected: {
+        title: 'Service Provider application declined',
+        message: 'Your application was declined. Open your notifications to see the reason and review your application details.',
+        tone: 'declined',
+    },
+};
 
 // Formatter to match design: "Category | #SR-0000"
 const formatRequestTitle = (item) => {
@@ -62,12 +82,14 @@ const isActiveRepair = (item) => {
     return !status || ACTIVE_REPAIR_STATUSES.includes(status);
 };
 
-const CustomerDashboard = ({ navigation, route }) => {
+const CustomerDashboard = ({ navigation }) => {
     const { user, provider, refreshUser } = useAuth();
     const resetDraft = useServiceRequestDraftStore((state) => state.resetDraft);
     const { count: notificationCount, markSeen: markNotificationsSeen } = useNotificationBadge({ audience: 'customer' });
+    const receivedTick = useNotificationBannerStore((state) => state.receivedTick);
     const customerName = user?.name || 'Customer';
     const applicationStatus = provider?.verification_status ?? null;
+    const applicationNotice = APPLICATION_NOTICES[applicationStatus];
 
     const [activeRepairs, setActiveRepairs] = useState([]);
     const [recentHistory, setRecentHistory] = useState([]);
@@ -102,17 +124,35 @@ const CustomerDashboard = ({ navigation, route }) => {
         setIsLoading(false);
     }, []);
 
+    const refreshApplicationStatus = useCallback(
+        () => refreshUser().catch(() => {}),
+        [refreshUser],
+    );
+
     useFocusEffect(
         useCallback(() => {
             loadDashboardData();
-        }, [loadDashboardData])
+            refreshApplicationStatus();
+            const timer = applicationStatus === 'pending'
+                ? setInterval(() => {
+                    if (AppState.currentState === 'active') refreshApplicationStatus();
+                }, APPLICATION_STATUS_POLL_MS)
+                : null;
+            return () => {
+                if (timer) clearInterval(timer);
+            };
+        }, [loadDashboardData, refreshApplicationStatus, applicationStatus])
     );
 
+    // A foreground push updates the status immediately. The focus handler and pending-status
+    // poll cover system-tray opens and devices where Firebase is not configured.
     useEffect(() => {
-        if (route?.params?.pendingApproval && applicationStatus == null) {
-            refreshUser().catch(() => {});
+        if (!receivedTick) return;
+        const notificationType = useNotificationBannerStore.getState().current?.type;
+        if (!notificationType || APPLICATION_NOTIFICATION_TYPES.has(notificationType)) {
+            refreshApplicationStatus();
         }
-    }, [route?.params?.pendingApproval, applicationStatus, refreshUser]);
+    }, [receivedTick, refreshApplicationStatus]);
 
     const handleCreateServiceRequest = () => {
         resetDraft();
@@ -162,11 +202,17 @@ const CustomerDashboard = ({ navigation, route }) => {
                     />
                 </View>
 
-                {applicationStatus === 'pending' && (
-                    <View style={styles.pendingBanner}>
-                        <Text style={styles.pendingBannerText}>
-                            Your Service Provider application is under review. We'll notify you once it's approved.
+                {applicationNotice && (
+                    <View
+                        style={[styles.applicationBanner, styles[`${applicationNotice.tone}Banner`]]}
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                        accessibilityLabel={applicationNotice.title}
+                    >
+                        <Text style={[styles.applicationBannerTitle, styles[`${applicationNotice.tone}BannerTitle`]]}>
+                            {applicationNotice.title}
                         </Text>
+                        <Text style={styles.applicationBannerText}>{applicationNotice.message}</Text>
                     </View>
                 )}
 
@@ -269,17 +315,43 @@ const styles = StyleSheet.create({
         marginTop: 7,
         marginRight: 12,
     },
-    pendingBanner: {
+    applicationBanner: {
         borderWidth: 1,
-        borderColor: '#E0E0E0',
         borderRadius: 12,
-        backgroundColor: '#F9F9F9',
         padding: 16,
         marginBottom: 18,
     },
-    pendingBannerText: {
+    pendingBanner: {
+        borderColor: '#F2C94C',
+        backgroundColor: '#FFFBEB',
+    },
+    approvedBanner: {
+        borderColor: '#86C5A0',
+        backgroundColor: '#F0FDF4',
+    },
+    declinedBanner: {
+        borderColor: '#E5A2A2',
+        backgroundColor: '#FEF2F2',
+    },
+    applicationBannerTitle: {
         fontSize: 15,
-        color: '#555555',
+        lineHeight: 20,
+        fontWeight: '700',
+        marginBottom: 4,
+    },
+    pendingBannerTitle: {
+        color: '#854D0E',
+    },
+    approvedBannerTitle: {
+        color: '#166534',
+    },
+    declinedBannerTitle: {
+        color: '#991B1B',
+    },
+    applicationBannerText: {
+        fontSize: 14,
+        lineHeight: 20,
+        color: '#484040',
     },
     createRequestButton: {
         minHeight: 54,
