@@ -87,7 +87,7 @@ const CompleteProfileScreen = ({ navigation }) => {
             if (data?.user) setUser(data.user);
             // Refresh so provider status is current, then land on the right dashboard.
             const fresh = await refreshUser();
-            navigation.reset({ index: 0, routes: [{ name: homeRouteFor(fresh.provider) }] });
+            navigation.reset({ index: 0, routes: [{ name: homeRouteFor(fresh.user, fresh.provider) }] });
         } catch (err) {
             setError(err.message || 'Verification failed. Please try again.');
             setSubmitting(false);

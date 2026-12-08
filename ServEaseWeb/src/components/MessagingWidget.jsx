@@ -8,6 +8,8 @@ import {
   sendConversationMessage,
 } from '../api/client';
 import UserAvatar from './UserAvatar';
+import { useAuth } from '../context/auth_context';
+import { mergeConversationPreviews, toConversation, toMessage } from '../utils/messaging';
 
 /* =====================================================================================
    MESSAGING WIDGET — floating chat for every customer and service provider screen
@@ -61,64 +63,36 @@ export const OPEN_CHAT_EVENT = 'servease:open-chat';
 export const openChat = (participant) =>
   window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: participant }));
 
-/* ------------------------------ DATA LAYER (swap for the backend) ------------------------------ */
-
 /* ------------------------------ DATA LAYER (live backend) ------------------------------ */
 
 // The backend keeps ONE conversation per service request; the conversation id is
-// the request reference ("SR-0007"). GET /api/conversations returns the list for
-// the logged-in user (works for both customers and providers), and
-// GET /api/conversations/:id/messages marks the thread read for the viewer.
-const toConversation = (c) => ({
-  id: c.id,
-  participant: {
-    id: c.participantId,
-    name: c.name,
-    // Signed profile-photo URL from the backend (null when the person has no photo).
-    avatarUrl: c.avatarUrl || null,
-    online: Boolean(c.isOnline),
-  },
-  unreadCount: c.hasUnread ? 1 : 0,
-  // Preview line for the list; the full history loads when the chat is opened.
-  // The list endpoint sends no timestamp, so sentAt stays null (the UI hides it).
-  messages: c.lastMessage
-    ? [{ id: `${c.id}-last`, fromMe: false, text: c.lastMessage, sentAt: null }]
-    : [],
-});
-
-// Set by the widget on every render so messagesService can compute `fromMe`:
-// the backend labels each message sender 'customer' | 'provider'.
-let activeViewer = 'customer';
-const toMessage = (m) => ({
-  id: m.id,
-  fromMe: m.sender === activeViewer,
-  text: m.text,
-  sentAt: m.createdAt,
-});
-
+// the request reference ("SR-0007"). Message ownership comes from the signed-in
+// user's id, so switching between customer and provider views cannot flip bubbles.
 const messagesService = {
-  async listConversations() {
+  async listConversations(currentUserId, viewer) {
     const data = await getConversations();
-    return (data?.conversations ?? []).map(toConversation);
+    return (data?.conversations ?? []).map((conversation) =>
+      toConversation(conversation, currentUserId, viewer)
+    );
   },
 
   // Full history (oldest first); also marks the thread read server-side.
-  async getMessages(conversationId) {
+  async getMessages(conversationId, currentUserId, viewer) {
     const data = await getConversationMessages(conversationId);
-    return (data?.messages ?? []).map(toMessage);
+    return (data?.messages ?? []).map((message) => toMessage(message, currentUserId, viewer));
   },
 
-  async sendMessage(conversationId, text) {
+  async sendMessage(conversationId, text, currentUserId, viewer) {
     const data = await sendConversationMessage(conversationId, text);
-    return { ...toMessage(data.message), fromMe: true };
+    return toMessage(data.message, currentUserId, viewer);
   },
 
   // A chat can only exist between a customer and a provider who share a service
   // request, so there is no "create conversation" call: `participant` carries the
   // requestId (from a request card / notification) and/or the other person's user
   // id, and we match it against the conversations the backend already returns.
-  async startConversation(participant) {
-    const list = await messagesService.listConversations();
+  async startConversation(participant, currentUserId, viewer) {
+    const list = await messagesService.listConversations(currentUserId, viewer);
     const found = list.find(
       (c) =>
         (participant.requestId && c.id === participant.requestId) ||
@@ -179,7 +153,8 @@ const sortByLatest = (list) =>
 /* ------------------------------ widget ------------------------------ */
 
 export default function MessagingWidget({ viewer = 'customer' }) {
-  activeViewer = viewer; // the service layer uses this to compute message.fromMe
+  const { user } = useAuth();
+  const currentUserId = user?.user_id || null;
   const [conversations, setConversations] = useState([]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeChatId, setActiveChatId] = useState(null);
@@ -187,29 +162,30 @@ export default function MessagingWidget({ viewer = 'customer' }) {
   const [draft, setDraft] = useState('');
 
   const conversationsRef = useRef([]);
-  conversationsRef.current = conversations;
   const messagesEndRef = useRef(null);
+  const activeChatIdRef = useRef(null);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+    activeChatIdRef.current = activeChatId;
+  }, [conversations, activeChatId]);
 
   const activeChat = conversations.find((c) => c.id === activeChatId) || null;
   const unreadHeads = sortByLatest(conversations)
     .filter((c) => c.unreadCount > 0)
     .slice(0, MAX_UNREAD_BADGES);
 
-  // Load conversations (and optionally poll).
+  // Poll inbox metadata without replacing the active chat's full history with previews.
   useEffect(() => {
     let cancelled = false;
     const load = () =>
       messagesService
-        .listConversations(viewer)
+        .listConversations(currentUserId, viewer)
         .then((data) => {
-          // Keep a conversation that was just started locally and is not on the server yet.
           if (!cancelled) {
-            setConversations((prev) => {
-              const localOnly = prev.filter(
-                (p) => p.messages.length === 0 && !data.some((d) => d.participant.id === p.participant.id)
-              );
-              return [...data, ...localOnly];
-            });
+            setConversations((prev) =>
+              mergeConversationPreviews(prev, data, activeChatIdRef.current)
+            );
           }
         })
         .catch((err) => console.error('Failed to load conversations', err));
@@ -220,7 +196,7 @@ export default function MessagingWidget({ viewer = 'customer' }) {
       cancelled = true;
       if (timer) clearInterval(timer);
     };
-  }, [viewer]);
+  }, [viewer, currentUserId]);
 
   const openConversation = (conversationId) => {
     setPanelOpen(false);
@@ -231,7 +207,7 @@ export default function MessagingWidget({ viewer = 'customer' }) {
     );
     // Load the full history; this also marks the thread read on the server.
     messagesService
-      .getMessages(conversationId)
+      .getMessages(conversationId, currentUserId, viewer)
       .then((messages) =>
         setConversations((prev) =>
           prev.map((c) => (c.id === conversationId ? { ...c, messages } : c))
@@ -239,6 +215,29 @@ export default function MessagingWidget({ viewer = 'customer' }) {
       )
       .catch((err) => console.error('Failed to load messages', err));
   };
+
+  // Keep the open thread up to date while retaining its complete history.
+  useEffect(() => {
+    if (!activeChatId || POLL_INTERVAL_MS <= 0) return undefined;
+    let cancelled = false;
+    const refresh = () =>
+      messagesService
+        .getMessages(activeChatId, currentUserId, viewer)
+        .then((messages) => {
+          if (!cancelled && activeChatIdRef.current === activeChatId) {
+            setConversations((prev) =>
+              prev.map((c) => (c.id === activeChatId ? { ...c, messages } : c))
+            );
+          }
+        })
+        .catch((err) => console.error('Failed to refresh messages', err));
+
+    const timer = setInterval(refresh, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [activeChatId, currentUserId, viewer]);
 
   // Let any screen open a chat, e.g. the "Message" button on a request.
   useEffect(() => {
@@ -251,7 +250,7 @@ export default function MessagingWidget({ viewer = 'customer' }) {
           (participant.id && c.participant.id === participant.id)
       );
       if (!conversation) {
-        conversation = await messagesService.startConversation(participant);
+        conversation = await messagesService.startConversation(participant, currentUserId, viewer);
         if (!conversation) {
           // No shared service request with this person — open the inbox instead.
           setPanelOpen(true);
@@ -265,8 +264,9 @@ export default function MessagingWidget({ viewer = 'customer' }) {
     };
     window.addEventListener(OPEN_CHAT_EVENT, onOpenChat);
     return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpenChat);
+    // The handler uses the current account and viewer to map message ownership.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [currentUserId, viewer]);
 
   // Escape closes the Messages list.
   useEffect(() => {
@@ -312,7 +312,7 @@ export default function MessagingWidget({ viewer = 'customer' }) {
     setDraft('');
 
     try {
-      const saved = await messagesService.sendMessage(conversationId, text);
+      const saved = await messagesService.sendMessage(conversationId, text, currentUserId, viewer);
       setConversations((prev) =>
         prev.map((c) =>
           c.id === conversationId

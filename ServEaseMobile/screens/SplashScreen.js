@@ -60,7 +60,7 @@ const SplashScreen = ({ navigation }) => {
                 if (currentAuth.user) {
                     // A saved JWT that passed /auth/me is an active login. Never
                     // represent that session with the logged-out login screen.
-                    navigation.replace(homeRouteFor(currentAuth.provider));
+                    navigation.replace(homeRouteFor(currentAuth.user, currentAuth.provider));
                 } else if (accountCreated) {
                     navigation.replace('LoginScreen');
                 } else {

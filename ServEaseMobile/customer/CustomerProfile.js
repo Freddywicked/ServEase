@@ -2,12 +2,13 @@ import React from 'react';
 import { Alert, View, Image, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, VERIFIED_STATUS } from '../context/auth_context';
+import { setActiveMode } from '../api/client';
 
 const CustomerProfile = ({ navigation }) => {
     // `user` and `provider` come from auth_context, populated on login and kept in sync
     // via refreshUser(). CustomerEditProfile calls refreshUser() after saving, so any
     // change made there shows up here automatically. Nothing on this screen is hard-coded.
-    const { user, provider, signOut } = useAuth();
+    const { user, provider, refreshUser, signOut } = useAuth();
 
     const name = user?.name || '';
     const email = user?.email || '';
@@ -35,14 +36,18 @@ const CustomerProfile = ({ navigation }) => {
         navigation.navigate('ReportProblemCustomer');
     };
 
-    const handleSwitchAccount = () => {
-        // BACKEND-READY: persist the active mode as "service_provider"
-        // (e.g. PATCH /api/users/me { activeMode: 'service_provider' }) so the account
-        // opens in Service Provider mode on future logins. One account holds both roles.
-        navigation.reset({
-            index: 0,
-            routes: [{ name: 'ServiceProviderDashboard' }],
-        });
+    const handleSwitchAccount = async () => {
+        try {
+            // Save the selected role before navigating so a cold app restart restores it.
+            await setActiveMode('service_provider');
+            await refreshUser();
+            navigation.reset({
+                index: 0,
+                routes: [{ name: 'ServiceProviderDashboard' }],
+            });
+        } catch (error) {
+            Alert.alert('Unable to switch account', error.message || 'Please try again.');
+        }
     };
 
     const handleLogout = () => {

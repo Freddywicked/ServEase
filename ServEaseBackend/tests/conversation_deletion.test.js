@@ -104,6 +104,23 @@ test.beforeEach(() => {
   deletions = [];
 });
 
+test('conversation previews include the latest sender and timestamp', async () => {
+  const customerPreview = (await invoke(listConversations, CUSTOMER)).conversations[0];
+  assert.equal(customerPreview.lastMessageId, 'message-2');
+  assert.equal(customerPreview.lastMessageSenderId, PROVIDER);
+  assert.equal(customerPreview.lastMessageSender, 'provider');
+  assert.equal(customerPreview.lastMessageAt, '2026-11-20T10:00:00.000Z');
+
+  const providerPreview = (await invoke(listConversations, PROVIDER)).conversations[0];
+  assert.equal(providerPreview.lastMessageSenderId, PROVIDER);
+  assert.equal(providerPreview.lastMessageSender, 'provider');
+
+  messages = [message('message-3', CUSTOMER, 'Customer reply', '2026-11-21T10:00:00.000Z')];
+  const customerReply = (await invoke(listConversations, PROVIDER)).conversations[0];
+  assert.equal(customerReply.lastMessageSenderId, CUSTOMER);
+  assert.equal(customerReply.lastMessageSender, 'customer');
+});
+
 test('customer deletion hides existing history only for the customer', async () => {
   assert.deepEqual(await invoke(deleteConversation, CUSTOMER), { ok: true });
 

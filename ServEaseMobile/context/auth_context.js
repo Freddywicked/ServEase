@@ -9,9 +9,12 @@ import { signOutGoogle } from '../utils/googleSignIn';
 export const VERIFIED_STATUS = 'verified';
 
 // Where a logged-in user should land. Every account is a customer (BR-02);
-// only verified providers get the provider dashboard (BR-05).
-export const homeRouteFor = (provider) =>
-    provider?.verification_status === VERIFIED_STATUS ? 'ServiceProviderDashboard' : 'CustomerDashboard';
+// only verified providers can open the provider dashboard (BR-05). The saved
+// active mode determines which dashboard restores after login or app restart.
+export const homeRouteFor = (user, provider) =>
+    user?.active_mode === 'service_provider' && provider?.verification_status === VERIFIED_STATUS
+        ? 'ServiceProviderDashboard'
+        : 'CustomerDashboard';
 
 const AuthContext = createContext(null);
 

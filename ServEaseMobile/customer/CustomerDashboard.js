@@ -11,6 +11,7 @@ import { formatTimeAgo, formatAiSuggestion } from '../utils/formatters';
 import NotificationsModal from '../components/NotificationsModal';
 import NotificationBell from '../components/NotificationBell';
 import useNotificationBadge from '../hooks/useNotificationBadge';
+import useApplicationNoticeVisibility from '../hooks/useApplicationNoticeVisibility';
 import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 import { DashboardSection, DashboardItem, DashboardEmpty } from '../components/DashboardSection';
 
@@ -90,6 +91,7 @@ const CustomerDashboard = ({ navigation }) => {
     const customerName = user?.name || 'Customer';
     const applicationStatus = provider?.verification_status ?? null;
     const applicationNotice = APPLICATION_NOTICES[applicationStatus];
+    const showApplicationNotice = useApplicationNoticeVisibility(user?.user_id, applicationStatus);
 
     const [activeRepairs, setActiveRepairs] = useState([]);
     const [recentHistory, setRecentHistory] = useState([]);
@@ -202,7 +204,7 @@ const CustomerDashboard = ({ navigation }) => {
                     />
                 </View>
 
-                {applicationNotice && (
+                {applicationNotice && showApplicationNotice && (
                     <View
                         style={[styles.applicationBanner, styles[`${applicationNotice.tone}Banner`]]}
                         accessibilityRole="alert"

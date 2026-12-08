@@ -59,7 +59,7 @@ const Jobs = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [selectedFilter, setSelectedFilter] = useState('Active');
+    const [selectedFilter, setSelectedFilter] = useState('All');
     const [section, setSection] = useState('ongoing');
     const [searchQuery, setSearchQuery] = useState('');
 

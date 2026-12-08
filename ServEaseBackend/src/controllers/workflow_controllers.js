@@ -2262,6 +2262,16 @@ const listConversations = asyncHandler(async (req, res) => {
       name: other.name,
       avatarUrl: other.photoUrl,
       lastMessage: latest ? latest.body : '',
+      lastMessageId: latest?.message_id || null,
+      lastMessageSenderId: latest?.sender_id || null,
+      lastMessageSender: latest
+        ? latest.sender_id === req.user.user_id
+          ? viewer
+          : viewer === 'customer'
+            ? 'provider'
+            : 'customer'
+        : null,
+      lastMessageAt: latest?.created_at || null,
       hasUnread: Boolean(unread && latest.sender_id !== req.user.user_id),
       jobTitle: row.category,
       // Service request indicator on each thread: "Request #SR-0007 · Active".

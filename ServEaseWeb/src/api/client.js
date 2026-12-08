@@ -598,7 +598,8 @@ export const getServiceProviderDetails = (providerId) => {
 
 // --- Messaging (one conversation per service request; the id IS the request ref "SR-0007") ---
 
-// -> { conversations: [{ id, participantId, name, avatarUrl, lastMessage, hasUnread, jobTitle, isOnline }] }
+// -> { conversations: [{ id, participantId, name, avatarUrl, lastMessage, lastMessageId,
+//    lastMessageSender, lastMessageSenderId, lastMessageAt, hasUnread, jobTitle, isOnline }] }
 export const getConversations = () => request('/conversations');
 
 // Full history, oldest first; also marks the thread read for the viewer

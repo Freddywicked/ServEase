@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SplashScreen, { ACCOUNT_CREATED_KEY } from '../screens/SplashScreen';
-import { useAuth } from '../context/auth_context';
+import { homeRouteFor, useAuth } from '../context/auth_context';
 
 jest.mock('../context/auth_context', () => ({
   useAuth: jest.fn(),
@@ -42,6 +42,7 @@ describe('SplashScreen authentication routing', () => {
       jest.advanceTimersByTime(3000);
     });
 
+    expect(homeRouteFor).toHaveBeenCalledWith({ user_id: 'user-1' }, null);
     expect(navigation.replace).toHaveBeenCalledWith('CustomerDashboard');
     expect(navigation.replace).not.toHaveBeenCalledWith('LoginScreen');
   });

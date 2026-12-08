@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StatusBar, View } from 'react-native';
+import { StatusBar, View, BackHandler } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { handleMainTabBack } from './navigation/mainTabBackNavigation';
 import { AuthProvider, homeRouteFor, useAuth } from './context/auth_context';
 import CustomerNavBar from './components/CustomerNavBar';
 import ServiceProviderNavBar from './components/ServiceProviderNavBar';
@@ -82,7 +83,7 @@ const SessionRouteGuard = ({ routeName }) => {
     const currentRouteName = navigationRef.getCurrentRoute()?.name ?? routeName;
     if (!currentRouteName) return;
     if (user && LOGIN_ONLY_ROUTES.has(currentRouteName)) {
-      navigationRef.reset({ index: 0, routes: [{ name: homeRouteFor(provider) }] });
+      navigationRef.reset({ index: 0, routes: [{ name: homeRouteFor(user, provider) }] });
     } else if (!user && !PUBLIC_ROUTES.has(currentRouteName)) {
       navigationRef.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }
@@ -111,6 +112,15 @@ const App = () => {
     // the splash/login screens, then opens its destination.
     flushPendingNotification(navigationRef);
   };
+
+  // Tab switches use the shared stack, so hardware back must discard that tab history.
+  // Detail screens return false here and retain their normal parent-screen back behavior.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () =>
+      handleMainTabBack(navigationRef)
+    );
+    return () => subscription.remove();
+  }, []);
 
   // Taps on system-tray notifications (app in background or opened from quit state).
   useEffect(() => registerNotificationOpenHandlers(navigationRef), []);

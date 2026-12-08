@@ -67,9 +67,9 @@ const LoginScreen = ({ navigation }) => {
             }
 
             // New accounts go straight to the customer dashboard after OTP; this is the
-            // sign-in path for returning users.
-            // Verified providers -> provider dashboard; everyone else -> customer dashboard.
-            navigation.reset({ index: 0, routes: [{ name: homeRouteFor(provider) }] });
+            // sign-in path for returning users. Restore the last selected role, while
+            // still requiring a verified provider account for provider mode.
+            navigation.reset({ index: 0, routes: [{ name: homeRouteFor(user, provider) }] });
         } catch (err) {
             if (err.status === 401) {
                 setErrors({ password: 'Invalid email or password.' });
