@@ -1024,6 +1024,9 @@ const rejectRequest = asyncHandler(async (req, res) => {
     declined_reason: reason,
     responded_at: new Date().toISOString(),
   });
+  // Keep the customer-facing request in sync with the provider's closed recipient,
+  // matching the mobile decline flow so customer Track moves it out of Pending.
+  await Request.update(row.request_number, { request_status: 'Declined' });
   await Workflow.notify({
     userId: row.customer_id,
     type: 'request_declined',

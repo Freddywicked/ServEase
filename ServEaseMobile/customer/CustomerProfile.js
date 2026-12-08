@@ -100,7 +100,7 @@ const CustomerProfile = ({ navigation }) => {
                     {hasProviderAccount ? (
                         <TouchableOpacity style={styles.menuItem} onPress={handleSwitchAccount}>
                             <Image source={require('../assets/icon_switch_account.png')} style={styles.menuIcon} />
-                            <Text style={styles.menuLabel}>Switch to Service Provider</Text>
+                            <Text style={styles.menuLabel}>Switch as Service Provider</Text>
                         </TouchableOpacity>
                     ) : isApplicationPending ? (
                         <View style={[styles.menuItem, styles.menuItemPending]}>

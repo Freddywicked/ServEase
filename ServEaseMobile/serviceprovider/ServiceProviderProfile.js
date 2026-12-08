@@ -121,8 +121,8 @@ export default function ServiceProviderProfile({ navigation }) {
 
   const menu = [
     { key: 'edit', label: 'Edit Profile', icon: ICONS.edit, onPress: () => navigation.navigate('ServiceProviderEditProfile') },
-    { key: 'switch', label: 'Switch to Customer', icon: ICONS.switchAccount, onPress: () => switchToCustomer?.() },
-    { key: 'report', label: 'Report a problem', icon: ICONS.report, onPress: () => navigation.navigate('ReportProblemServiceProvider') },
+    { key: 'switch', label: 'Switch as Customer', icon: ICONS.switchAccount, onPress: () => switchToCustomer?.() },
+    { key: 'report', label: 'Report a Problem', icon: ICONS.report, onPress: () => navigation.navigate('ReportProblemServiceProvider') },
     { key: 'logout', label: 'Log out', icon: ICONS.logout, onPress: () => logout?.() },
   ];
 
