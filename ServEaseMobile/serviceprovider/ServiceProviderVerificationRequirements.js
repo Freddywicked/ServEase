@@ -6,6 +6,7 @@ import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { errorCodes, isErrorWithCode, pick, types as DocumentPickerTypes } from '@react-native-documents/picker';
 import { useAuth } from '../context/auth_context';
 import { submitServiceProviderApplication } from '../api/client';
+import TermsAndPrivacy from '../components/TermsandPrivacy';
 
 const ServiceProviderVerification = ({ navigation, route }) => {
     // The auth token itself is never read here — client.js's request helpers pull it
@@ -21,6 +22,7 @@ const ServiceProviderVerification = ({ navigation, route }) => {
     const [certifyTrue, setCertifyTrue] = useState(false);
     const [agreeTerms, setAgreeTerms] = useState(false);
     const [showApprovalModal, setShowApprovalModal] = useState(false);
+    const [showTerms, setShowTerms] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     // Simple action sheet so the user can choose the camera or their gallery for a photo
@@ -96,7 +98,7 @@ const ServiceProviderVerification = ({ navigation, route }) => {
             return;
         }
         if (!agreeTerms) {
-            Alert.alert('Agreement Required', "Please agree to ServEase's Terms & Conditions.");
+            Alert.alert('Agreement Required', "Please agree to ServEase's Terms of Service and Privacy Policy.");
             return;
         }
 
@@ -163,6 +165,10 @@ const ServiceProviderVerification = ({ navigation, route }) => {
         }
     };
 
+    const openTerms = () => {
+        setShowTerms(true);
+    };
+
     const handleApprovalModalClose = () => {
         setShowApprovalModal(false);
         // The applicant stays in Customer mode until the admin approves the
@@ -221,7 +227,14 @@ const ServiceProviderVerification = ({ navigation, route }) => {
 
                 <Text style={styles.subLabel}>AGREEMENTS</Text>
                 {renderCheckbox('I certify that all information provided is true and correct.', certifyTrue, () => setCertifyTrue((prev) => !prev))}
-                {renderCheckbox("I agree to ServEase's Terms & Conditions.", agreeTerms, () => setAgreeTerms((prev) => !prev))}
+                {renderCheckbox(
+                    <>
+                        I agree to ServEase's{' '}
+                        <Text style={styles.link} onPress={openTerms}>Terms of Service and Privacy Policy</Text>
+                    </>,
+                    agreeTerms,
+                    () => setAgreeTerms((prev) => !prev)
+                )}
 
                 <TouchableOpacity style={styles.nextButton} onPress={handleSubmit} disabled={submitting}>
                     <LinearGradient
@@ -263,6 +276,9 @@ const ServiceProviderVerification = ({ navigation, route }) => {
                     </View>
                 </View>
             </Modal>
+
+            {/* Terms of Service and Privacy Policy */}
+            <TermsAndPrivacy visible={showTerms} onClose={() => setShowTerms(false)} />
         </SafeAreaView>
     );
 };
@@ -381,6 +397,10 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 13,
         color: '#333333',
+    },
+    link: {
+        color: '#2E6BE6',
+        fontWeight: '600',
     },
     nextButton: {
         borderRadius: 12,

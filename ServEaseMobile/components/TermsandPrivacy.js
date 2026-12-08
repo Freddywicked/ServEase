@@ -5,12 +5,13 @@ import {
 } from 'react-native';
 import { TERMS_BLOCKS } from './TermsContent';
 
-// The Figma frame is 402 x 1026 (see the "Sign Up" frame with the terms card). Sizes below are the
+// Shared by the Sign Up screen and the Service Provider Verification screen. The Figma frame is
+// 402 x 1026 (see the "Sign Up" frame with the terms card). Sizes below are the
 // Figma value times `s`, so the modal keeps the same proportions on any phone. Same picture as
-// Figma: the Sign Up screen under a 50% white wash, the logo ABOVE the card, and a white card that
+// Figma: the calling screen under a 50% white wash, the logo ABOVE the card, and a white card that
 // floats over the middle of the form (soft border + shadow, so it reads as lifted instead of
-// blending into the page) with the title, text and Done button inside it. The rest of the Sign Up
-// screen (checkbox, Next, Log in) stays visible below the card. Flexbox lays the card out, so the
+// blending into the page) with the title, text and Done button inside it. The rest of the screen
+// stays visible below the card. Flexbox lays the card out, so the
 // logo, title, text and Done button can never overlap.
 const DESIGN_W = 402;
 const DESIGN_H = 1026;
@@ -101,7 +102,7 @@ const TermsBody = ({ onClose }) => {
     const sideMargin = (width * 23) / DESIGN_W;
 
     return (
-        // 50% white wash over the Sign Up screen (Figma "Rectangle 3518").
+        // 50% white wash over the screen underneath (Figma "Rectangle 3518").
         <View style={[styles.backdrop, { paddingTop: px(55) }]}>
             {/* Logo, above the card (it ends before the card begins) */}
             <Image
@@ -184,14 +185,14 @@ const TermsAndPrivacy = ({ visible, onClose }) => (
 );
 
 const styles = StyleSheet.create({
-    // Rectangle 3518: white at 50% over the Sign Up screen
+    // Rectangle 3518: white at 50% over the screen underneath
     backdrop: { flex: 1, backgroundColor: 'rgba(255,255,255,0.5)', alignItems: 'center' },
 
     card: {
         alignSelf: 'stretch',
         backgroundColor: '#FFFFFF',
         // A white card on a white wash has no edge of its own, so give it one: a hairline border
-        // and a soft shadow make it read as floating above the Sign Up screen.
+        // and a soft shadow make it read as floating above the screen underneath.
         borderWidth: 1,
         borderColor: '#E1E5EA',
         elevation: 12,

@@ -1,6 +1,7 @@
-// Terms of Service and Privacy Policy text (from t_c.txt).
+// Terms of Service and Privacy Policy text (from terms_and_condi.txt).
 // Block types: 'p' paragraph, 'h' section heading, 'b' bullet, 'n' numbered item, 'gap' blank line.
-// Edit the wording here; the modal renders whatever is in this list.
+// Edit the wording here; the modal renders whatever is in this list, and every screen that opens
+// <TermsAndPrivacy /> (Sign Up, Service Provider Verification) picks up the change automatically.
 const p = (text) => ({ type: 'p', text });
 const h = (text) => ({ type: 'h', text });
 const b = (text) => ({ type: 'b', text });
@@ -22,28 +23,30 @@ export const TERMS_BLOCKS = [
     h('2. How a Job Works'),
     n(1, 'A Customer submits a service request, with a description and optional photos.'),
     n(2, 'Service Providers may send a quotation.'),
-    n(3, 'The Customer may approve or reject a quotation. Approving it creates a binding job for the quoted scope and price.'),
+    n(3, 'The Customer may approve or reject a quotation. Before approving, the Customer is shown the total they will pay, which is the quotation amount plus the service fee under Section 3. Approving a quotation creates a binding job for the quoted scope and price.'),
     n(4, 'Progress is tracked in the app, and payments are made through the app.'),
     n(5, 'After completion, the Customer may rate the Service Provider.'),
     gap,
     p('If the scope of work changes, the Service Provider must send a revised quotation through the app, and the Customer must approve it before the extra work is done.'),
 
     h('3. Fees and Payments'),
-    b('Quotation Approval Fee (Customer): a fixed fee of ₱20 per approved quotation, shown on the quotation screen before approval and added to the initial payment. It is not charged for submitting a request or for rejecting a quotation. It is refunded if the Service Provider cancels before the repair begins.'),
-    b("Service Provider Fee: 3.5% of the approved quotation total, deducted from the Service Provider's payout. This includes payment processing costs on repair payments."),
+    b('Service Fee (Customer). The Customer pays a service fee equal to 5% of the approved quotation total. The fee is split into two equal parts: 2.5% of the approved quotation total is added to the initial payment, and 2.5% is added to the final payment. The fee amount is shown on the quotation screen before you approve it. No service fee is charged for submitting a request or for rejecting a quotation. Additional charges approved under a revised quotation (Section 2) are not subject to a service fee.'),
+    b('Service Provider Payout. Service Providers pay no ServEase fee. The full approved quotation amount, plus any approved additional charges, is paid out to the Service Provider without deductions by ServEase.'),
     b('Payments are processed by PayMongo (e-wallet, card, and other supported methods). Payment processor terms also apply.'),
     b('Fees may change. We will give notice in the app before a change applies, and a change will not affect jobs already approved.'),
     b('Service Providers are responsible for their own taxes and permits.'),
 
     h('4. Cancellations and Refunds'),
-    b("A Customer or Service Provider may cancel before the repair begins. If the Service Provider cancels, the Customer's payments and Quotation Approval Fee are refunded."),
-    b('If the work has already started, cancellation and settlement of work already performed is agreed between both parties through the app, or decided by the Admin under Section 9.'),
+    b('A Customer or Service Provider may cancel before the repair begins.'),
+    b("If the Service Provider cancels before the repair begins, the Customer's payments, including the service fee, are refunded."),
+    b("If the Customer cancels before the repair begins, the Customer's initial payment, including the initial 2.5% service fee, is refunded."),
+    b('If the work has already started, cancellation and settlement of work already performed is agreed between both parties through the app, or decided by the Admin under Section 8. The final 2.5% service fee is charged only if the final payment is made, and it is adjusted to match the settlement amount agreed or decided.'),
     b('Refund timing depends on the payment method and payment processor.'),
 
     h('5. Keep Everything in the App (Anti-Circumvention)'),
     p('ServEase can only verify, record, and protect activity that happens inside the app. For this reason:'),
-    b('No sharing of contact details to move a job off the app. Users must not share personal contact details (phone numbers, email addresses, social media accounts, messaging handles) in chat, quotations, photos, or any other part of the app in order to arrange, continue, or complete a job outside ServEase. This applies to Service Providers and Customers. Information needed to carry out an approved job, such as the service address and schedule, is shared through the app.'),
-    b('No communication or payment outside the app for jobs found through ServEase, including paying cash or by direct transfer to avoid fees.'),
+    b('No sharing of contact details to move a job off the app. Users must not share personal contact details (phone numbers, email addresses, social media accounts, messaging handles) in chat, quotations, photos, or any other part of the app in order to arrange, continue, or complete a job outside ServEase. This applies to both Service Providers and Customers. Information needed to carry out an approved job, such as the service address and schedule, is shared through the app.'),
+    b('No communication or payment outside the app for jobs found through ServEase, including paying cash or by direct transfer to avoid the service fee. This applies to both Service Providers and Customers.'),
     b('No protection outside the app. If a transaction is taken outside ServEase, we cannot protect either party from fraud, non-payment, or poor workmanship, and the refund and dispute process does not apply to that job.'),
     b('To help enforce this, ServEase may mask contact details, scan messages for contact details or requests to go off-platform, and flag them for Admin review.'),
 
@@ -75,10 +78,10 @@ export const TERMS_BLOCKS = [
     n(1, 'send a warning;'),
     n(2, 'temporarily suspend the account;'),
     n(3, 'permanently remove the account and verification.'),
-    p('ServEase may also withhold or recover fees and unpaid payouts connected to a circumvented or fraudulent job. You may appeal an action by contacting [support email].'),
+    p('ServEase may also withhold or recover service fees and unpaid payouts connected to a circumvented or fraudulent job. You may appeal an action by contacting [support email].'),
 
-    h('12. Responsibility and Liability'),
-    b("Service Providers are responsible for the quality, safety, legality, and warranty of their work. ServEase does not guarantee the quality or outcome of any repair."),
+    h('11. Responsibility and Liability'),
+    b('Service Providers are responsible for the quality, safety, legality, and warranty of their work. ServEase does not guarantee the quality or outcome of any repair.'),
     b('The app is provided "as is" and may have interruptions or errors. We work to keep it available but do not promise uninterrupted service.'),
     b("To the extent allowed by law, ServEase is not liable for indirect or consequential losses, or for damages caused by a Service Provider's work. Nothing here limits liability that cannot be limited by law."),
 ];
