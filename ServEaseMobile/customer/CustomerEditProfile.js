@@ -146,7 +146,7 @@ const CustomerEditProfile = ({ navigation }) => {
                             accessibilityLabel="Change profile photo"
                         >
                             <Image source={avatarSource} style={styles.avatar} />
-                            <Image source={require('../assets/icon_edit.png')} style={styles.avatarEditIcon} />
+                            <Image source={require('../assets/icon_edit_profile.png')} style={styles.avatarEditIcon} />
                         </TouchableOpacity>
                         <View style={styles.identityText}>
                             <Text style={styles.name}>{saved.name}</Text>
