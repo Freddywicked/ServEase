@@ -26,7 +26,8 @@ const Request = {
   listForCustomer: async () => [row],
   listRecipients: async () => [recipient],
   listQuotations: async () => [quote],
-  listRecipientsForProvider: async () => [recipient],
+  listRecipientsForProvider: async (userId, statuses) =>
+    statuses.includes(recipient.status) ? [recipient] : [],
   findByIds: async () => [row],
   findUsersByIds: async () => ({ 'customer-1': { name: 'Customer One' } }),
   listQuotationsForProvider: async () => [quote],
@@ -147,6 +148,26 @@ test('provider Incoming keeps an accepted quotation Pending until the initial pa
 
   payments = [payment('initial', 'paid', 210)];
   requests = await invokeIncoming();
+  assert.equal(requests.length, 0);
+});
+
+test('web provider Incoming keeps an accepted quotation in everything until initial payment', async () => {
+  row.request_status = 'Approved';
+  payments = [];
+
+  const invokeWebIncoming = async () =>
+    (await invoke(listIncoming, {
+      user: { user_id: 'provider-1' },
+      query: { filter: 'everything' },
+    })).body.requests;
+
+  let requests = await invokeWebIncoming();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].status, 'quoted');
+  assert.equal(requests[0].statusLabel, 'Awaiting Payment');
+
+  payments = [payment('initial', 'paid', 210)];
+  requests = await invokeWebIncoming();
   assert.equal(requests.length, 0);
 });
 

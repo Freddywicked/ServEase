@@ -708,7 +708,7 @@ const Track = ({ navigation, route }) => {
                 <View style={styles.cardTopRow}>
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                     <View style={styles.badgeOrange}>
-                        <Text style={styles.badgeOrangeText} numberOfLines={1}>Approve Quote?</Text>
+                        <Text style={styles.badgeOrangeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Approve Quote?</Text>
                     </View>
                 </View>
                 <Text style={styles.sentToLine}>{request.providerName} sent a quotation</Text>
@@ -777,11 +777,11 @@ const Track = ({ navigation, route }) => {
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
                     {negotiationBadge ? (
                         <View style={styles.badgeNegotiation}>
-                            <Text style={styles.badgeNegotiationText} numberOfLines={1}>{negotiationBadge}</Text>
+                            <Text style={styles.badgeNegotiationText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{negotiationBadge}</Text>
                         </View>
                     ) : (
                         <View style={styles.badgeBlue}>
-                            <Text style={styles.badgeBlueText} numberOfLines={1}>{getStatusTag(request, isRequestPaid(request))}</Text>
+                            <Text style={styles.badgeBlueText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{getStatusTag(request, isRequestPaid(request))}</Text>
                         </View>
                     )}
                 </View>
@@ -831,14 +831,14 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handlePayAdditionalNow(asApprovedPayment(request))}
                             >
-                                <Text style={styles.paymentActionText}>Pay Now</Text>
+                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Pay Now</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.paymentActionButton, styles.paymentActionNegotiate, isBusy && styles.actionButtonDisabled]}
                                 disabled={isBusy}
                                 onPress={() => handlePayAdditionalLater(asApprovedPayment(request))}
                             >
-                                <Text style={styles.paymentActionText}>Pay Later</Text>
+                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Pay Later</Text>
                             </TouchableOpacity>
                         </>
                     ) : (
@@ -848,7 +848,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handleApprovePayment(request)}
                             >
-                                <Text style={styles.paymentActionText}>Approve</Text>
+                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Approve</Text>
                             </TouchableOpacity>
                             {request.canNegotiate !== false && !isNegotiationAnswered(request) && (
                                 <TouchableOpacity
@@ -856,7 +856,7 @@ const Track = ({ navigation, route }) => {
                                     disabled={isBusy}
                                     onPress={() => handleNegotiatePayment(request)}
                                 >
-                                    <Text style={styles.paymentActionText}>Negotiate</Text>
+                                    <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Negotiate</Text>
                                 </TouchableOpacity>
                             )}
                             <TouchableOpacity
@@ -864,7 +864,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handleRejectPayment(request)}
                             >
-                                <Text style={styles.paymentActionText}>Decline</Text>
+                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Decline</Text>
                             </TouchableOpacity>
                         </>
                     )}
@@ -1241,7 +1241,7 @@ const styles = StyleSheet.create({
     scrollContent: {
         paddingHorizontal: 29,
         paddingTop: 46, // Figma: title starts 108px down, below the 62px status bar the SafeAreaView already covers
-        paddingBottom: 28,
+        paddingBottom: 120, // clears the floating tab bar
     },
     headerTitle: {
         fontFamily: FONTS.roboto,
@@ -1573,38 +1573,42 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     paymentNoticeTitle: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
         lineHeight: 17,
         color: '#BB8157',
     },
     paymentNoticeReason: {
-        fontSize: 7,
-        lineHeight: 12,
+        fontSize: 11,
+        lineHeight: 15,
         color: '#292727',
     },
     paymentNoticeAmountWrap: {
         alignItems: 'flex-end',
+        flexShrink: 0,
     },
     paymentNoticeAmount: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
         lineHeight: 17,
         color: '#292727',
     },
     paymentNoticeCaption: {
-        fontSize: 7,
-        lineHeight: 12,
+        fontSize: 10,
+        lineHeight: 14,
         color: '#292727',
     },
     paymentActionRow: {
         flexDirection: 'row',
-        justifyContent: 'flex-end',
+        alignItems: 'center',
+        justifyContent: 'space-between',
     },
     paymentActionButton: {
-        width: 90,
-        marginLeft: 10,
-        height: 30,
+        flex: 1, // equal share of the card width, so 2 or 3 buttons always fit
+        minWidth: 0,
+        marginLeft: 8,
+        paddingHorizontal: 4,
+        height: 38,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 10,
@@ -1613,6 +1617,7 @@ const styles = StyleSheet.create({
     },
     paymentActionApprove: {
         backgroundColor: '#167713',
+        marginLeft: 0,
     },
     paymentActionNegotiate: {
         backgroundColor: '#DEBF6A',
@@ -1621,9 +1626,10 @@ const styles = StyleSheet.create({
         backgroundColor: '#C62828',
     },
     paymentActionText: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
-        lineHeight: 17,
+        lineHeight: 18,
+        textAlign: 'center',
         color: '#FFFFFF',
     },
     messageButton: {

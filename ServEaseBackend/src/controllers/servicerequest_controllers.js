@@ -912,15 +912,14 @@ const providerDistanceTo = async (providerUserId) => {
       : null;
 };
 
-// Optional ?filter= used by the mobile Incoming Requests tabs: 'new' = waiting on this provider,
+// Optional ?filter= used by the Incoming Requests tabs: 'new' = waiting on this provider,
 // 'pending' = quotation sent or accepted but still awaiting the initial payment, 'all' = both.
-// The web sends no filter, which is 'all' - exactly the old behaviour plus accepted-unpaid quotes.
-// If workflow_controllers.js moves a request to another recipient status after "accept", add it here.
+// 'everything' is the web list's superset: all open states plus closed requests, which the web
+// filters into New / Pending / Closed on its own. Accepted-unpaid quotes must stay in this feed.
 // 'closed' = declined by this provider or the customer declined the quotation.
-// 'everything' is what the web list asks for (the mobile app keeps using new / pending / all).
 const INCOMING_FILTER_STATUSES = {
   all: ['sent', 'quoted', 'accepted'],
-  everything: ['sent', 'quoted', 'declined'],
+  everything: ['sent', 'quoted', 'accepted', 'declined'],
   new: ['sent'],
   pending: ['quoted', 'accepted'],
   closed: ['declined'],

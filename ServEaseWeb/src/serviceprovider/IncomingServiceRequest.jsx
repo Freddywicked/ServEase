@@ -28,7 +28,7 @@ import pinIcon from '../assets/icon_pinloc.png';
 //   distanceKm: 1.2 | null,         // null until the backend can compute it
 //   status: 'new' | 'quoted' | 'closed',
 //       // new    = waiting on this provider (no quotation sent yet)
-//       // quoted = Pending: quotation sent, the customer has not answered yet
+//       // quoted = Pending: quotation sent, or accepted but awaiting the initial payment
 //       // closed = declined by this provider OR the customer declined the quotation
 //   quote: { labor: 800, parts: 2000 } | null, // present once a quotation was sent
 //   closedBy: 'provider' | 'customer' | null,  // only when status === 'closed'
@@ -141,7 +141,7 @@ function PendingRequestCard({ request }) {
       <span
         className="absolute right-[29px] top-[14px] box-border flex h-[20px] w-[103px] items-center justify-center rounded-full border border-[#B1A8A8] bg-[#BBAE57] font-[Quicksand] text-[10px] font-medium leading-[17px] text-white"
       >
-        Quoted
+        {request.statusLabel || 'Quoted'}
       </span>
 
       <div className="px-[17px]">

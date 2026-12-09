@@ -203,7 +203,7 @@ const Jobs = ({ navigation }) => {
                 <Text style={styles.requestNumber}>Request #{job.requestNumber}</Text>
                 {job.statusLabel ? (
                     <View style={styles.statusBadge}>
-                        <Text style={styles.statusBadgeText}>{job.statusLabel}</Text>
+                        <Text style={styles.statusBadgeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{job.statusLabel}</Text>
                     </View>
                 ) : null}
             </View>
@@ -235,13 +235,13 @@ const Jobs = ({ navigation }) => {
                         style={[styles.actionButton, styles.actionPrimary, styles.actionSpacing]}
                         onPress={() => handleUpdateStatus(job.id)}
                     >
-                        <Text style={styles.actionText}>Update Status</Text>
+                        <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Update Status</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.actionButton, styles.actionSecondary]}
                         onPress={() => handleNotifyAdditionalParts(job.id)}
                     >
-                        <Text style={styles.actionText}>Notify Additional Parts</Text>
+                        <Text style={styles.actionText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>Notify Additional Parts</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -260,7 +260,7 @@ const Jobs = ({ navigation }) => {
                 <View style={styles.cardTopRow}>
                     <Text style={styles.requestNumber}>Request #{quotation.requestNumber}</Text>
                     <View style={[styles.statusBadge, styles.statusBadgeNegotiation]}>
-                        <Text style={styles.statusBadgeText}>{quotation.statusLabel || 'Price Negotiation'}</Text>
+                        <Text style={styles.statusBadgeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{quotation.statusLabel || 'Price Negotiation'}</Text>
                     </View>
                 </View>
                 <Text style={styles.cardSubtitle}>
@@ -305,7 +305,7 @@ const Jobs = ({ navigation }) => {
                         onPress={() => handleMessageCustomer(quotation)}
                         disabled={busy}
                     >
-                        <Text style={styles.messageButtonText}>Message</Text>
+                        <Text style={styles.messageButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Message</Text>
                     </TouchableOpacity>
                     {canAnswerNegotiation && (
                         <>
@@ -314,14 +314,14 @@ const Jobs = ({ navigation }) => {
                                 onPress={() => handleOpenReject(quotation)}
                                 disabled={busy}
                             >
-                                <Text style={styles.smallButtonText}>Decline</Text>
+                                <Text style={styles.smallButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Decline</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.smallButton, styles.acceptButton, busy && styles.buttonDisabled]}
                                 onPress={() => handleAccept(quotation)}
                                 disabled={busy}
                             >
-                                {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.smallButtonText}>Accept</Text>}
+                                {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.smallButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Accept</Text>}
                             </TouchableOpacity>
                         </>
                     )}
@@ -464,7 +464,7 @@ const Jobs = ({ navigation }) => {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    scrollContent: { paddingHorizontal: 29, paddingTop: 18, paddingBottom: 28 },
+    scrollContent: { paddingHorizontal: 29, paddingTop: 18, paddingBottom: 120 }, // clears the floating tab bar
     headerTitle: { ...FONT_ROBOTO_BOLD, fontSize: 24, lineHeight: 28, color: '#021E79', marginBottom: 23 },
 
     // Search
@@ -532,17 +532,22 @@ const styles = StyleSheet.create({
         marginBottom: 18,
     },
     cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    requestNumber: { fontSize: 15, lineHeight: 25, fontWeight: '700', color: '#292727' },
+    // The request number keeps its full width; the pill takes what is left and shrinks its text to fit.
+    requestNumber: { flexShrink: 0, marginRight: 8, fontSize: 15, lineHeight: 25, fontWeight: '700', color: '#292727' },
     statusBadge: {
         backgroundColor: '#62BB57',
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 20,
+        minHeight: 22,
         paddingVertical: 2,
-        paddingHorizontal: 14,
+        paddingHorizontal: 10,
+        flexShrink: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     statusBadgeNegotiation: { backgroundColor: '#BB8157' },
-    statusBadgeText: { ...FONT_QUICKSAND_MEDIUM, fontSize: 13, color: '#FFFFFF' },
+    statusBadgeText: { ...FONT_QUICKSAND_MEDIUM, fontSize: 11, lineHeight: 16, color: '#FFFFFF', includeFontPadding: false },
     cardSubtitle: { fontSize: 12, lineHeight: 20, color: '#5B5959', marginBottom: 7 },
 
     aiBanner: {
@@ -604,13 +609,15 @@ const styles = StyleSheet.create({
     messageTextWrap: { flex: 1, paddingRight: 9 },
     messageTitle: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#BB8157' },
     messageBody: { fontSize: 12, lineHeight: 17, color: '#292727' },
-    messageAmountWrap: { alignItems: 'center' },
+    messageAmountWrap: { alignItems: 'center', flexShrink: 0 },
     messageAmount: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#292727' },
     messageAmountCaption: { fontSize: 12, lineHeight: 17, color: '#292727' },
     quotationActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
     smallButton: {
         minHeight: 41,
         minWidth: 80,
+        flexShrink: 1,
+        paddingHorizontal: 8,
         borderWidth: 1,
         borderColor: '#B1A8A8',
         borderRadius: 10,
