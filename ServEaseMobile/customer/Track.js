@@ -773,8 +773,8 @@ const Track = ({ navigation, route }) => {
         const negotiationBadge = showNegotiationBadge ? getNegotiationBadge(request) : null;
         return (
             <>
-                <View style={styles.cardTopRow}>
-                    <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
+                <View style={[styles.cardTopRow, styles.cardTopRowSingleLine]}>
+                    <Text style={[styles.requestNumber, negotiationBadge && styles.requestNumberCompact]}>Request #{request.requestNumber}</Text>
                     {negotiationBadge ? (
                         <View style={styles.badgeNegotiation}>
                             <Text style={styles.badgeNegotiationText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{negotiationBadge}</Text>
@@ -1367,6 +1367,14 @@ const styles = StyleSheet.create({
         lineHeight: 25,
         color: '#292727',
     },
+    // On-going / payment cards: keep the pill on the same row as the request number.
+    cardTopRowSingleLine: {
+        flexWrap: 'nowrap',
+    },
+    // Only on the "Negotiation Approved / Declined" card, whose pill is the longest.
+    requestNumberCompact: {
+        fontSize: 14,
+    },
     sentToLine: {
         fontSize: 13,
         lineHeight: 17,
@@ -1441,14 +1449,15 @@ const styles = StyleSheet.create({
     },
     badgeBlue: {
         ...badgeShape,
+        flexShrink: 1, // may shrink (text auto-fits) rather than wrap under the number
         backgroundColor: '#577FBB',
         minHeight: 21,
         paddingHorizontal: 10,
         maxWidth: '100%',
-        marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
     badgeBlueText: {
         ...badgeTextBase,
+        fontSize: 10,
         lineHeight: 15,
         includeFontPadding: false,
         flexShrink: 1,
@@ -1456,14 +1465,15 @@ const styles = StyleSheet.create({
     // Figma: "Negotiation Declined" / "Negotiation Accepted" pill (#BB8157), same 18px height as the blue badge.
     badgeNegotiation: {
         ...badgeShape,
+        flexShrink: 1, // may shrink (text auto-fits) rather than wrap under the number
         backgroundColor: '#BB8157',
         minHeight: 21,
         paddingHorizontal: 10,
         maxWidth: '100%',
-        marginBottom: 6, // keeps the name below clear when the pill wraps under the number
     },
     badgeNegotiationText: {
         ...badgeTextBase,
+        fontSize: 10,
         lineHeight: 15,
         includeFontPadding: false,
         flexShrink: 1,
