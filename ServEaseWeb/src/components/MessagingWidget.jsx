@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Minus, X } from 'lucide-react';
-import writeIcon from '../assets/icon_write.png';
-import ellipseIcon from '../assets/icon_ellipse.png';
 import {
   getConversations,
   getConversationMessages,
@@ -326,12 +324,6 @@ export default function MessagingWidget({ viewer = 'customer' }) {
     }
   };
 
-  const handleNewMessage = () => {
-    // TODO (BACKEND): let the user pick someone they share a service request with,
-    // then call openChat({ id, name }) (this creates the conversation if needed).
-    console.log('New message clicked');
-  };
-
   return (
     <>
       {/* Messages list */}
@@ -340,23 +332,10 @@ export default function MessagingWidget({ viewer = 'customer' }) {
           aria-label="Messages"
           className="fixed bottom-[51px] right-[103px] z-40 box-border flex h-[467px] max-h-[calc(100vh-110px)] w-[499px] max-w-[calc(100vw-130px)] flex-col rounded-[10px] border border-[#484040] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
         >
-          <div className="flex items-center justify-between px-6 pt-5">
+          <div className="flex min-h-[56px] items-center justify-between px-6 pt-5">
             <h2 className="m-0 font-[Inter] text-[24px] font-bold leading-[29px] text-[#292727]">
               Messages
             </h2>
-            <button
-              type="button"
-              onClick={handleNewMessage}
-              aria-label="New message"
-              className="relative h-[56px] w-[56px] flex-none cursor-pointer border-none bg-transparent p-0"
-            >
-              <img src={ellipseIcon} alt="" className="absolute inset-0 h-full w-full" />
-              <img
-                src={writeIcon}
-                alt=""
-                className="absolute left-1/2 top-1/2 h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 object-contain"
-              />
-            </button>
           </div>
           <hr className="mx-6 mb-0 mt-1 border-0 border-t border-[#B1A8A8]" />
 
