@@ -403,8 +403,20 @@ const Track = ({ navigation, route }) => {
     };
 
     const handleRequestPress = (request) => {
-        // RequestDetails is where the quotation is approved/declined (respondToQuotation).
-        navigation.navigate(ROUTES.REQUEST_DETAILS, { requestId: request.requestId, requestNumber: request.requestNumber });
+        // Open quotations can still be answered. Closed requests reuse the same screen in read-only mode.
+        const isClosed = request.cardType === 'declined';
+        navigation.navigate(ROUTES.REQUEST_DETAILS, {
+            requestId: request.requestId,
+            requestNumber: request.requestNumber,
+            ...(isClosed ? {
+                readOnly: true,
+                closedBy: request.closedBy,
+                closedAction: request.closedAction,
+                closedStatusLabel: request.statusLabel,
+                closedReason: request.reason,
+                providerName: request.providerName,
+            } : {}),
+        });
     };
 
     // Sends the customer's answer to the backend (which notifies the provider), then reloads
@@ -937,7 +949,7 @@ const Track = ({ navigation, route }) => {
     );
 
     // Closed tab: quotation declined by the customer, request declined by the provider, or a
-    // request cancelled by either side.
+    // request cancelled by either side. View opens the same request-details screen read-only.
     const renderDeclinedCard = (request) => {
         const closed = getClosedInfo(request);
         return (
@@ -955,6 +967,18 @@ const Track = ({ navigation, route }) => {
                         <Text style={styles.reasonText}>{request.reason}</Text>
                     </>
                 )}
+                <View style={styles.footerButtonRow}>
+                    <TouchableOpacity
+                        style={styles.viewButton}
+                        onPress={() => handleRequestPress(request)}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View details for request ${request.requestNumber}`}
+                    >
+                        <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                        <Text style={styles.viewButtonText}>View</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
         );
     };

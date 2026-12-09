@@ -220,7 +220,7 @@ export default function ServiceProviderSidebar({ children, initials }) {
                   className="m-0 mb-4 flex w-full cursor-pointer items-center gap-3 border-none bg-transparent p-0 text-left text-[16px] font-normal leading-[19px] text-[#292727] disabled:cursor-wait disabled:opacity-60"
                 >
                   <img src={switchAccountIcon} alt="" className="h-[22px] w-[22px] flex-none object-contain" />
-                  {switchingAccount ? 'Switching Account...' : 'Switch Account'}
+                  {switchingAccount ? 'Switching Account...' : 'Switch as Customer'}
                 </button>
                 {switchError && (
                   <p role="alert" className="m-0 mb-4 text-[13px] leading-[18px] text-[#B91C1C]">

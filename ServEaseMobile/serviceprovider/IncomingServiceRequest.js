@@ -23,7 +23,7 @@ import LinearGradient from 'react-native-linear-gradient';
  *   Message  (Pending tab) opens the provider's conversation for that request.
  *   Closed   requests that ended in a decline: the provider declined the request, or the customer
  *            declined this provider's quotation. The backend puts both under ?filter=closed. A closed
- *            card is read-only (no Message button): once declined there is nothing left to do.
+ *            card is read-only: View opens its details, but there are no workflow or Message actions.
  *
  * Opening the Requests tab always starts on "All". Coming BACK from a request's
  * details keeps the tab and search the provider was on.
@@ -239,7 +239,7 @@ const IncomingServiceRequest = ({ navigation }) => {
         };
     };
 
-    // Closed card (Figma "Incoming Service Requests - Closed tab"): no Message button, no actions.
+    // Closed card: read-only details remain available; there are no workflow or Message actions.
     const renderClosedCard = (item) => {
         const { diagnosis, confidence } = getAiParts(item);
         return (
@@ -266,6 +266,18 @@ const IncomingServiceRequest = ({ navigation }) => {
                         ) : null}
                     </>
                 ) : null}
+
+                <View style={styles.actionRow}>
+                    <TouchableOpacity
+                        style={styles.viewButton}
+                        onPress={() => handleViewRequest(item)}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View details for request ${getRequestNumber(item)}`}
+                    >
+                        <Text style={styles.viewButtonText}>View</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
         );
     };

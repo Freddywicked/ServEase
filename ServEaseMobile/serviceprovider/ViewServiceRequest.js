@@ -328,8 +328,15 @@ const ViewServiceRequest = ({ navigation, route }) => {
     const customer = request?.customer || {};
     const distance = formatDistance(request?.distanceKm ?? customer.distanceKm);
     const mapLabel = distance !== null ? `${distance} km away` : customer.address ? 'View map' : null;
-    // Decline / Accept only while the request is still waiting on this provider (not once quoted).
-    const canRespond = request?.canApprove !== false && request?.status !== 'quoted';
+    const isClosed = request?.status === 'closed';
+    const statusNote = isClosed
+        ? request?.closedBy === 'customer'
+            ? 'The customer declined your quotation.'
+            : 'You declined this request.'
+        : null;
+    const closedReason = isClosed ? request?.declinedReason : null;
+    // Decline / Accept only while the request is still waiting on this provider.
+    const canRespond = request?.canApprove !== false && !['quoted', 'closed'].includes(request?.status);
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -355,6 +362,14 @@ const ViewServiceRequest = ({ navigation, route }) => {
                         <Text style={styles.requestNumber}>
                             Request #{getRequestNumber(request, route?.params?.requestNumber)}
                         </Text>
+
+                        {statusNote ? <Text style={styles.closedStatusNote}>{statusNote}</Text> : null}
+                        {closedReason ? (
+                            <>
+                                <Text style={styles.closedReasonLabel}>Decline Reason</Text>
+                                <Text style={styles.concernText}>{closedReason}</Text>
+                            </>
+                        ) : null}
 
                         <Text style={styles.sectionLabel}>Customer Information</Text>
                         <View style={styles.customerRow}>
@@ -620,6 +635,19 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: '#292727',
         marginBottom: 7,
+    },
+    closedStatusNote: {
+        fontSize: 13,
+        lineHeight: 20,
+        color: '#5B5959',
+        marginBottom: 8,
+    },
+    closedReasonLabel: {
+        fontSize: 13,
+        lineHeight: 20,
+        fontWeight: '700',
+        color: '#5B5959',
+        marginBottom: 3,
     },
     sectionLabel: {
         fontSize: 13,

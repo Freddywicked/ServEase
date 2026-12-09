@@ -4,9 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
 import { getServiceRequest, respondToQuotation } from '../api/servicerequest_api';
+import { AttachmentRow } from '../components/HistoryDetailParts';
 
 /* ============================================================================
- * RequestDetails (Customer app) — review, approve/decline and pay for a QUOTATION
+ * RequestDetails (Customer app) — review a quotation or read a closed request
  * ----------------------------------------------------------------------------
  * Nothing on this screen is hard-coded. Everything comes from the backend:
  *
@@ -36,10 +37,102 @@ import { getServiceRequest, respondToQuotation } from '../api/servicerequest_api
  * ========================================================================== */
 
 const FONTS = { roboto: 'Roboto' };
+const CLOSED_STATUSES = ['Declined', 'Rejected', 'Cancelled'];
 
 const toAmount = (value) => Number(value ?? 0);
 const formatAmount = (value) => toAmount(value).toFixed(2);
 const formatPercent = (value) => (Number.isInteger(Number(value)) ? String(Number(value)) : Number(value).toFixed(2));
+
+const getClosedAttachments = (request) => {
+    const source = Array.isArray(request.attachments) && request.attachments.length
+        ? request.attachments
+        : (request.photoUrls || []).map((url) => ({ url, type: 'image' }));
+    return source
+        .filter((item) => item?.url)
+        .map((item, index) => ({
+            id: item.id || `${item.url}-${index}`,
+            url: item.url,
+            isVideo: String(item.type || item.mediaType || '').toLowerCase().startsWith('video'),
+        }));
+};
+
+const DetailRow = ({ label, value }) => {
+    if (!value) return null;
+    return (
+        <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{label}</Text>
+            <Text style={styles.detailValue}>{value}</Text>
+        </View>
+    );
+};
+
+// Closed requests use this same route as quotation review, but never expose response actions.
+const ClosedRequestContent = ({ detail }) => {
+    const cancelled = detail.closedAction === 'cancelled' || detail.status === 'Cancelled';
+    const byCustomer = detail.closedBy === 'customer';
+    const provider = detail.providerName || 'The service provider';
+    const summary = byCustomer
+        ? cancelled
+            ? 'You cancelled this request.'
+            : `You declined the quotation from ${provider}.`
+        : cancelled
+            ? `${provider} cancelled this request.`
+            : `${provider} declined this request.`;
+    const appointment = [detail.appointmentDate, detail.appointmentTime].filter(Boolean).join(' at ');
+    const location = detail.serviceLocationType === 'home'
+        ? 'Home-based'
+        : detail.serviceLocationType === 'shop'
+            ? 'Shop-based'
+            : null;
+    const confidence = detail.ai?.confidencePercent;
+
+    return (
+        <>
+            <View style={styles.closedTitleRow}>
+                <Text style={styles.requestNumber}>Request #{detail.requestNumber}</Text>
+                <View style={styles.closedBadge}>
+                    <Text style={styles.closedBadgeText}>{detail.closedStatusLabel || (cancelled ? 'Cancelled' : 'Declined')}</Text>
+                </View>
+            </View>
+            <Text style={styles.senderLine}>{summary}</Text>
+
+            <Text style={styles.sectionLabel}>Service Provider</Text>
+            <Text style={styles.detailBody}>{provider}</Text>
+
+            <Text style={styles.sectionLabel}>Your Concern</Text>
+            <Text style={styles.detailBody}>{detail.description || 'No description provided.'}</Text>
+            <AttachmentRow attachments={detail.attachments} />
+
+            <Text style={styles.sectionLabel}>Request Details</Text>
+            <DetailRow label="Category" value={detail.category} />
+            <DetailRow label="Appointment" value={appointment} />
+            <DetailRow label="Service Location" value={location} />
+
+            {detail.ai?.probableCause ? (
+                <>
+                    <Text style={styles.sectionLabel}>AI Diagnosis (Preliminary)</Text>
+                    <Text style={styles.detailBody}>{detail.ai.probableCause}</Text>
+                    {confidence !== null && confidence !== undefined ? (
+                        <Text style={styles.confidenceText}>{Math.round(Number(confidence))}% AI Confidence based on similar reported cases</Text>
+                    ) : null}
+                    {(detail.ai.relatedChecks || []).length > 0 ? (
+                        <>
+                            <Text style={styles.possibleCausesLabel}>Possible causes:</Text>
+                            {detail.ai.relatedChecks.map((cause) => <Text key={cause} style={styles.detailBody}>{cause}</Text>)}
+                        </>
+                    ) : null}
+                </>
+            ) : null}
+
+            {detail.closedReason ? (
+                <>
+                    <Text style={styles.sectionLabel}>Reason for {cancelled ? 'Cancellation' : 'Decline'}</Text>
+                    <Text style={styles.detailBody}>{detail.closedReason}</Text>
+                </>
+            ) : null}
+        </>
+    );
+};
 
 const RequestDetails = ({ navigation, route }) => {
     const requestId = route?.params?.requestId;
@@ -65,7 +158,10 @@ const RequestDetails = ({ navigation, route }) => {
             try {
                 const request = await getServiceRequest(requestId);
                 if (cancelled) return;
-                const quoted = (request.providers || []).find((p) => p.status === 'quoted' && p.quote);
+                const recipients = request.providers || [];
+                const quoted = recipients.find((p) => p.status === 'quoted' && p.quote);
+                const declined = recipients.find((p) => p.status === 'declined');
+                const isClosed = Boolean(route?.params?.readOnly) || CLOSED_STATUSES.includes(request.status);
                 const quote = quoted?.quote;
 
                 // Labor, Parts and Service Fee are always listed in this order. Parts shows 0.00 when the
@@ -83,14 +179,27 @@ const RequestDetails = ({ navigation, route }) => {
                     (initialFeePercent !== null ? Math.round(((toAmount(total) * Number(initialFeePercent)) / 100) * 100) / 100 : null);
 
                 setDetail({
-                    requestNumber: request.id,
-                    providerName: quoted?.name || 'Service provider',
+                    requestNumber: request.id || route?.params?.requestNumber,
+                    providerName: quoted?.name || route?.params?.providerName || declined?.name || recipients[0]?.name || 'Service provider',
                     reason: quote?.notes || '',
                     lineItems,
                     total: toAmount(total),
                     initialFeePercent,
                     initialAmount,
                     hasOpenQuotation: Boolean(quoted),
+                    isClosed,
+                    status: request.status,
+                    closedBy: route?.params?.closedBy || (request.status === 'Cancelled' ? 'customer' : 'provider'),
+                    closedAction: route?.params?.closedAction || (request.status === 'Cancelled' ? 'cancelled' : 'declined'),
+                    closedStatusLabel: route?.params?.closedStatusLabel || null,
+                    closedReason: route?.params?.closedReason || '',
+                    category: request.category,
+                    description: request.description,
+                    appointmentDate: request.appointmentDate,
+                    appointmentTime: request.appointmentTime,
+                    serviceLocationType: request.serviceLocationType,
+                    ai: request.ai || null,
+                    attachments: getClosedAttachments(request),
                 });
             } catch (error) {
                 if (!cancelled) setLoadError(error.message || 'Could not load the request.');
@@ -101,7 +210,16 @@ const RequestDetails = ({ navigation, route }) => {
         return () => {
             cancelled = true;
         };
-    }, [requestId]);
+    }, [
+        requestId,
+        route?.params?.requestNumber,
+        route?.params?.readOnly,
+        route?.params?.providerName,
+        route?.params?.closedBy,
+        route?.params?.closedAction,
+        route?.params?.closedStatusLabel,
+        route?.params?.closedReason,
+    ]);
 
     const handleClose = () => {
         navigation.goBack();
@@ -182,6 +300,8 @@ const RequestDetails = ({ navigation, route }) => {
                     <ActivityIndicator color="#0255AF" style={styles.loadingIndicator} />
                 ) : loadError ? (
                     <Text style={styles.reasonText}>{loadError}</Text>
+                ) : detail?.isClosed ? (
+                    <ClosedRequestContent detail={detail} />
                 ) : !detail || !detail.hasOpenQuotation ? (
                     <Text style={styles.reasonText}>There is no open quotation for this request.</Text>
                 ) : (
@@ -316,6 +436,74 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         lineHeight: 27,
         color: '#292727',
+        flexShrink: 1,
+        marginRight: 10,
+    },
+    closedTitleRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    closedBadge: {
+        minHeight: 24,
+        minWidth: 76,
+        paddingHorizontal: 12,
+        paddingVertical: 3,
+        borderRadius: 14,
+        backgroundColor: '#DA5555',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    closedBadgeText: {
+        fontSize: 12,
+        lineHeight: 17,
+        color: '#FFFFFF',
+    },
+    sectionLabel: {
+        fontSize: 14,
+        fontWeight: '700',
+        lineHeight: 22,
+        color: '#5B5959',
+        marginTop: 20,
+        marginBottom: 5,
+    },
+    detailBody: {
+        fontSize: 13,
+        lineHeight: 21,
+        color: '#292727',
+    },
+    detailRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        paddingVertical: 4,
+    },
+    detailLabel: {
+        flex: 1,
+        fontSize: 13,
+        lineHeight: 21,
+        color: '#5B5959',
+        marginRight: 12,
+    },
+    detailValue: {
+        flex: 1.5,
+        fontSize: 13,
+        lineHeight: 21,
+        color: '#292727',
+        textAlign: 'right',
+    },
+    confidenceText: {
+        fontSize: 12,
+        lineHeight: 19,
+        color: '#5B5959',
+        marginTop: 4,
+    },
+    possibleCausesLabel: {
+        fontSize: 13,
+        lineHeight: 21,
+        color: '#292727',
+        marginTop: 10,
     },
     senderLine: {
         fontSize: 15,
