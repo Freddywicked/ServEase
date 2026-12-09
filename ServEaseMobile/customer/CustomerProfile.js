@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, VERIFIED_STATUS } from '../context/auth_context';
 import { setActiveMode } from '../api/client';
 
+export const SWITCH_TO_PROVIDER_LABEL = 'Switch as Service Provider';
+
 const CustomerProfile = ({ navigation }) => {
     // `user` and `provider` come from auth_context, populated on login and kept in sync
     // via refreshUser(). CustomerEditProfile calls refreshUser() after saving, so any
@@ -18,7 +20,7 @@ const CustomerProfile = ({ navigation }) => {
     // Service provider application states (the only way to become a provider):
     //   no application / rejected -> "Apply as Service Provider"
     //   pending                   -> "Application Under Review" (not tappable, so they can't re-apply)
-    //   verified                  -> "Switch to Service Provider"
+    //   verified                  -> "Switch as Service Provider"
     const hasProviderAccount = provider?.verification_status === VERIFIED_STATUS;
     const isApplicationPending = provider?.verification_status === 'pending';
 
@@ -103,9 +105,13 @@ const CustomerProfile = ({ navigation }) => {
                     </TouchableOpacity>
 
                     {hasProviderAccount ? (
-                        <TouchableOpacity style={styles.menuItem} onPress={handleSwitchAccount}>
+                        <TouchableOpacity
+                            style={styles.menuItem}
+                            onPress={handleSwitchAccount}
+                            accessibilityLabel={SWITCH_TO_PROVIDER_LABEL}
+                        >
                             <Image source={require('../assets/icon_switch_account.png')} style={styles.menuIcon} />
-                            <Text style={styles.menuLabel}>Switch as Service Provider</Text>
+                            <Text style={styles.menuLabel} numberOfLines={2}>{SWITCH_TO_PROVIDER_LABEL}</Text>
                         </TouchableOpacity>
                     ) : isApplicationPending ? (
                         <View style={[styles.menuItem, styles.menuItemPending]}>
@@ -238,6 +244,7 @@ const styles = StyleSheet.create({
         marginRight: 17,
     },
     menuLabel: {
+        flexShrink: 1,
         fontFamily: SF,
         fontSize: 13,
         lineHeight: 16,
