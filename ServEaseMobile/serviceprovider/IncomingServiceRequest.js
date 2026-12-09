@@ -269,13 +269,14 @@ const IncomingServiceRequest = ({ navigation }) => {
 
                 <View style={styles.actionRow}>
                     <TouchableOpacity
-                        style={styles.viewButton}
+                        style={[styles.viewButton, styles.closedViewButton]}
                         onPress={() => handleViewRequest(item)}
                         activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel={`View details for request ${getRequestNumber(item)}`}
                     >
-                        <Text style={styles.viewButtonText}>View</Text>
+                        <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                        <Text style={[styles.viewButtonText, styles.closedViewButtonText]}>View</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -650,6 +651,14 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         color: '#414141',
+    },
+    // Closed tab: View is the card's only action, so it uses the same gradient as the customer's Closed tab.
+    closedViewButton: {
+        overflow: 'hidden',
+        marginRight: 0,
+    },
+    closedViewButtonText: {
+        color: '#FFFFFF',
     },
     // Figma gradient button: the LinearGradient fills it, the label sits on top.
     acceptButton: {
