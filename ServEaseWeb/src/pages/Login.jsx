@@ -6,6 +6,7 @@ import eyeIcon from '../assets/icon_eye.png';
 import leftBg from '../assets/auth_left_bg.png';
 import { login, loginWithGoogle } from '../api/client';
 import { useAuth } from '../context/auth_context';
+import { homeRouteFor } from '../utils/providerAccount';
 
 // Figma frame: 1440 x 1024. Left art panel = 773px (53.68%), form column = 573px wide.
 const styles = {
@@ -225,13 +226,7 @@ export default function Login() {
 
   // Where a signed-in user lands, shared by the password and Google paths.
   const routeAfterLogin = (user, provider) => {
-    if (user.role === 'admin') {
-      navigate('/admin/dashboard');
-    } else if (provider) {
-      navigate('/serviceprovider/dashboard');
-    } else {
-      navigate('/customer/dashboard');
-    }
+    navigate(homeRouteFor(user, provider));
   };
 
   const handleSubmit = async (e) => {

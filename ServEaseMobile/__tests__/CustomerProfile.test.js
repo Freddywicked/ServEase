@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import CustomerProfile from '../customer/CustomerProfile';
 import { useAuth } from '../context/auth_context';
 import { setActiveMode } from '../api/client';
@@ -66,6 +66,19 @@ describe('CustomerProfile provider switching', () => {
       index: 0,
       routes: [{ name: 'ServiceProviderDashboard' }],
     });
+  });
+
+  test('reserves the remaining row width and scales the complete provider label when needed', async () => {
+    await renderProfile();
+    const label = renderer.root.findAll(
+      (node) => node.props.children === 'Switch as Service Provider'
+    )[0];
+
+    expect(label).toBeDefined();
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+    expect(label.props.minimumFontScale).toBe(0.75);
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ flex: 1, flexShrink: 1 });
   });
 
   test('does not switch dashboards when provider mode cannot be saved', async () => {

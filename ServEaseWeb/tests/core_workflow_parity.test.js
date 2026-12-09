@@ -51,6 +51,14 @@ test('web Track retains approved additional payments like mobile', async () => {
   assert.equal(url.searchParams.get('includeAwaitingPayment'), 'true');
 });
 
+test('account switching persists the selected role for the next login', async () => {
+  await client.setActiveMode('service_provider');
+  const url = new URL(calls[0].url);
+  assert.equal(url.pathname, '/api/users/me');
+  assert.equal(calls[0].options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { activeMode: 'service_provider' });
+});
+
 test('initial quotations stay Pending while additional-payment quotations stay Active', () => {
   const initial = track.mapCard('sent')({
     id: 'quotation-1',

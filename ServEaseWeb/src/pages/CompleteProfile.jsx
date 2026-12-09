@@ -4,6 +4,7 @@ import logo from '../assets/servease_logo.png';
 import leftBg from '../assets/auth_left_bg.png';
 import { me, requestPhoneOtp, verifyPhoneOtp } from '../api/client';
 import { useAuth } from '../context/auth_context';
+import { homeRouteFor } from '../utils/providerAccount';
 
 // Shown right after a FIRST-TIME Google sign-in: Google provides no phone number,
 // but ServEase requires one verified number per account (BR-01). The user enters
@@ -199,16 +200,10 @@ export default function CompleteProfile() {
     try {
       const updatedUser = await verifyPhoneOtp(normalizedPhone, otp.trim());
       setUser(updatedUser);
-      // Re-fetch to learn the provider status, then route like the login screen does.
+      // Re-fetch to learn the provider status, then restore the account's last active role.
       const { provider } = await me();
       setProvider(provider || null);
-      if (updatedUser.role === 'admin') {
-        navigate('/admin/dashboard');
-      } else if (provider) {
-        navigate('/serviceprovider/dashboard');
-      } else {
-        navigate('/customer/dashboard');
-      }
+      navigate(homeRouteFor(updatedUser, provider));
     } catch (err) {
       setError(err.message || 'Verification failed. Please try again.');
       setSubmitting(false);

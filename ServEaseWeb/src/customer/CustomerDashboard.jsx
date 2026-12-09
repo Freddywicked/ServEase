@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import { useAuth } from '../context/auth_context';
 import { clearDraftRequestId, getCustomerHistory, getTrackingCards } from '../api/client';
+import useApplicationNoticeVisibility from '../hooks/useApplicationNoticeVisibility';
 
 const APPLICATION_STATUS_POLL_MS = 30000;
 const APPLICATION_NOTICES = {
@@ -145,6 +146,10 @@ export default function CustomerDashboard() {
   const isLoggedIn = Boolean(user);
   const applicationStatus = provider?.verification_status ?? null;
   const applicationNotice = APPLICATION_NOTICES[applicationStatus];
+  const showApplicationNotice = useApplicationNoticeVisibility(
+    user?.user_id ?? user?.id,
+    applicationStatus
+  );
 
   // [{ id, title, summary }] for each list below, all loaded from the backend.
   const [pendingRequests, setPendingRequests] = useState([]);
@@ -222,7 +227,7 @@ export default function CustomerDashboard() {
           What needs fixing today?
         </p>
 
-        {applicationNotice && (
+        {applicationNotice && showApplicationNotice && (
           <section
             role="status"
             aria-live="polite"

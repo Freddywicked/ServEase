@@ -91,6 +91,11 @@ export const login = async (identifier, password) => {
 export const logout = () => clearToken();
 export const me = () => request('/auth/me');
 
+// Persist which side of a dual-role account is in use so the next login restores it.
+// mode: 'customer' | 'service_provider'. Returns { user } with the updated active_mode.
+export const setActiveMode = (mode) =>
+  request('/users/me', { method: 'PATCH', body: { activeMode: mode } });
+
 // Update the signed-in customer's account details and return the updated user.
 export const updateProfile = async ({ name, email, address }) => {
   const data = await request('/users/me', {

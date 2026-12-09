@@ -111,7 +111,14 @@ const CustomerProfile = ({ navigation }) => {
                             accessibilityLabel={SWITCH_TO_PROVIDER_LABEL}
                         >
                             <Image source={require('../assets/icon_switch_account.png')} style={styles.menuIcon} />
-                            <Text style={styles.menuLabel} numberOfLines={2}>{SWITCH_TO_PROVIDER_LABEL}</Text>
+                            <Text
+                                style={[styles.menuLabel, styles.switchMenuLabel]}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.75}
+                            >
+                                {SWITCH_TO_PROVIDER_LABEL}
+                            </Text>
                         </TouchableOpacity>
                     ) : isApplicationPending ? (
                         <View style={[styles.menuItem, styles.menuItemPending]}>
@@ -249,6 +256,9 @@ const styles = StyleSheet.create({
         fontSize: 13,
         lineHeight: 16,
         color: '#484040',
+    },
+    switchMenuLabel: {
+        flex: 1,
     },
 });
 

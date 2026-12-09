@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
-import { logout } from '../api/client';
+import { logout, setActiveMode } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import { hasProviderAccount } from '../utils/providerAccount';
 import useSidebarCollapsed from '../hooks/SidebarCollapse';
@@ -87,6 +87,8 @@ export default function CustomerSidebar({ children, initials }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [switchError, setSwitchError] = useState('');
   const menuRef = useRef(null);
   const { user, provider, setUser } = useAuth();
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
@@ -124,10 +126,21 @@ export default function CustomerSidebar({ children, initials }) {
     navigate(APPLY_PROVIDER_PATH);
   };
 
-  const handleSwitchAccount = () => {
-    setMenuOpen(false);
-    // TODO (BACKEND): tell the backend the active mode is now "provider" if it tracks that.
-    navigate(PROVIDER_HOME_PATH);
+  const handleSwitchAccount = async () => {
+    if (switchingAccount) return;
+    setSwitchingAccount(true);
+    setSwitchError('');
+    try {
+      // Save the role before navigating so the next login restores provider mode.
+      const { user: updatedUser } = await setActiveMode('service_provider');
+      setUser(updatedUser);
+      setMenuOpen(false);
+      navigate(PROVIDER_HOME_PATH);
+    } catch (err) {
+      setSwitchError(err.message || 'Unable to switch account. Please try again.');
+    } finally {
+      setSwitchingAccount(false);
+    }
   };
 
   const handleLogout = () => {
@@ -204,15 +217,23 @@ export default function CustomerSidebar({ children, initials }) {
                   </span>
                 </button>
                 {hasProviderAccount(provider) ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleSwitchAccount}
-                    className="m-0 mb-4 flex w-full cursor-pointer items-center gap-3 border-none bg-transparent p-0 text-left text-[16px] font-normal leading-[19px] text-[#292727]"
-                  >
-                    <img src={switchAccountIcon} alt="" className="h-[22px] w-[22px] flex-none object-contain" />
-                    Switch Account
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleSwitchAccount}
+                      disabled={switchingAccount}
+                      className="m-0 mb-4 flex w-full cursor-pointer items-center gap-3 border-none bg-transparent p-0 text-left text-[16px] font-normal leading-[19px] text-[#292727] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <img src={switchAccountIcon} alt="" className="h-[22px] w-[22px] flex-none object-contain" />
+                      {switchingAccount ? 'Switching Account...' : 'Switch Account'}
+                    </button>
+                    {switchError && (
+                      <p role="alert" className="m-0 mb-4 text-[13px] leading-[18px] text-[#B91C1C]">
+                        {switchError}
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <button
                     type="button"
