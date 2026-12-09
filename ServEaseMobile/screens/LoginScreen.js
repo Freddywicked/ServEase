@@ -88,15 +88,15 @@ const LoginScreen = ({ navigation }) => {
     };
 
     // Google sign-in: the SDK returns Google's ID token, utils/googleSignIn.js
-    // swaps it for a ServEase session (POST /api/auth/google), then continues to
-    // CompleteProfile to add + verify the account's phone number (BR-01).
+    // swaps it for a ServEase session (POST /api/auth/google). Only accounts that
+    // still lack a verified phone number continue to CompleteProfile (BR-01).
     const handleGoogleSignIn = async () => {
         if (submitting) return;
         Keyboard.dismiss();
         setErrors({});
         setSubmitting(true);
         try {
-            const { user, provider } = await signInWithGoogle();
+            const { user, provider, needsPhone } = await signInWithGoogle();
             setUser(user);
             setProvider(provider);
 
@@ -109,7 +109,7 @@ const LoginScreen = ({ navigation }) => {
 
             navigation.reset({
                 index: 0,
-                routes: [{ name: 'CompleteProfile' }],
+                routes: [{ name: needsPhone ? 'CompleteProfile' : homeRouteFor(user, provider) }],
             });
         } catch (err) {
             // Dismissing the account picker is a no-op, not an error.

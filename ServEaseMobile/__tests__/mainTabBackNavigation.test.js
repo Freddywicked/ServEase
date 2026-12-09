@@ -1,14 +1,18 @@
 import { BackHandler } from 'react-native';
-import { handleMainTabBack } from '../navigation/mainTabBackNavigation';
+import {
+  createMainTabState,
+  handleMainTabBeforeRemove,
+} from '../navigation/mainTabBackNavigation';
 
-describe('main tab Android back navigation', () => {
+describe('main tab stack back navigation', () => {
   let navigationRef;
+  let event;
 
   beforeEach(() => {
-    navigationRef = {
-      isReady: jest.fn(() => true),
-      getCurrentRoute: jest.fn(),
-      reset: jest.fn(),
+    navigationRef = { reset: jest.fn() };
+    event = {
+      data: { action: { type: 'GO_BACK' } },
+      preventDefault: jest.fn(),
     };
     jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {});
   });
@@ -17,15 +21,38 @@ describe('main tab Android back navigation', () => {
     jest.restoreAllMocks();
   });
 
+  const goBack = (routeName) => handleMainTabBeforeRemove(navigationRef, routeName, event);
+
+  test('customer tab switches keep only Dashboard and the selected tab', () => {
+    expect(createMainTabState('Track', 'CustomerDashboard')).toEqual({
+      index: 1,
+      routes: [{ name: 'CustomerDashboard' }, { name: 'Track' }],
+    });
+    expect(createMainTabState('CustomerDashboard', 'CustomerDashboard')).toEqual({
+      index: 0,
+      routes: [{ name: 'CustomerDashboard' }],
+    });
+  });
+
+  test('provider tab switches keep only Dashboard and the selected tab', () => {
+    expect(createMainTabState('Jobs', 'ServiceProviderDashboard')).toEqual({
+      index: 1,
+      routes: [{ name: 'ServiceProviderDashboard' }, { name: 'Jobs' }],
+    });
+    expect(createMainTabState('ServiceProviderDashboard', 'ServiceProviderDashboard')).toEqual({
+      index: 0,
+      routes: [{ name: 'ServiceProviderDashboard' }],
+    });
+  });
+
   test.each([
     ['FindServiceProvider'],
     ['Track'],
     ['MessageCustomer'],
     ['CustomerProfile'],
-  ])('%s returns directly to the customer dashboard', (routeName) => {
-    navigationRef.getCurrentRoute.mockReturnValue({ name: routeName });
-
-    expect(handleMainTabBack(navigationRef)).toBe(true);
+  ])('%s cannot pop to an older tab and resets to the customer dashboard', (routeName) => {
+    expect(goBack(routeName)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(navigationRef.reset).toHaveBeenCalledWith({
       index: 0,
       routes: [{ name: 'CustomerDashboard' }],
@@ -38,10 +65,9 @@ describe('main tab Android back navigation', () => {
     ['Jobs'],
     ['MessageServiceProvider'],
     ['ServiceProviderProfile'],
-  ])('%s returns directly to the service provider dashboard', (routeName) => {
-    navigationRef.getCurrentRoute.mockReturnValue({ name: routeName });
-
-    expect(handleMainTabBack(navigationRef)).toBe(true);
+  ])('%s cannot pop to an older tab and resets to the provider dashboard', (routeName) => {
+    expect(goBack(routeName)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(navigationRef.reset).toHaveBeenCalledWith({
       index: 0,
       routes: [{ name: 'ServiceProviderDashboard' }],
@@ -52,10 +78,9 @@ describe('main tab Android back navigation', () => {
   test.each([
     ['CustomerDashboard'],
     ['ServiceProviderDashboard'],
-  ])('%s exits on the next back press', (routeName) => {
-    navigationRef.getCurrentRoute.mockReturnValue({ name: routeName });
-
-    expect(handleMainTabBack(navigationRef)).toBe(true);
+  ])('%s never pops back into another screen and exits instead', (routeName) => {
+    expect(goBack(routeName)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(BackHandler.exitApp).toHaveBeenCalledTimes(1);
     expect(navigationRef.reset).not.toHaveBeenCalled();
   });
@@ -94,19 +119,21 @@ describe('main tab Android back navigation', () => {
     ['ReportSystemErrorServiceProvider'],
     ['ReportUserServiceProvider'],
   ])('%s keeps its normal parent-screen stack back behavior', (routeName) => {
-    navigationRef.getCurrentRoute.mockReturnValue({ name: routeName });
-
-    expect(handleMainTabBack(navigationRef)).toBe(false);
+    expect(goBack(routeName)).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
     expect(navigationRef.reset).not.toHaveBeenCalled();
     expect(BackHandler.exitApp).not.toHaveBeenCalled();
   });
 
-  test('does nothing until navigation is ready', () => {
-    navigationRef.isReady.mockReturnValue(false);
+  test.each(['RESET', 'NAVIGATE', 'PUSH', 'REPLACE'])(
+    '%s is not mistaken for Android back on a main tab',
+    (actionType) => {
+      event.data.action.type = actionType;
 
-    expect(handleMainTabBack(navigationRef)).toBe(false);
-    expect(navigationRef.getCurrentRoute).not.toHaveBeenCalled();
-    expect(navigationRef.reset).not.toHaveBeenCalled();
-    expect(BackHandler.exitApp).not.toHaveBeenCalled();
-  });
+      expect(goBack('CustomerProfile')).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(navigationRef.reset).not.toHaveBeenCalled();
+      expect(BackHandler.exitApp).not.toHaveBeenCalled();
+    }
+  );
 });

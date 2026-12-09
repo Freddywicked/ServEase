@@ -3,6 +3,7 @@ import { View, Image, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatUnreadCount, useChatUnreadPolling } from '../utils/chatUnread';
 import { useTrackBadges, useTrackBadgePolling } from '../utils/trackBadges';
+import { createMainTabState } from '../navigation/mainTabBackNavigation';
 
 const NAVY = '#18315B'; // matches the design: active circle + labels
 
@@ -93,7 +94,7 @@ const CustomerNavBar = ({ navigationRef, routeName }) => {
         // Tapping the Track icon clears its indicator right away (the per-tab ones on Track stay until tapped).
         if (tabKey === 'Track') markNavSeen();
         if (tabKey === routeName || !navigationRef.isReady()) return;
-        navigationRef.navigate(tabKey);
+        navigationRef.reset(createMainTabState(tabKey, 'CustomerDashboard'));
     };
 
     return (

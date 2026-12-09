@@ -8,6 +8,7 @@ import {
     markProviderTabSeen,
     setProviderViewingTab,
 } from '../utils/providerTabBadges';
+import { createMainTabState } from '../navigation/mainTabBackNavigation';
 
 const NAVY = '#18315B';
 
@@ -113,7 +114,7 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
         // Compare with the screen we're actually on (not the highlighted tab), so Home
         // still works from Earnings, where Home is highlighted but we're not on the dashboard.
         if (tabKey === routeName || !navigationRef.isReady()) return;
-        navigationRef.navigate(tabKey);
+        navigationRef.reset(createMainTabState(tabKey, 'ServiceProviderDashboard'));
     };
 
     return (

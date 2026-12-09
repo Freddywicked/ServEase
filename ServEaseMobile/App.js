@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StatusBar, View, BackHandler } from 'react-native';
+import { StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { handleMainTabBack } from './navigation/mainTabBackNavigation';
+import { handleMainTabBeforeRemove } from './navigation/mainTabBackNavigation';
 import { AuthProvider, homeRouteFor, useAuth } from './context/auth_context';
 import CustomerNavBar from './components/CustomerNavBar';
 import ServiceProviderNavBar from './components/ServiceProviderNavBar';
@@ -65,6 +65,12 @@ const Stack = createNativeStackNavigator();
 // Lets the navbar (rendered outside the stack) navigate and know the focused screen.
 const navigationRef = createNavigationContainerRef();
 
+// Enforce tab back behavior inside the stack itself, rather than racing its
+// hardware BackHandler listener. Non-GO_BACK actions and detail screens pass through.
+const mainTabScreenListeners = ({ route }) => ({
+  beforeRemove: (event) => handleMainTabBeforeRemove(navigationRef, route.name, event),
+});
+
 // Keep navigation and authentication consistent in both directions: valid
 // sessions never sit on LoginScreen, and expired sessions never remain on a
 // protected dashboard after /auth/me or another authenticated request returns 401.
@@ -113,15 +119,6 @@ const App = () => {
     flushPendingNotification(navigationRef);
   };
 
-  // Tab switches use the shared stack, so hardware back must discard that tab history.
-  // Detail screens return false here and retain their normal parent-screen back behavior.
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () =>
-      handleMainTabBack(navigationRef)
-    );
-    return () => subscription.remove();
-  }, []);
-
   // Taps on system-tray notifications (app in background or opened from quit state).
   useEffect(() => registerNotificationOpenHandlers(navigationRef), []);
 
@@ -135,7 +132,7 @@ const App = () => {
     <SessionRouteGuard routeName={routeName} />
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1 }}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={{ headerShown: false }} screenListeners={mainTabScreenListeners}>
         <Stack.Screen name="SplashScreen" component={SplashScreen}/>
         <Stack.Screen name="SignupScreen" component={SignupScreen}/>
         <Stack.Screen name="SendOTP" component={SendOTP}/>
