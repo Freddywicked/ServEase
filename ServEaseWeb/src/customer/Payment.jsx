@@ -18,6 +18,15 @@ const PAYMENT_METHODS = [
   { id: 'cash', label: 'Cash', logo: null, logoClass: '' },
 ];
 
+const UNAVAILABLE_METHODS_BY_STAGE = {
+  initial: ['gcash', 'card', 'cash'],
+  additional: ['gcash', 'card', 'cash'],
+  final: ['gcash', 'card'],
+};
+
+export const isPaymentMethodUnavailable = (stage, methodId) =>
+  (UNAVAILABLE_METHODS_BY_STAGE[stage] || UNAVAILABLE_METHODS_BY_STAGE.initial).includes(methodId);
+
 // Where each completed payment stage returns in Track Requests.
 const trackPathForStage = (stage) => `/customer/requests?tab=${stage === 'final' ? 'done' : 'ongoing'}`;
 
@@ -392,6 +401,7 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
 
   const stageCopy = STAGE_COPY[resolvedType] || STAGE_COPY.initial;
   const isCashFinal = resolvedType === 'final' && selectedMethod === 'cash';
+  const selectedMethodUnavailable = isPaymentMethodUnavailable(resolvedType, selectedMethod);
   const openReceipt = (payment, methodId) => {
     setReceipt(
       buildReceipt(payment, methodId, {
@@ -532,6 +542,12 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
               </label>
             ))}
           </div>
+
+          {selectedMethodUnavailable && (
+            <p role="alert" className="m-0 mt-[12px] max-w-[320px] text-center font-[Inter] text-[13px] leading-[20px] text-[#B91C1C]">
+              This payment method is unavailable right now
+            </p>
+          )}
 
           <button
             type="button"

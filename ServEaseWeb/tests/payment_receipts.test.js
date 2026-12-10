@@ -74,6 +74,25 @@ const backendReceipt = (stage) => ({
   initialPercent: stage === 'initial' ? 20 : null,
 });
 
+test('payment method availability matches the initial, additional, and final stages', () => {
+  const expected = {
+    initial: { gcash: true, qrph: false, card: true, cash: true },
+    additional: { gcash: true, qrph: false, card: true, cash: true },
+    final: { gcash: true, qrph: false, card: true, cash: false },
+  };
+
+  for (const [stage, methods] of Object.entries(expected)) {
+    for (const [method, unavailable] of Object.entries(methods)) {
+      assert.equal(
+        payment.isPaymentMethodUnavailable(stage, method),
+        unavailable,
+        `${stage}/${method}`,
+      );
+    }
+  }
+  assert.equal(payment.isPaymentMethodUnavailable('initial', null), false);
+});
+
 test('all payment stages render backend receipt data in the shared modal', () => {
   const expected = {
     initial: ['Initial Fee', 'Initial repair payment', 'Your 20% initial payment has been processed.'],

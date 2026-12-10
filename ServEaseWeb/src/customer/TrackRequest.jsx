@@ -271,7 +271,7 @@ function Pill({ children, color }) {
   );
 }
 
-// Outlined white button (Message, Proceed to Payment, Find Service Provider).
+// Outlined white button (Message, Proceed to Payment).
 function OutlineButton({ children, onClick, className = '' }) {
   return (
     <button
@@ -459,7 +459,7 @@ function FilterDropdown({ placeholder, options, value, onChange }) {
   );
 }
 
-function SummaryCard({ request, onFindProvider }) {
+function SummaryCard({ request }) {
   const declined = request.status === 'declined';
   return (
     <CardShell padding="px-[22px] pb-[19px] pt-[12px]">
@@ -502,9 +502,6 @@ function SummaryCard({ request, onFindProvider }) {
               {request.declinedReason || 'No reason given.'}
             </p>
           )}
-          <div className="mt-3 flex justify-end">
-            <OutlineButton onClick={onFindProvider}>Find Service Provider</OutlineButton>
-          </div>
         </>
       ) : (
         <>
@@ -1317,7 +1314,7 @@ export default function TrackRequest() {
       );
     }
     return (
-      <SummaryCard request={request} onFindProvider={() => navigate('/customer/providers')} />
+      <SummaryCard request={request} />
     );
   };
 

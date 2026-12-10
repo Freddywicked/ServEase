@@ -16,6 +16,15 @@ const PAYMENT_METHODS = [
     { id: 'cash', label: 'Cash', icon: null },
 ];
 
+const UNAVAILABLE_METHODS_BY_STAGE = {
+    initial: ['gcash', 'card', 'cash'],
+    additional: ['gcash', 'card', 'cash'],
+    final: ['gcash', 'card'],
+};
+
+export const isPaymentMethodUnavailable = (stage, methodId) =>
+    (UNAVAILABLE_METHODS_BY_STAGE[stage] || UNAVAILABLE_METHODS_BY_STAGE.initial).includes(methodId);
+
 // ServEase logo shown on the receipt header. Point this at your logo file.
 const RECEIPT_LOGO = require('../assets/logo_servease.png');
 
@@ -363,6 +372,16 @@ const Payment = ({ navigation, route }) => {
                     );
                 })}
 
+                {isPaymentMethodUnavailable(paymentStage, selectedMethod) ? (
+                    <Text
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                        style={styles.unavailableNotice}
+                    >
+                        This payment method is unavailable right now
+                    </Text>
+                ) : null}
+
                 <TouchableOpacity
                     style={[styles.continueButton, (isPaying || waitingForCheckout) && { opacity: 0.6 }]}
                     onPress={handleContinue}
@@ -492,6 +511,11 @@ const styles = StyleSheet.create({
     methodLabel: {
         fontSize: 14,
         color: '#333333',
+    },
+    unavailableNotice: {
+        color: '#B91C1C',
+        fontSize: 13,
+        lineHeight: 18,
     },
     continueButton: {
         alignSelf: 'flex-end',
