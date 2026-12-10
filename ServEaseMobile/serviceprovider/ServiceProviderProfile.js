@@ -132,18 +132,9 @@ export default function ServiceProviderProfile({ navigation }) {
 
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          {profile.avatarUrl
-            ? <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
-            : <View style={styles.avatar} />}
-          <TouchableOpacity
-            style={styles.avatarEdit}
-            onPress={() => navigation.navigate('ServiceProviderEditProfile')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Image source={ICONS.edit} style={styles.avatarEditIcon} />
-          </TouchableOpacity>
-        </View>
+        {profile.avatarUrl
+          ? <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
+          : <View style={styles.avatar} />}
         <View style={styles.headerText}>
           <Text style={styles.name}>{profile.name}</Text>
           {!!profile.title && <Text style={styles.specialty}>{profile.title}</Text>}
@@ -235,11 +226,6 @@ const styles = StyleSheet.create({
 
   header: { flexDirection: 'row', alignItems: 'center', marginTop: 22 },
   avatar: { width: 71, height: 71, borderRadius: 36, backgroundColor: '#D9D9D9' },
-  avatarEdit: {
-    position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10,
-    backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
-  },
-  avatarEditIcon: { width: 14, height: 14, resizeMode: 'contain' },
   headerText: { flex: 1, marginLeft: 16 },
   name: { fontFamily: FONTS.sfProBold, fontSize: 16, lineHeight: 19, color: '#484040' },
   specialty: { fontFamily: FONTS.sfProItalic, fontStyle: 'italic', fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 2 },
