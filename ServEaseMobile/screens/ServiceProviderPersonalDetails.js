@@ -3,8 +3,6 @@ import { View, Image, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 
-// Field definitions drive the form so inputs stay data-driven and easy to
-// map to the backend payload once the signup API is integrated.
 const INPUT_FIELDS = [
     { key: 'firstName', label: 'FIRST NAME', placeholder: 'Juan', autoCapitalize: 'words' },
     { key: 'middleName', label: 'MIDDLE NAME (OPTIONAL)', placeholder: 'Batumbakal', autoCapitalize: 'words' },
@@ -35,7 +33,6 @@ const ServiceProviderPersonalDetails = ({ navigation }) => {
     };
 
     const handleNext = () => {
-        // TODO: validate personal details before moving to the next step
         navigation.navigate('ServiceProviderServiceCategory', { personalDetails: form });
     };
 

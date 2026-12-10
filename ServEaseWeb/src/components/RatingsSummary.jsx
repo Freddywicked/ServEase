@@ -2,11 +2,6 @@ import starIcon from '../assets/icon_star.png';
 
 const STARS = [5, 4, 3, 2, 1];
 
-// Builds { 5: n, 4: n, 3: n, 2: n, 1: n } from the provider details returned by
-// GET /api/providers/:id (api.getServiceProviderDetails).
-// Preferred: the backend sends the breakdown as `ratingBreakdown` (also accepted:
-// `ratingDistribution` / `ratingCounts`), either as { "5": 19, "4": 4, ... } or as
-// [{ stars: 5, count: 19 }, ...]. If it is missing, the counts are derived from `reviews`.
 export function buildRatingCounts(provider) {
   const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   const raw = provider?.ratingBreakdown ?? provider?.ratingDistribution ?? provider?.ratingCounts ?? null;
@@ -31,8 +26,6 @@ export function buildRatingCounts(provider) {
   return counts;
 }
 
-// Ratings container: average + review count on the left, 5 -> 1 star bars on the right.
-// Used by ServiceProviderProfile.jsx and ProviderReviews.jsx.
 export default function RatingSummary({ rating = 0, reviewCount = 0, counts }) {
   const safeCounts = counts || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   const total = STARS.reduce((sum, star) => sum + (safeCounts[star] || 0), 0);

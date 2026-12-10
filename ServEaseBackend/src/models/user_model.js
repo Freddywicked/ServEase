@@ -1,12 +1,6 @@
 const { supabase } = require('../config/supabase');
 const { unwrap } = require('../utils/db');
 const { getUserPhotoUrl } = require('../utils/storage');
-
-// The users table's primary key is user_id (see migrations/001_align_schema_with_erd.sql).
-// Only select `password_hash` when you must check it (login). Never send it to the client.
-// prefers_home_service / search_radius_km are the customer's saved defaults (migrations/radius_preferences.sql).
-// photo_url is the private storage path of the profile photo (migrations/009) — never send
-// it raw; use withPhotoUrl() to turn it into a signed, display-ready photoUrl first.
 const PUBLIC_FIELDS =
   'user_id, name, username, email, phone_number, role, address, birthdate, gender, active_mode, prefers_home_service, search_radius_km, photo_url';
 
@@ -63,9 +57,6 @@ const setActiveMode = async (id, mode) =>
     await supabase.from('users').update({ active_mode: mode }).eq('user_id', id).select(PUBLIC_FIELDS).single()
   );
 
-// Customer defaults: "Home Service" preference and provider search radius (km).
-// Pass only the fields being changed. The caller validates (radius 5-100, boolean preference);
-// the CHECK constraint on users.search_radius_km is the last line of defence (db.js turns it into a 400).
 const updatePreferences = async (id, { prefersHomeService, searchRadiusKm }) => {
   const changes = {};
   if (prefersHomeService !== undefined) changes.prefers_home_service = prefersHomeService;
@@ -75,9 +66,6 @@ const updatePreferences = async (id, { prefersHomeService, searchRadiusKm }) => 
   );
 };
 
-// Customer Edit Profile: name + email + home address. Pass only the fields being changed.
-// A duplicate email hits the unique index and db.js turns it into a 409
-// ("Email is already registered").
 const updateProfile = async (id, { name, email, address }) => {
   const changes = {};
   if (name !== undefined) changes.name = name;
@@ -95,9 +83,6 @@ const setPhoto = async (id, path) =>
   );
 
 const toPublic = ({ password, password_hash, ...rest }) => rest;
-
-// Adds a display-ready `photoUrl` (signed, short-lived) and hides the raw storage path.
-// The mobile app reads user.photoUrl (camelCase); the raw path is useless to clients.
 const withPhotoUrl = async (user) => {
   if (!user) return user;
   const { photo_url, ...rest } = toPublic(user);

@@ -3,8 +3,6 @@ import * as api from '../api/client';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/* ───────────────────────── Report a Problem ───────────────────────── */
-
 function WarningIcon({ className = '', color = '#FFDD03' }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -100,11 +98,6 @@ const inputClass =
 const labelClass =
   'mb-[2px] mt-[14px] block font-[SF_Pro,system-ui,sans-serif] text-[15px] font-[590] leading-[26px] text-[#5B5959]';
 
-// Report Form modal. kind = 'system' (Report a System Error) | 'user' (Report a User).
-// On "Send Report" the report is sent to the backend as multipart/form-data:
-//   POST /api/reports  { type: 'system_error' | 'user_report', reporter_role, subject, details,
-//                        reported_user_name (user reports only), images (optional files) }
-// The reporter is taken from the auth token on the server. Admins read these in ReportsAndErrors.jsx.
 function ReportFormModal({ kind, reporterRole, onClose, onSubmitted }) {
   const isUser = kind === 'user';
   const [subject, setSubject] = useState('');
@@ -263,7 +256,6 @@ function ReportFormModal({ kind, reporterRole, onClose, onSubmitted }) {
   );
 }
 
-// Shown after either kind of report was saved.
 function ReportSubmittedModal({ onClose }) {
   return (
     <ModalShell onClose={onClose} maxWidth={500} label="Report Submitted">
@@ -286,11 +278,7 @@ function ReportSubmittedModal({ onClose }) {
   );
 }
 
-// "Report a Problem" button + the whole modal flow (choose type -> form -> submitted).
-// Used by CustomerProfile.jsx and ServiceProviderProfile.jsx; place it wherever the button
-// should appear (wrap it in a div to position it).
 export default function ReportProblem({ reporterRole = 'customer' }) {
-  // null | 'choose' | 'system' | 'user' | 'submitted'
   const [step, setStep] = useState(null);
   const close = () => setStep(null);
 

@@ -37,7 +37,6 @@ const APPLICATION_NOTICES = {
     },
 };
 
-// Formatter to match design: "Category | #SR-0000"
 const formatRequestTitle = (item) => {
     if (!item) return '';
     const category = item.category || item.categoryName || 'Service Request';
@@ -45,8 +44,6 @@ const formatRequestTitle = (item) => {
     return `${category} | #${id}`;
 };
 
-// Problem details come from the backend. Different endpoints / DB columns name the field differently,
-// so check the known names (top-level first, then a nested request object). Nothing is hard-coded.
 const PROBLEM_DETAIL_KEYS = [
     'problemDescription', 'problem_description', 'problemDetails', 'problem_details',
     'issueDescription', 'issue_description', 'description', 'details',
@@ -74,9 +71,6 @@ const getProblemDetails = (item) => {
     return item.aiDiagnosis ? String(formatAiSuggestion(item.aiDiagnosis) || '').trim() : '';
 };
 
-// Active Repair = a repair that is actually underway: the provider quoted, the customer approved AND
-// paid. The backend only sends those, but a request that is still Pending (sent / quoted / unpaid)
-// must never show here, so anything with a non-active status is dropped as a safety net too.
 const ACTIVE_REPAIR_STATUSES = ['approved', 'in progress', 'in_progress', 'ongoing', 'active'];
 const isActiveRepair = (item) => {
     const status = String(item?.status ?? item?.statusLabel ?? '').trim().toLowerCase();
@@ -146,8 +140,6 @@ const CustomerDashboard = ({ navigation }) => {
         }, [loadDashboardData, refreshApplicationStatus, applicationStatus])
     );
 
-    // A foreground push updates the status immediately. The focus handler and pending-status
-    // poll cover system-tray opens and devices where Firebase is not configured.
     useEffect(() => {
         if (!receivedTick) return;
         const notificationType = useNotificationBannerStore.getState().current?.type;

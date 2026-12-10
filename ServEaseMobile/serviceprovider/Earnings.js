@@ -6,14 +6,11 @@ import { getProviderEarnings } from '../api/providerWork_api';
 import { formatPeso, formatShortDate } from '../utils/provider_formatters';
 
 const Earnings = ({ navigation }) => {
-    // Summary and transactions come from GET /provider/earnings
-    // (see api/providerWorkApi.js for the shape). null summary -> cards show '–'.
     const [summary, setSummary] = useState(null);
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
-
     const loadEarnings = useCallback(async () => {
         try {
             const data = await getProviderEarnings();
@@ -21,7 +18,6 @@ const Earnings = ({ navigation }) => {
             setTransactions(data?.transactions ?? []);
             setLoadFailed(false);
         } catch (error) {
-            // Keep the last known figures. A 401 is already handled by api/client.
             setLoadFailed(true);
         }
     }, []);
@@ -39,7 +35,6 @@ const Earnings = ({ navigation }) => {
     };
 
     const handleTransactionPress = (transactionId) => {
-        // TODO: point this to an actual transaction-detail screen once it exists
         navigation.navigate('TransactionDetail', { transactionId });
     };
 

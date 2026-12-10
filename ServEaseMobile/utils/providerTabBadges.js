@@ -1,22 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-// Add these two functions to api/servicerequest_api.js (see the notes in the reply):
-//   getProviderBadgeCounts()      GET  /provider/badge-counts        -> { requests, jobs }
-//   markProviderBadgeSeen(tab)    POST /provider/badge-counts/seen   body { tab: 'requests' | 'jobs' }
 import { getProviderBadgeCounts, markProviderBadgeSeen } from '../api/servicerequest_api';
 import { POLL_INTERVAL_MS } from '../constants/messaging';
 
-/* ============================================================================
- * Unread counters for the service provider's Requests and Jobs tabs.
- *
- * - The numbers come from the backend (polled while the nav bar is visible, and
- *   refreshed whenever the app returns to the foreground).
- * - "Seen" is stored on the backend too, so the badge stays cleared after a restart
- *   and on other devices.
- * - Tapping a tab (or otherwise landing on its screen) clears its badge immediately and
- *   tells the backend; a poll that was already in flight can't bring the badge back.
- * - For instant updates, call refreshProviderBadgeCounts() from the FCM foreground handler.
- * ========================================================================== */
 
 const EMPTY_COUNTS = { requests: 0, jobs: 0 };
 
@@ -47,7 +33,6 @@ export const markProviderTabSeen = async (tab) => {
     try {
         await markProviderBadgeSeen(tab);
     } catch (error) {
-        // Not recorded: the next poll will restore the badge, which is the honest state.
     } finally {
         pendingSeenCalls -= 1;
     }
@@ -65,9 +50,6 @@ export const refreshProviderBadgeCounts = async () => {
     if (startedAt !== localVersion || pendingSeenCalls > 0) return;
 
     const next = { requests: toCount(data?.requests), jobs: toCount(data?.jobs) };
-
-    // The provider is looking at this tab right now, so new items are not "unseen":
-    // keep the badge at 0 and tell that screen to reload itself instead.
     if (viewingTab && next[viewingTab] > 0) {
         const tab = viewingTab;
         next[tab] = 0;

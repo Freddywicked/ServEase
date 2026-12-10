@@ -137,9 +137,6 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  // Asks the backend to email a verification code, then hands the email
-  // forward (router state) to the OTP screen.
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;

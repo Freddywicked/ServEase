@@ -2,8 +2,6 @@ import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 
-// Shared confirmation modal shown after a report is submitted.
-// Used by both ReportUserServiceProvider and ReportSystemErrorServiceProvider.
 const ReportSubmittedModal = ({
     visible,
     onClose,

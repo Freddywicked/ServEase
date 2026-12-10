@@ -1,6 +1,3 @@
-// Password reset API calls (Forgot Password -> OTP -> New Password).
-// Uses the shared request() from client.js, so it gets the same base URL, timeout
-// and error shape (err.message / err.status / err.fieldErrors) as every other call.
 import { request } from './client';
 
 const clean = (email) => email.trim().toLowerCase();

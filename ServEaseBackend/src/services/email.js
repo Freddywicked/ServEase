@@ -1,9 +1,3 @@
-/**
- * Transactional email through Resend (password reset codes).
- * Mirrors services/otp.js: when Resend isn't configured, or outside production if
- * Resend rejects a send, the code is printed in the server terminal so the flow
- * stays testable.
- */
 const { Resend } = require('resend');
 const config = require('../config');
 const ApiError = require('../utils/api_error');
@@ -14,14 +8,10 @@ const getClient = () => {
   return client;
 };
 
-// These messages are deliberate and safe to show in production. ApiError keeps
-// the global error handler from replacing them with "Something went wrong."
 const httpError = (status, message) => new ApiError(status, message);
 
 const sendPasswordResetEmail = async (to, code) => {
   const minutes = config.otp.ttlMinutes;
-
-  // Development only: always print the code so you are never stuck.
   if (config.nodeEnv !== 'production') {
     console.log(`[dev] Password reset code for ${to}: ${code}`);
   }

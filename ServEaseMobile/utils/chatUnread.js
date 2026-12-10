@@ -3,25 +3,10 @@ import { AppState } from 'react-native';
 import { getConversations } from '../api/providerWork_api';
 import { POLL_INTERVAL_MS } from '../constants/messaging';
 
-/**
- * Shared unread-chat store for BOTH roles (GET /conversations is role-aware).
- *
- * The number on the Chat tab = number of conversations that currently have unread
- * messages. Nothing is hard coded: the set of unread thread ids is rebuilt from the
- * backend on every poll, so
- *   - a new message in a NEW thread adds an id  -> the number goes up
- *   - opening an unread thread removes its id   -> the number goes down by one
- *   - opening the Chat tab itself changes nothing
- *
- * The navbar lives outside the navigator, so this is a plain module-level store
- * (no provider needed) that the navbar and the chat screens all share.
- */
 
 const PENDING_READ_TTL_MS = 15000;
 
 let unreadIds = new Set();
-// Threads the user just opened. A poll that was already in flight when the thread was
-// opened could still say "unread"; ignore that until the server confirms it is read.
 const pendingRead = new Map(); // id -> expiry timestamp
 let activeConversationId = null; // thread currently on screen
 const listeners = new Set();

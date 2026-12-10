@@ -1,7 +1,3 @@
--- Radius feature. Safe to run more than once. RUN THIS BEFORE deploying the code that
--- selects the new columns, otherwise every authenticated request fails (users.select).
--- Rename the file to fit your migration numbering (e.g. 010_radius_preferences.sql).
-
 -- Customer defaults: "Home Service" preference + provider search radius (km)
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS prefers_home_service boolean NOT NULL DEFAULT true,

@@ -18,9 +18,6 @@ import Notifications from './Notifications';
 
 const EXPANDED_WIDTH = 229;
 const COLLAPSED_WIDTH = 84;
-
-// Sidebar tabs. To add another admin tab, add one entry here.
-// iconWidth keeps the labels aligned (the document icon is narrower than the others).
 const NAV_ITEMS = [
   {
     to: '/admin/dashboard',
@@ -151,9 +148,6 @@ export default function AdminSidebar({ children, initials }) {
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
   const width = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
 
-  // Collapsed state lives in useSidebarCollapsed, so it survives tab changes (remounts).
-
-  // Close the account dropdown when clicking outside of it or pressing Escape.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onMouseDown = (e) => {
@@ -191,7 +185,7 @@ export default function AdminSidebar({ children, initials }) {
           />
         </div>
 
-        {/* Upper right: notification bell with unread badge, user avatar, name + role, dropdown */}
+        {}
         <div className="mr-4 flex flex-none items-center gap-4 sm:mr-[46px] sm:gap-[33px]">
           <Notifications viewer="admin" />
 

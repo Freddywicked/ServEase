@@ -1,12 +1,3 @@
--- ============================================================================
--- ServEase — additional-payment lifecycle (migration 015)
--- Run AFTER 005_payments_missing_columns.sql. All statements are idempotent.
---
--- Approval and settlement are separate events:
---   deferred_at             customer explicitly chose Pay Later
---   payments.payment_request_id  identifies the request settled by a Pay Now payment
--- ============================================================================
-
 BEGIN;
 
 ALTER TABLE public.payment_requests ADD COLUMN IF NOT EXISTS deferred_at timestamp with time zone;

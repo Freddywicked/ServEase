@@ -8,18 +8,6 @@ import RadiusSlider, {
 } from '../components/RadiusSlider.jsx';
 import iconLogo from '../assets/servease_logo.png';
 
-/* =====================================================================================
-   BACKEND — home repair services dropdown
-   -------------------------------------------------------------------------------------
-   When the applicant ticks "Home repair services", a "Services" dropdown appears. Its
-   choices come from getHomeRepairServices() in api/client.js:
-     GET /api/service-categories/home-repair/services
-     -> [{ "id": 1, "name": "Plumbing" }, ...]  (a plain array of strings also works)
-
-   That endpoint is optional: if it is missing or fails, the screen falls back to
-   FALLBACK_HOME_REPAIR_SERVICES below. Only the service NAMES are sent to the backend
-   when the application is submitted (see VerificationRequirements / client.js).
-   ===================================================================================== */
 const FALLBACK_HOME_REPAIR_SERVICES = [
   'Plumbing',
   'Carpentry',
@@ -40,8 +28,6 @@ const normalizeServices = (data) => {
     .filter((item) => item.name);
 };
 
-// Where the user goes after this step (step 2 of the provider application).
-// Register this route with <VerificationRequirements />.
 const NEXT_STEP_ROUTE = '/serviceprovider/service-category/verification-requirements';
 
 const CATEGORIES = [
@@ -62,8 +48,6 @@ const fieldLabel =
 const textInput =
   'box-border h-[40px] w-full rounded-md border border-[#A6A6A6] bg-white p-2 font-["Roboto",sans-serif] text-[12px] leading-[14px] text-black outline-none placeholder:text-[#A6A6A6] focus:border-[#0255AF]';
 
-// Square selector used for both the category checkboxes and the Yes/No options.
-// Same look as the Figma design: 27px hit area, 19px black outlined square.
 function SelectBox({ type = 'checkbox', name, checked, onChange, label, weight = 'font-semibold' }) {
   return (
     <label className="flex h-[27px] cursor-pointer items-center gap-5">
@@ -174,8 +158,7 @@ function HomeRepairDropdown({ options, selectedIds, loading, onToggle }) {
   );
 }
 
-// Step 1 of 2 of the Service Provider application.
-// Reached from RoleSelection after choosing "Service Provider".
+// Step 1 of 2
 export default function ServiceCategory() {
   const navigate = useNavigate();
 
@@ -201,7 +184,6 @@ export default function ServiceCategory() {
 
   const homeRepairChecked = categories.includes('home-repair');
 
-  // Load the dropdown choices from the backend the first time "Home repair services" is ticked.
   useEffect(() => {
     if (!homeRepairChecked || homeRepairOptions.length > 0) return undefined;
     let cancelled = false;
@@ -227,7 +209,6 @@ export default function ServiceCategory() {
     setCategories((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
-    // Unticking "Home repair services" also clears what was picked in its dropdown.
     if (key === 'home-repair' && homeRepairChecked) setHomeRepairServices([]);
   };
 
@@ -280,8 +261,7 @@ export default function ServiceCategory() {
     }
     setError(null);
 
-    // Step 2 submits these answers with the verification files. The radius is null when
-    // home service is not offered, matching the mobile application payload.
+    // Step 2
     navigate(NEXT_STEP_ROUTE, {
       state: {
         categories,

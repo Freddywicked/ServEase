@@ -7,17 +7,7 @@ const { uploadUserPhoto, getUserPhotoUrl } = require('../utils/storage');
 
 const MODES = ['customer', 'service_provider'];
 
-// Must match the value stored in service_providers.verification_status once an admin approves.
 const VERIFIED = 'verified';
-
-// PATCH /api/users/me — body: any of
-//   { name, email, address,             // account details (customer Edit Profile screen)
-//     activeMode: 'customer' | 'service_provider',
-//     prefersHomeService: boolean,      // customer's default for the Home Service choice
-//     searchRadiusKm: 5-100 }           // customer's default provider search radius
-// One account holds both roles, so activeMode only stores which side of the app the
-// account opens in; it never creates or changes a provider record.
-// Everything is validated before anything is saved, so a bad value changes nothing.
 const updateMe = asyncHandler(async (req, res) => {
   const { name, email, address, activeMode, prefersHomeService, searchRadiusKm } = req.body || {};
   const hasProfile = name !== undefined || email !== undefined || address !== undefined;
@@ -28,8 +18,7 @@ const updateMe = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Send name, email, address, activeMode, prefersHomeService and/or searchRadiusKm');
   }
 
-  // Account details. Per-field messages land in `details`, which the mobile app shows
-  // under the matching input (err.fieldErrors in api/client.js).
+
   const profile = {};
   if (name !== undefined) {
     const trimmed = String(name).trim();
@@ -61,8 +50,6 @@ const updateMe = asyncHandler(async (req, res) => {
   }
   const radiusKm = searchRadiusKm !== undefined ? parseRadiusKm(searchRadiusKm) : undefined;
 
-  // Every provider is also a customer, so switching to 'customer' is always allowed.
-  // Provider mode follows BR-05: only verified providers.
   if (hasMode && activeMode === 'service_provider') {
     const provider = await User.findProvider(req.user.user_id);
     if (!provider) throw new ApiError(403, 'Provider account required');
@@ -80,9 +67,6 @@ const updateMe = asyncHandler(async (req, res) => {
   res.json({ user: await User.withPhotoUrl(user) });
 });
 
-// POST /api/users/me/photo — multipart, field "photo" -> { photoUrl }
-// The file goes to the private profile-photos bucket; users.photo_url keeps the PATH
-// and a short-lived signed URL is minted for the response (same pattern as provider photos).
 const uploadMyPhoto = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'Choose a photo to upload');
   const path = await uploadUserPhoto(req.user.user_id, req.file);

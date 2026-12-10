@@ -41,9 +41,6 @@ const MONTH_NAMES = [
 const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const YEAR_RANGE = 6; // years shown before/after the current year in the year dropdown
 
-// The provider's calendar offers the same time slots as the customer's appointment picker: 9:00 AM to
-// 4:00 PM, one slot per hour (see utils/appointmentSlots.js). The backend can set the hours through
-// `appointmentHours` in GET /api/provider/dashboard.
 
 function toDateKey(date) {
   const y = date.getFullYear();
@@ -52,8 +49,6 @@ function toDateKey(date) {
   return `${y}-${m}-${d}`;
 }
 
-// Builds a 6-row Sun–Sat grid for the given month, including the trailing/leading days
-// from the adjacent months (shown muted, matching the Figma calendar).
 function buildMonthGrid(year, month) {
   const firstOfMonth = new Date(year, month, 1);
   const startOffset = firstOfMonth.getDay();
@@ -181,14 +176,6 @@ function EarningsFigure({ amount, label }) {
   );
 }
 
-// Calendar / availability modal opened from "Manage your Calendar" (Figma: Manage Calendar).
-// The provider picks a date, optionally one or more time slots on it, and presses
-//   - "Mark as Available"   (green) or
-//   - "Mark as Unavailable" (red).
-// With no time picked the action applies to the whole day. Customers only see (and can only book)
-// providers who are available on the day and time of their request, so this is what feeds that check.
-// Saved slot by slot with PUT /api/providers/availability { date, slot, status: 'available' | 'unavailable' };
-// every slot status comes from the backend per date — nothing about availability is hard-coded here.
 function CalendarModal({ hours, onClose }) {
   const today = useMemo(() => new Date(), []);
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -203,9 +190,6 @@ function CalendarModal({ hours, onClose }) {
     [hours.startMinutes, hours.endMinutes, hours.stepMinutes]
   );
 
-  // The provider's saved availability from the backend (GET /api/providers/availability), keyed
-  // by date, then by time slot: { '2026-09-09': { '10:00 AM': 'unavailable' } }. Any date/slot
-  // missing from this map is treated as available. Re-fetched whenever the visible month changes.
   const [availability, setAvailability] = useState({});
   const [savingStatus, setSavingStatus] = useState(null); // 'available' | 'unavailable' while saving
   const [calendarError, setCalendarError] = useState('');
@@ -513,8 +497,6 @@ export default function ServiceProviderDashboard() {
   const [loadError, setLoadError] = useState('');
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [appointmentHours, setAppointmentHours] = useState(FALLBACK_APPOINTMENT_HOURS);
-
-  // GET /api/provider/dashboard — stat cards, pending requests, and active repair.
   const [stats, setStats] = useState(null); // { activeJobs, thisMonth, rating }
   const [pendingRequests, setPendingRequests] = useState([]); // [{ id, title, summary }]
   const [activeRepairs, setActiveRepairs] = useState([]); // [{ id, title, summary }]
@@ -536,9 +518,6 @@ export default function ServiceProviderDashboard() {
       cancelled = true;
     };
   }, [user]);
-
-  // History card: every closed repair and every payment received
-  // (GET /api/provider/history, the same data as the Service Provider History screen).
   const [history, setHistory] = useState([]); // [{ id, title, summary }]
 
   useEffect(() => {
@@ -593,7 +572,6 @@ export default function ServiceProviderDashboard() {
     };
   }, [user]);
 
-  // Load this account's provider application from the backend.
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;

@@ -17,8 +17,6 @@ export const formatShortDate = (isoTimestamp) => {
     return `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()}`;
 };
 
-// "AI suggests capacitor failure (82% confidence)" — built from the same ai_diagnosis the
-// customer saw, so the provider reads the identical diagnosis.
 export const formatAiSuggestion = (aiDiagnosis) =>
     aiDiagnosis?.probableCause
         ? `AI suggests ${aiDiagnosis.probableCause.toLowerCase()} (${aiDiagnosis.confidence}% confidence)`

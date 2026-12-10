@@ -14,8 +14,6 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CustomerEditProfile = ({ navigation }) => {
     const { user, refreshUser } = useAuth();
-
-    // Saved values as last returned by the backend (used to detect changes).
     const [saved, setSaved] = useState({
         name: user?.name || '',
         email: user?.email || '',
@@ -30,7 +28,6 @@ const CustomerEditProfile = ({ navigation }) => {
     const [photoModalVisible, setPhotoModalVisible] = useState(false);
     const [error, setError] = useState('');
 
-    // Load the latest profile from the backend so the fields always show database values.
     useEffect(() => {
         let active = true;
         (async () => {
@@ -106,7 +103,6 @@ const CustomerEditProfile = ({ navigation }) => {
         try {
             if (Object.keys(fields).length) await updateMyProfile(fields);
             if (newPhoto) await uploadMyPhoto(newPhoto.uri, newPhoto.fileName, newPhoto.type);
-            // Pull the saved data back into auth_context so CustomerProfile shows it.
             await refreshUser();
             navigation.goBack();
         } catch (e) {

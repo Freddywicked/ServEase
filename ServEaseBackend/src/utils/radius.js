@@ -1,8 +1,5 @@
 const ApiError = require('./api_error');
-
-// One range for every radius in the app (customer search radius AND provider home-service
-// range). Keep in step with MIN/MAX_RADIUS_KM in the mobile app's components/RadiusSlider.js
-// and with the CHECK constraints in migrations/radius_preferences.sql.
+// One range for every radius in the app.
 const MIN_RADIUS_KM = 5;
 const MAX_RADIUS_KM = 100;
 const DEFAULT_PROVIDER_RADIUS_KM = 10;
@@ -17,8 +14,6 @@ const parseRadiusKm = (value) => {
   return Math.round(n);
 };
 
-// Lenient: for a SEARCH query param. A missing/invalid value uses the fallback, and
-// an out-of-range value is clamped, so a search never fails because of the radius.
 const clampRadiusKm = (value, fallback = DEFAULT_CUSTOMER_RADIUS_KM) => {
   const n = Number(value);
   if (value === undefined || value === null || value === '' || !Number.isFinite(n)) return fallback;

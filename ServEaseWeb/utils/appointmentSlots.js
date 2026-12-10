@@ -1,11 +1,3 @@
-// Appointment time slots, shared by the customer's "Preferred Appointment" calendar
-// (CreateServiceRequest.jsx) and the provider's "Manage your Calendar" (ServiceProviderDashboard.jsx),
-// so both always offer exactly the same times: 9:00 AM to 4:00 PM, one slot per hour.
-//
-// The booking hours can come from the backend as
-//   appointmentHours: { start: '9:00 AM', end: '4:00 PM', stepMinutes: 60 }
-// (GET /service-requests/options and GET /provider/dashboard); this fallback is used when it doesn't.
-
 export const FALLBACK_APPOINTMENT_HOURS = { startMinutes: 9 * 60, endMinutes: 16 * 60, stepMinutes: 60 };
 
 // "9:00 AM" / "09:00 AM" / "4:00 PM" -> minutes since midnight (null when it can't be read).

@@ -1,4 +1,3 @@
-// components/OnboardingSlide.js  - renders ONE slide; use as renderItem in OnboardingTutorial's FlatList
 import React from 'react';
 import { View, Text, Image, StyleSheet, useWindowDimensions } from 'react-native';
 

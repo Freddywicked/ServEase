@@ -1,14 +1,3 @@
-// api/report_api.js
-// Submits "Report a Problem" tickets to the backend so they appear on the Admin side.
-//
-// BACKEND CONTRACT (see notes in the reply):
-//   POST /reports   (multipart/form-data, authenticated)
-//     fields : type ('system_error' | 'user_report'), subject, details,
-//              reporter_role ('customer' | 'service_provider'),
-//              reported_user_name (user reports),
-//              reported_user_id (optional), service_request_id (optional)
-//     files  : images (0-4), video (0-1)
-//
 import { request } from './client';
 
 // Values the backend/Admin side filters on. Must match the backend enum.

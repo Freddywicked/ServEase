@@ -5,24 +5,6 @@ import UserAvatar from '../components/UserAvatar.jsx';
 import * as api from '../api/client';
 import { useAuth } from '../context/auth_context';
 
-/*
- * Service Provider - Edit Profile  (route: /serviceprovider/profile/edit)
- *
- * Nothing on this screen is hard-coded. Every value comes from the backend and every change is
- * saved back to it (provider_routes.js / provider_controllers.js):
- *
- *   LOAD  api.getMyProviderProfile()  GET   /api/providers/me/profile
- *           -> { fullName, photoUrl, account: { email, address },
- *                other: { availabilityDays: ['Mon', ...], availabilityHours: '9:00 AM - 5:00 PM',
- *                         companyName, companyAddress } }
- *   SAVE  api.updateMyProviderProfile(changes)  PATCH /api/providers/me/profile
- *           body: any of { email, address, availabilityDays, availabilityHours,
- *                          companyName, companyAddress }  (only changed fields are sent)
- *         api.uploadProviderPhoto(file)         POST  /api/providers/me/photo  (multipart "photo")
- *
- * The only constants below are UI options (weekday names, AM/PM), not user data.
- */
-
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const PERIODS = ['AM', 'PM'];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -30,7 +12,6 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 // The backend stores days as 'Mon'..'Sun'; the dropdown shows full names.
 const toBackendDay = (day) => day.slice(0, 3);
 
-// ── Availability helpers ──────────────────────────────────────────────────
 
 const sortDays = (days) => WEEKDAYS.filter((day) => days.includes(day));
 
@@ -81,8 +62,6 @@ const parseDays = (value) => {
 };
 
 const TIME_PATTERN = /^(\d{1,2}):(\d{2})$/;
-
-// '8:05' -> { hour: 8, minute: 5 } when it is a valid 12-hour clock time, otherwise null.
 const parseClock = (text) => {
   const match = TIME_PATTERN.exec(String(text).trim());
   if (!match) return null;
@@ -109,7 +88,6 @@ const formatClock = (text, period) => {
   return clock ? `${clock.hour}:${String(clock.minute).padStart(2, '0')} ${period}` : '';
 };
 
-// Backend availability: { availabilityDays: ['Mon', ...] | null, availabilityHours: '9:00 AM - 5:00 PM' | null }
 const parseAvailability = (other) => {
   const result = { days: parseDays(other?.availabilityDays), startTime: '', startPeriod: 'AM', endTime: '', endPeriod: 'PM' };
   const match = /(\d{1,2}:\d{2})\s*(AM|PM)\s*[-–—]\s*(\d{1,2}:\d{2})\s*(AM|PM)/i.exec(String(other?.availabilityHours || ''));
@@ -134,7 +112,6 @@ const formatTimeInput = (raw) => {
   return cleaned.length > 2 ? `${cleaned.slice(0, 2)}:${cleaned.slice(2, 4)}` : cleaned;
 };
 
-// ── Small UI pieces ───────────────────────────────────────────────────────
 
 const INPUT_CLASS =
   "box-border h-[40px] w-full rounded-[8px] border border-[#818080] bg-white px-[9px] font-['SF_Pro',system-ui,sans-serif] text-[15px] leading-[170%] text-[#6F6F6F] placeholder:text-[#9B9797] focus:border-[#005FCA] focus:outline-none";
@@ -239,7 +216,6 @@ function Dropdown({ id, options, value, onChange, placeholder, display, multiple
   );
 }
 
-// ── Screen ────────────────────────────────────────────────────────────────
 
 export default function ServiceProviderEditProfile() {
   const { user, loading, setUser } = useAuth();
@@ -316,10 +292,8 @@ export default function ServiceProviderEditProfile() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasUser]);
-
-  // Free the temporary preview URL.
+  
   useEffect(
     () => () => {
       if (photoPreview) URL.revokeObjectURL(photoPreview);

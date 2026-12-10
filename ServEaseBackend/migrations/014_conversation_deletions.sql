@@ -1,12 +1,3 @@
--- ============================================================================
--- ServEase - per-user conversation deletion (migration 014)
--- Run after 002_core_workflow_tables.sql in the Supabase SQL editor.
---
--- Deleting a conversation hides messages at or before deleted_at for one user.
--- The other participant keeps the complete history. Messages sent afterwards
--- are visible normally and make the conversation reappear for the deleting user.
--- ============================================================================
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.conversation_deletions (

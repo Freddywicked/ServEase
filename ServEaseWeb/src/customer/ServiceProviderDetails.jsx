@@ -13,10 +13,6 @@ import {
 // 2.5 -> "2.5 km away" (empty when the backend sends no distance)
 const formatDistance = (km) =>
   km != null && km !== '' && !Number.isNaN(Number(km)) ? `${Number(km).toFixed(1)} km away` : '';
-
-// The provider's location comes from the provider's own account (stored by the backend).
-// It may arrive ready-made (locationName / address / location) or as separate parts
-// (street, barangay, city, ...). Whatever arrives is shown; nothing is invented here.
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const resolveLocation = (p = {}) => {
   const direct = [
@@ -37,9 +33,6 @@ const resolveLocation = (p = {}) => {
     .join(', ');
 };
 
-// Live data: GET /api/service-providers/:id -> { provider }. The backend already
-// computes the rating summary, the positive-feedback percentage, the AI summary
-// tags, and masks the reviewer names. Mapped here onto the shape the JSX uses.
 const toProviderView = (p) => ({
   id: p.id,
   name: p.name,
@@ -90,11 +83,7 @@ const CTA_CLASS =
 
 export default function ServiceProviderDetails() {
   const navigate = useNavigate();
-
-  // The provider id comes from the route set up by FindServiceProvider.jsx, e.g.
-  // <Route path="/customer/providers/:providerId" element={<ServiceProviderDetails />} />
   const { providerId } = useParams();
-
   const [provider, setProvider] = useState(null);
   const [status, setStatus] = useState('loading'); // 'loading' | 'done' | 'error'
   const [busy, setBusy] = useState(false);
@@ -117,13 +106,10 @@ export default function ServiceProviderDetails() {
     };
   }, [providerId]);
 
-  // If a draft request is in progress (the customer came from the create-request
-  // flow), submit it to this provider; otherwise start a new request first.
   const handleChoose = async () => {
     if (busy || !provider.available) return;
     const draftId = getDraftRequestId();
     if (!draftId) {
-      // Carry the backend provider identity and categories through every request step.
       clearDraftRequestId();
       setDraftProvider(provider);
       navigate('/customer/requests/new');

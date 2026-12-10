@@ -26,18 +26,7 @@ const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } :
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB per photo (keep in sync with the backend limit)
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB per video
 
-const isVideoAsset = (asset) => String(asset?.type || '').startsWith('video/');
-
-/* ============================================================================
- * JobUpdateStatus (Service Provider) — "Update Status"
- * ----------------------------------------------------------------------------
- * The stage list depends on the request: shop-based requests go Assessing -> Repairing ->
- * Quality Checking -> Completed, home-based ones Preparing -> Service Provider is on the way ->
- * Arrived at the Customer's location -> Completed. The backend decides
- * (GET /provider/jobs/:id -> job.stageOptions); this screen only displays what it is given.
- * Pushing the update (PATCH /provider/jobs/:id/status) shows it on the customer's Track and
- * RepairDetails screens, together with the notes and any optional mix of up to 5 photos / videos.
- * ========================================================================== */
+const isVideoAsset = (asset) => String(asset?.type || '').starts
 const JobUpdateStatus = ({ navigation, route }) => {
     const jobId = route?.params?.jobId;
 
@@ -102,7 +91,6 @@ const JobUpdateStatus = ({ navigation, route }) => {
                 selectionLimit: MAX_UPDATE_ATTACHMENTS - media.length,
                 restrictMimeTypes: ['image/*', 'video/*'],
                 videoQuality: 'medium',
-                // Keep ordinary phone photos comfortably below the backend's 5 MB image limit.
                 quality: 0.8,
                 maxWidth: 1600,
                 maxHeight: 1600,

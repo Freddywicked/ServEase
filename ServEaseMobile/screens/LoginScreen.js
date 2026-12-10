@@ -18,7 +18,7 @@ import { signInWithGoogle } from '../utils/googleSignIn';
 import { useAuth, homeRouteFor } from '../context/auth_context';
 
 const INITIAL_CREDENTIALS = {
-    email: '', // email or username; the backend accepts both
+    email: '',
     password: '',
 };
 
@@ -60,15 +60,10 @@ const LoginScreen = ({ navigation }) => {
             setProvider(provider);
 
             try {
-                // An account exists on this device, so the splash can skip Get Started.
                 await AsyncStorage.setItem(ACCOUNT_CREATED_KEY, 'true');
             } catch (storageError) {
                 // Non-fatal.
             }
-
-            // New accounts go straight to the customer dashboard after OTP; this is the
-            // sign-in path for returning users. Restore the last selected role, while
-            // still requiring a verified provider account for provider mode.
             navigation.reset({ index: 0, routes: [{ name: homeRouteFor(user, provider) }] });
         } catch (err) {
             if (err.status === 401) {
@@ -80,16 +75,12 @@ const LoginScreen = ({ navigation }) => {
             }
             setSubmitting(false);
         }
-        // On success the screen is replaced, so submitting stays true to block double taps.
     };
 
     const handleForgotPassword = () => {
         navigation.navigate('ForgotPassword');
     };
 
-    // Google sign-in: the SDK returns Google's ID token, utils/googleSignIn.js
-    // swaps it for a ServEase session (POST /api/auth/google). Only accounts that
-    // still lack a verified phone number continue to CompleteProfile (BR-01).
     const handleGoogleSignIn = async () => {
         if (submitting) return;
         Keyboard.dismiss();
@@ -101,10 +92,8 @@ const LoginScreen = ({ navigation }) => {
             setProvider(provider);
 
             try {
-                // An account exists on this device, so the splash can skip Get Started.
                 await AsyncStorage.setItem(ACCOUNT_CREATED_KEY, 'true');
             } catch (storageError) {
-                // Non-fatal.
             }
 
             navigation.reset({
@@ -112,13 +101,11 @@ const LoginScreen = ({ navigation }) => {
                 routes: [{ name: needsPhone ? 'CompleteProfile' : homeRouteFor(user, provider) }],
             });
         } catch (err) {
-            // Dismissing the account picker is a no-op, not an error.
             if (!err.cancelled) {
                 setErrors({ general: err.message || 'Google sign-in failed. Please try again.' });
             }
             setSubmitting(false);
         }
-        // On success the screen is replaced, so submitting stays true to block double taps.
     };
 
     const handleSignUp = () => {

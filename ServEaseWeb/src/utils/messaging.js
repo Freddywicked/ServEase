@@ -1,5 +1,3 @@
-// Message ownership must follow the authenticated account, not the viewer's current role.
-// The role fallback keeps older API responses working while senderId is being rolled out.
 export const isMessageFromMe = (message, currentUserId, viewer) => {
   if (currentUserId && message?.senderId) return message.senderId === currentUserId;
   return message?.sender === viewer;
@@ -38,8 +36,6 @@ export const toConversation = (conversation, currentUserId, viewer) => ({
     : [],
 });
 
-// Inbox responses contain only the latest-message preview. Never replace the active
-// thread's loaded history with that preview when the inbox polling request completes.
 export const mergeConversationPreviews = (previous, incoming, activeChatId) => {
   const previousById = new Map(previous.map((conversation) => [conversation.id, conversation]));
   const merged = incoming.map((conversation) => {

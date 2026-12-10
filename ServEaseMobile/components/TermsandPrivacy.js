@@ -5,18 +5,9 @@ import {
 } from 'react-native';
 import { TERMS_BLOCKS } from './TermsContent';
 
-// Shared by the Sign Up screen and the Service Provider Verification screen. The Figma frame is
-// 402 x 1026 (see the "Sign Up" frame with the terms card). Sizes below are the
-// Figma value times `s`, so the modal keeps the same proportions on any phone. Same picture as
-// Figma: the calling screen under a 50% white wash, the logo ABOVE the card, and a white card that
-// floats over the middle of the form (soft border + shadow, so it reads as lifted instead of
-// blending into the page) with the title, text and Done button inside it. The rest of the screen
-// stays visible below the card. Flexbox lays the card out, so the
-// logo, title, text and Done button can never overlap.
 const DESIGN_W = 402;
 const DESIGN_H = 1026;
 
-// ---- One block of the terms text ----
 const TermsBlock = ({ block }) => {
     switch (block.type) {
         case 'gap':

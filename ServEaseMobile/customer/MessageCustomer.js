@@ -2,16 +2,12 @@ import React, { useState, useCallback } from 'react';
 import { View, Image, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, RefreshControl, Alert, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-// Same backend endpoints the provider's Messages screen uses — GET /conversations
-// is role-aware, so a customer gets their threads with service providers here.
 import { getConversations, deleteConversation } from '../api/providerWork_api';
 import { COLORS } from '../constants/theme';
 import { openConversation, syncUnreadFromConversations } from '../utils/chatUnread';
 import { POLL_INTERVAL_MS, ROUTES, TEXT } from '../constants/messaging';
 
 const MessageCustomer = ({ navigation }) => {
-    // Conversation shape (GET /conversations): { id ('SR-0007'), name, avatarUrl,
-    // lastMessage, hasUnread, jobTitle, isOnline }.
     const [conversations, setConversations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -22,21 +18,15 @@ const MessageCustomer = ({ navigation }) => {
             const data = await getConversations();
             const list = data?.conversations ?? [];
             setConversations(list);
-            syncUnreadFromConversations(list); // keeps the navbar number in step with the list
             setLoadFailed(false);
         } catch (error) {
-            // Keep the last known list. A 401 is already handled by api/client.
             setLoadFailed(true);
         }
     }, []);
 
-    // Reload on focus and pull-to-refresh, so a provider's reply (and the unread
-    // dot clearing after reading a thread) shows up without restarting the app.
     useFocusEffect(
         useCallback(() => {
             loadConversations().finally(() => setLoading(false));
-            // Keep polling while the list is on screen so new messages and unread dots
-            // arrive in real time.
             const timer = setInterval(loadConversations, POLL_INTERVAL_MS);
             return () => clearInterval(timer);
         }, [loadConversations]),

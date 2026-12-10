@@ -14,10 +14,6 @@ import LinearGradient from 'react-native-linear-gradient';
 import { requestPhoneOtp, verifyPhoneOtp } from '../api/client';
 import { useAuth, homeRouteFor } from '../context/auth_context';
 
-// Shown right after a FIRST-TIME Google sign-in: Google provides no phone number,
-// but ServEase requires one verified number per account (BR-01). Step 1 texts an
-// OTP to the entered PH mobile number (POST /auth/phone/request-otp); step 2
-// verifies it and attaches the number to the account (POST /auth/phone/verify).
 const PHONE_RE = /^(09|\+639)\d{9}$/;
 const GRADIENT = ['#0255AF', '#04A5A5'];
 
@@ -30,23 +26,14 @@ const CompleteProfileScreen = ({ navigation }) => {
     const [submitting, setSubmitting] = useState(false);
 
     const normalizedPhone = phone.trim().replace(/[\s-]/g, '');
-
-    // Bail out of phone setup. signOut() clears BOTH the saved ServEase token
-    // (loginWithGoogle stores it before needsPhone is known) and the cached Google
-    // account, so the next tap on "Continue with Google" shows the account picker
-    // instead of silently re-using the same account and looping straight back here.
     const handleUseDifferentAccount = useCallback(async () => {
         try {
             await signOut();
         } catch {
-            // Best-effort: leave the screen even if sign-out itself fails.
         }
         navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }, [signOut, navigation]);
 
-    // This screen is reached via navigation.reset, so Android Back would otherwise
-    // just exit the app and leave the half-authenticated session behind. Make it
-    // behave exactly like the "use a different account" link.
     useEffect(() => {
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
             handleUseDifferentAccount();
@@ -85,14 +72,12 @@ const CompleteProfileScreen = ({ navigation }) => {
         try {
             const data = await verifyPhoneOtp(normalizedPhone, code);
             if (data?.user) setUser(data.user);
-            // Refresh so provider status is current, then land on the right dashboard.
             const fresh = await refreshUser();
             navigation.reset({ index: 0, routes: [{ name: homeRouteFor(fresh.user, fresh.provider) }] });
         } catch (err) {
             setError(err.message || 'Verification failed. Please try again.');
             setSubmitting(false);
         }
-        // On success the screen is replaced, so submitting stays true to block double taps.
     };
 
     return (

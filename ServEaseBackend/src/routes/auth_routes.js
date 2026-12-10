@@ -2,10 +2,6 @@ const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const auth = require('../controllers/auth_controllers');
 const { authenticate } = require('../middleware/auth');
-
-// Brute-force and SMS-credit protection: 30 attempts per IP per 15 minutes across
-// the credential/OTP endpoints. The error shape ({ message }) matches what both
-// clients already read from failed requests.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,

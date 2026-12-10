@@ -13,29 +13,6 @@ import { getProviderServiceRequests, getServiceCategories, sendQuote } from '../
 import lightningIcon from '../assets/icon_lightning.png';
 import pinIcon from '../assets/icon_pinloc.png';
 
-// The list comes from the backend: GET /api/providers/requests -> { requests: [...] }.
-// A request shows up here as soon as a customer submits it to this provider
-// (RecommendServiceProvider.jsx -> POST /api/service-requests/:id/submit).
-//
-// Shape of one request:
-// {
-//   id: 'SR-0000',                  // request number shown as "Request #SR-0000"
-//   customerName: 'Dominic Alcantara',
-//   createdAt: '2026-06-27',        // ISO date, shown as "Jun 27"
-//   category: 'IT-Related Devices', // the request's service category (Categories dropdown)
-//   aiDiagnosis: 'capacitor failure' | null,   // null when the customer skipped the AI step
-//   aiConfidence: 82 | null,        // percent
-//   distanceKm: 1.2 | null,         // null until the backend can compute it
-//   status: 'new' | 'quoted' | 'closed',
-//       // new    = waiting on this provider (no quotation sent yet)
-//       // quoted = Pending: quotation sent, or accepted but awaiting the initial payment
-//       // closed = declined by this provider OR the customer declined the quotation
-//   quote: { labor: 800, parts: 2000 } | null, // present once a quotation was sent
-//   closedBy: 'provider' | 'customer' | null,  // only when status === 'closed'
-//   declinedReason: 'text' | null,             // only when status === 'closed'
-// }
-
-// New requests appear without a page refresh: the list is re-fetched this often.
 const POLL_INTERVAL_MS = 15000;
 
 // Status dropdown. `match` maps the dropdown value to the backend request status.
@@ -175,7 +152,6 @@ function PendingRequestCard({ request }) {
 
       <div className="mt-[18px] flex justify-end px-[34px]">
         <Link
-          // TODO: link to the conversation with this customer, e.g. /serviceprovider/messages/:customerId
           to="/serviceprovider/messages"
           state={{ requestId: request.id }}
           className="box-border flex h-[40px] w-full max-w-[350px] items-center justify-center rounded-[10px] border border-[#B1A8A8] bg-[#FFFDFD] text-[10px] font-bold leading-[17px] text-[#414141] no-underline"

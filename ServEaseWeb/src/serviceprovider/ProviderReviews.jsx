@@ -70,10 +70,6 @@ export default function ProviderReviews() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
 
-  // Same endpoints as the mobile Ratings & Reviews screen:
-  //   GET /api/providers/me/reviews/summary -> { average, total, distribution }
-  //   GET /api/providers/me/reviews?rating=&page=&limit= -> { reviews, has_more }
-  // The summary always covers every review; the list is paged and filtered by the backend.
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;

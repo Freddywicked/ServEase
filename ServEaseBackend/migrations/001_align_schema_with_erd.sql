@@ -1,31 +1,8 @@
--- ============================================================================
--- ServEase — align the live database with the updated ERD
--- Run ONCE in the Supabase SQL editor (Project > SQL Editor > New query > Run).
--- The DROP/ADD statements are idempotent; the RENAME statements are not, so
--- do not run this file twice.
--- ============================================================================
-
 BEGIN;
-
--- ---------------------------------------------------------------------------
--- USER: the ERD names the primary key user_id (was "id").
--- The foreign keys customers.user_id and service_providers.user_id follow the
--- rename automatically. The ERD's "password" attribute stays named
--- password_hash — it stores a bcrypt hash, never a plain password.
--- ---------------------------------------------------------------------------
 ALTER TABLE public.users RENAME COLUMN id TO user_id;
 
 -- ---------------------------------------------------------------------------
--- SERVICE_PROVIDER (ERD): user_id, years_of_experience, company_name,
--- company_address, verification_status, government_id, certification,
--- availability.
--- Drop the pre-normalization leftovers the ERD replaced:
---   service_categories / services_offered -> SERVICE_PROVIDER_SPECIALIZATION rows
---   valid_id_path / selfie_path / supporting_docs_paths
---     -> government_id / profile_photo / certification
--- (profile_photo, applied_at and rejection_reason are kept: the app and the
--- admin dashboard use them; they are operational extras on top of the ERD.)
--- ---------------------------------------------------------------------------
+-- SERVICE_PROVIDER (ERD):
 ALTER TABLE public.service_providers
   DROP COLUMN IF EXISTS service_categories,
   DROP COLUMN IF EXISTS services_offered,
@@ -34,12 +11,7 @@ ALTER TABLE public.service_providers
   DROP COLUMN IF EXISTS supporting_docs_paths;
 
 -- ---------------------------------------------------------------------------
--- SERVICE_PROVIDER_SPECIALIZATION (ERD): specialization_id, provider_id,
--- service_category, specialization_name, offers_home_service.
--- offers_home_service moves here from service_providers; the existing value is
--- copied onto every specialization row of the provider before the old column
--- is dropped.
--- ---------------------------------------------------------------------------
+-- SERVICE_PROVIDER_SPECIALIZATION (ERD):
 ALTER TABLE public.service_provider_specialization
   ADD COLUMN IF NOT EXISTS service_category text,
   ADD COLUMN IF NOT EXISTS offers_home_service boolean NOT NULL DEFAULT false;
@@ -63,15 +35,8 @@ WHERE service_category IS NULL
 ALTER TABLE public.service_providers DROP COLUMN IF EXISTS offers_home_service;
 
 -- ---------------------------------------------------------------------------
--- SERVICE_REQUEST (ERD): request_id, customer_id, provider_id, category,
--- description, ai_diagnosis, longitude, latitude, request_status, time, date.
---   request_date -> date, request_time -> time
---   provider_id becomes nullable: a request is created before any provider is
---   chosen, and provider_id is set when the customer accepts a quotation
---   (ERD: SERVICE_REQUEST "Accepted by" SERVICE_PROVIDER).
---   request_status gains 'Resolved' (customer fixed it with the AI's help)
---   and 'Cancelled'.
--- ---------------------------------------------------------------------------
+-- SERVICE_REQUEST (ERD):
+
 ALTER TABLE public.service_requests RENAME COLUMN request_date TO date;
 ALTER TABLE public.service_requests RENAME COLUMN request_time TO time;
 ALTER TABLE public.service_requests ALTER COLUMN provider_id DROP NOT NULL;
@@ -93,9 +58,7 @@ ALTER TABLE public.service_requests
 
 -- ---------------------------------------------------------------------------
 -- SERVICE_PROVIDER "Receives" / "Accepts" SERVICE_REQUEST (ERD relationship):
--- one request is sent to up to 5 providers and each responds once. The quotes
--- themselves live in QUOTATION (request_id + provider_id), per the ERD.
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS public.service_request_providers (
   request_id uuid NOT NULL,
   provider_id uuid NOT NULL,

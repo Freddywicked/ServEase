@@ -1,5 +1,4 @@
 -- Per-request provider search radius chosen on the web Create Service Request screen.
--- NULL keeps older requests on the server's default radius.
 BEGIN;
 
 ALTER TABLE public.service_requests

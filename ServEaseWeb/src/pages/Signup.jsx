@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import logo from '../assets/servease_logo.png';
 import eyeIcon from '../assets/icon_eye.png';
 import leftBg from '../assets/auth_left_bg.png';
-// Terms text lives in this file (not in the component) and is rendered from it.
 import termsRaw from '../assets/terms_and_conditions.txt?raw';
 import { useAuth } from '../context/auth_context';
 
@@ -289,9 +288,6 @@ const styles = {
 // Vertical gaps between fields, taken from the Figma tops (276, 344, 415, 486, 557, 628, 692, 756).
 const GAP = { email: 13, phone: 16, password: 16, confirm: 16, address: 16, birthdate: 9, gender: 9 };
 
-// Turns the plain-text terms file into display blocks. Nothing is typed in here:
-// text before the first "1." heading = intro paragraphs; "N. Title" lines = headings;
-// lines ending with ":" = plain lines; every other line = a list item.
 function parseTerms(raw) {
   const blocks = [];
   let seenHeading = false;
@@ -348,8 +344,6 @@ export default function Signup() {
       return;
     }
     if (!agreed) return;
-    // The OTP is requested on the next screen (SendOTP), after the user chooses
-    // whether to receive it by SMS or by email.
     navigate('/send-otp', { state: form });
   };
 

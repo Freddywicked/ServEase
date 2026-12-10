@@ -10,23 +10,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { homeRouteFor, useAuth } from '../context/auth_context';
 import OnboardingTutorial from '../components/OnboardingTutorial';
 
-// Storage flag set once the user finishes creating an account (OTP verification).
 export const ACCOUNT_CREATED_KEY = '@servease/accountCreated';
 
-// The splash always stays visible for at least this long. It then follows the
-// restored authentication state: authenticated users go home; only logged-out
-// returning users go to LoginScreen; fresh installs see the onboarding tutorial
-// (customer first), whose Get Started / Skip go to LoginScreen.
 const MIN_SPLASH_DURATION_MS = 3000;
 
 const SplashScreen = ({ navigation }) => {
     const { user, provider, restoring } = useAuth();
     const [showOnboarding, setShowOnboarding] = useState(false);
-    // Preview only: which role's tutorial is on screen. Never saved or sent anywhere.
     const [tutorialRole, setTutorialRole] = useState('customer');
     const fadeAnim = useRef(new Animated.Value(0)).current;
-    // The one-shot bootstrap timer reads the latest auth result without
-    // restarting the minimum splash duration whenever restoration completes.
     const authRef = useRef({ user, provider, restoring });
     authRef.current = { user, provider, restoring };
 
@@ -41,8 +33,6 @@ const SplashScreen = ({ navigation }) => {
             try {
                 accountCreated = (await AsyncStorage.getItem(ACCOUNT_CREATED_KEY)) === 'true';
             } catch (error) {
-                // Storage unavailable: fall back to the first-launch flow so the
-                // user can still move forward manually.
                 accountCreated = false;
             }
 
@@ -58,13 +48,10 @@ const SplashScreen = ({ navigation }) => {
                     return;
                 }
                 if (currentAuth.user) {
-                    // A saved JWT that passed /auth/me is an active login. Never
-                    // represent that session with the logged-out login screen.
                     navigation.replace(homeRouteFor(currentAuth.user, currentAuth.provider));
                 } else if (accountCreated) {
                     navigation.replace('LoginScreen');
                 } else {
-                    // Fresh install: show the onboarding tutorial in place of the splash.
                     setShowOnboarding(true);
                     Animated.timing(fadeAnim, {
                         toValue: 1,
@@ -91,7 +78,7 @@ const SplashScreen = ({ navigation }) => {
         return (
             <Animated.View style={[styles.onboardingWrapper, { opacity: fadeAnim }]}>
                 <OnboardingTutorial
-                    key={tutorialRole} // remount so switching roles restarts at slide 1
+                    key={tutorialRole}
                     role={tutorialRole}
                     onSwitchRole={() => setTutorialRole((r) => (r === 'customer' ? 'provider' : 'customer'))}
                     onFinish={() => navigation.navigate('LoginScreen')}

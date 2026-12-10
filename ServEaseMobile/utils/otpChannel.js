@@ -1,6 +1,3 @@
-// Shared helpers for the "Send OTP" -> "Verify OTP" flow.
-// Everything here is derived from what the user typed on SignupScreen, nothing is hard-coded.
-
 export const OTP_CHANNELS = { SMS: 'sms', EMAIL: 'email' };
 
 export const isValidChannel = (channel) => Object.values(OTP_CHANNELS).includes(channel);

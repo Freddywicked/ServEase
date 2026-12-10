@@ -1,10 +1,3 @@
-// ServiceProviderProfile.js
-// Provider profile, refined to the latest Figma:
-//  - AI Summary Insights (positive feedback % + tags)  <- backend
-//  - NEW Ratings container (summary bars + "View Ratings" -> ProviderReviews) <- backend
-//  - Account Details / Other Details                    <- backend
-//  - Edit Profile / Switch to Customer / Report a problem / Log out
-// No hard-coded data: every value shown comes from the backend.
 import React, { useCallback, useState } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity, ActivityIndicator, Alert,
@@ -16,8 +9,6 @@ import RatingSummary from '../components/RatingSummary';
 import { getMyReviewSummary } from '../api/reviews_api';
 import { fetchMyProviderProfile } from '../api/providerProfile';
 import { setActiveMode } from '../api/client';
-
-// TODO: set these to the font names you linked.
 const FONTS = {
   robotoBold: 'Roboto-Bold',
   quicksandBold: 'Quicksand-Bold',
@@ -130,7 +121,7 @@ export default function ServiceProviderProfile({ navigation }) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.title}>Profile</Text>
 
-      {/* Header */}
+      {}
       <View style={styles.header}>
         {profile.avatarUrl
           ? <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
@@ -144,7 +135,7 @@ export default function ServiceProviderProfile({ navigation }) {
         </View>
       </View>
 
-      {/* AI Summary Insights */}
+      {}
       <View style={styles.insights}>
         <View style={{ flexShrink: 1 }}>
           <Text style={styles.insightsTitle}>AI Summary Insights</Text>
@@ -161,7 +152,7 @@ export default function ServiceProviderProfile({ navigation }) {
         </View>
       </View>
 
-      {/* Ratings container (NEW) */}
+      {}
       <View style={[styles.card, { marginTop: 22 }]}>
         <View style={styles.cardHeaderRow}>
           <Text style={styles.cardTitle}>Ratings</Text>
@@ -177,7 +168,7 @@ export default function ServiceProviderProfile({ navigation }) {
         />
       </View>
 
-      {/* Account Details */}
+      {}
       <View style={[styles.card, { marginTop: 12 }]}>
         <Text style={styles.cardTitle}>Account Details</Text>
         <View style={styles.cols}>
@@ -187,7 +178,7 @@ export default function ServiceProviderProfile({ navigation }) {
         </View>
       </View>
 
-      {/* Other Details */}
+      {}
       <View style={[styles.card, { marginTop: 12 }]}>
         <Text style={styles.cardTitle}>Other Details</Text>
         <View style={styles.cols2}>
@@ -200,7 +191,7 @@ export default function ServiceProviderProfile({ navigation }) {
         </View>
       </View>
 
-      {/* Menu */}
+      {}
       <View style={styles.menu}>
         {menu.map((m) => (
           <TouchableOpacity key={m.key} style={styles.menuItem} onPress={m.onPress} activeOpacity={0.7}>
@@ -219,18 +210,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
   center: { alignItems: 'center', justifyContent: 'center' },
   error: { fontFamily: FONTS.sfPro, fontSize: 12, color: '#484040' },
-  content: { paddingHorizontal: 24, paddingTop: TOP, paddingBottom: 120 }, // room for the navbar
-  // Screen/header title: same font as ServiceProviderEditProfile.js headerTitle
-  // (system font, 26 / bold / #1B2A8C). No fontFamily so fontWeight '700' applies on Android.
+  content: { paddingHorizontal: 24, paddingTop: TOP, paddingBottom: 120 },
   title: { fontSize: 26, fontWeight: '700', color: '#1B2A8C', marginTop: 24 },
-
   header: { flexDirection: 'row', alignItems: 'center', marginTop: 22 },
   avatar: { width: 71, height: 71, borderRadius: 36, backgroundColor: '#D9D9D9' },
   headerText: { flex: 1, marginLeft: 16 },
   name: { fontFamily: FONTS.sfProBold, fontSize: 16, lineHeight: 19, color: '#484040' },
   specialty: { fontFamily: FONTS.sfProItalic, fontStyle: 'italic', fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 2 },
   years: { fontFamily: FONTS.sfPro, fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 2 },
-
   insights: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12 },
   insightsTitle: { fontFamily: FONTS.sfProBold, fontSize: 12, lineHeight: 14, color: '#484040' },
   insightsText: { fontFamily: FONTS.sfPro, fontSize: 12, lineHeight: 14, color: '#484040', marginTop: 4 },
@@ -240,7 +227,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF', justifyContent: 'center', marginLeft: 4,
   },
   tagText: { fontFamily: FONTS.sfPro, fontSize: 9, lineHeight: 11, color: '#484040', textAlign: 'center' },
-
   card: {
     backgroundColor: '#FDFFFF', borderWidth: 1, borderColor: 'rgba(0,0,0,0.46)',
     borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10,

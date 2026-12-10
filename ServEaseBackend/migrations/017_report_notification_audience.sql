@@ -1,6 +1,4 @@
 -- Reporter-specific, role-aware report outcome notifications.
--- Existing NULL audiences remain visible according to the legacy notification-type rules.
--- Run after 016_reports.sql and 004_device_tokens.sql.
 BEGIN;
 
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS audience text;

@@ -12,8 +12,6 @@ import {
   submitServiceRequest,
 } from '../api/client';
 
-// How long the slider must rest before the backend is asked again (same 500 ms as the mobile app),
-// so dragging doesn't fire a request for every step.
 const RADIUS_DEBOUNCE_MS = 500;
 
 // Step progress: four 85px x 9px segments with a 4px gap (Figma). This screen is step 3 of 4.
@@ -40,16 +38,10 @@ function CheckBadgeIcon({ size = 22 }) {
   );
 }
 
-// Live data: GET /api/service-requests/:requestId/providers[?radiusKm=] — verified providers,
-// those matching the draft request's category first (matchesCategory). Each provider carries
-// { id, name, photoUrl, specializations, rating, reviewCount, experience, locationName,
-//   distanceKm, availabilitySchedule, offersHomeServices, verified, available, recommended }.
-// Mapped here onto the shape the cards below render.
 const toProviderCard = (p) => ({
   id: p.id, // the provider's user id — this is what submitServiceRequest expects
   name: p.name,
   category: (p.specializations || [])[0] || '',
-  // photoUrl is a private storage path unless the server signed it (starts with http)
   avatarUrl: typeof p.photoUrl === 'string' && p.photoUrl.startsWith('http') ? p.photoUrl : null,
   verified: Boolean(p.verified),
   available: Boolean(p.available),
@@ -71,15 +63,6 @@ const toProviderCard = (p) => ({
   offersHomeServices: Boolean(p.offersHomeServices),
 });
 
-// A provider is only shown when ALL of these hold. The backend already filters (see recommendedProviders
-// in servicerequest_controllers.js); this is a second safety net so a provider who is out of reach,
-// unavailable on the requested day, or in another line of work is never displayed, even if the backend
-// lets one through. It runs on the server's own numbers (radiusKm comes with the response), so it can
-// never disagree with the backend about the radius.
-//   - available      : false -> busy / marked unavailable on the requested day
-//   - matchesCategory: false -> specialization does not match the request's category
-//   - distanceKm     : farther than the customer's search radius (and, for a HOME request, farther
-//                      than the provider's own home-service range)
 const isEligible = (p, { radiusKm, locationType }) => {
   if (p.available === false) return false;
   if (p.matchesCategory === false) return false;
@@ -106,30 +89,15 @@ const formatSchedule = (schedule) => {
 
 export default function RecommendServiceProvider() {
   const navigate = useNavigate();
-
-  // The draft request created in step 1 (CreateServiceRequest.jsx saved its id).
-  // Opened directly (no draft), this screen makes no sense — start over.
   const requestId = getDraftRequestId();
-
   const [providers, setProviders] = useState([]);
   const [status, setStatus] = useState('loading'); // 'loading' | 'done' | 'error'
   const [selectedProviderId, setSelectedProviderId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [notice, setNotice] = useState('');
-
-  // Ids of every provider already shown on this visit, so "Find another Service
-  // Provider" refreshes the list with providers the customer hasn't seen yet
-  // instead of navigating away (same behaviour as the mobile app).
   const seenIdsRef = useRef(new Set());
-
-  // What the list was filtered by (sent by the backend with the providers): the customer's search
-  // radius, the requested date/time and how many providers were left out and why.
   const [scope, setScope] = useState({ radiusKm: null, schedule: null, hidden: null });
-
-  // ---- Search radius slider (same behaviour as RecommendServiceProvider.js on mobile) ----
-  // Starts at the radius the customer set on the map in CreateServiceRequest (the backend sends it back
-  // as `radiusKm`); null until the first response. The slider can widen or narrow it at any time.
   const [searchRadiusKm, setSearchRadiusKm] = useState(null);
   const [radiusLimits, setRadiusLimits] = useState({
     minKm: FALLBACK_MIN_RADIUS_KM,
@@ -137,7 +105,6 @@ export default function RecommendServiceProvider() {
   });
   const [isWidening, setIsWidening] = useState(false);
   const [radiusMessage, setRadiusMessage] = useState('');
-
   const isMountedRef = useRef(true);
   const radiusKmRef = useRef(null); // the radius the next request should use (null = the draft's saved one)
   const radiusDebounceRef = useRef(null);
@@ -162,8 +129,6 @@ export default function RecommendServiceProvider() {
     isLoadingRef.current = status === 'loading';
   }, [status]);
 
-  // The slider's range comes from the backend (the same limits every endpoint enforces), so web and
-  // mobile can never disagree. If the call fails the 5-100 km fallback matches the backend.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -174,7 +139,6 @@ export default function RecommendServiceProvider() {
           setRadiusLimits({ minKm: range.minKm, maxKm: range.maxKm });
         }
       } catch {
-        /* keep the fallback range */
       }
     })();
     return () => {
@@ -182,8 +146,6 @@ export default function RecommendServiceProvider() {
     };
   }, []);
 
-  // One call to the backend for the ranked list, already narrowed by the same safety net as before.
-  // `radiusOverride` (km) is the slider's value; without it the backend uses the draft's saved radius.
   const fetchRanked = useCallback(
     async (radiusOverride) => {
       const data = await getRecommendedProviders(
@@ -199,11 +161,6 @@ export default function RecommendServiceProvider() {
     [requestId]
   );
 
-  // Always re-fetches from the backend: the ranked list (category match first,
-  // then rating, then distance, with availability for the request's preferred
-  // schedule) is computed server-side for this draft request. With findAnother,
-  // providers already shown are left out; once every provider has been seen the
-  // rotation restarts from the best matches, never a less relevant set.
   const loadProviders = useCallback(
     async ({ findAnother = false } = {}) => {
       if (!requestId) return;
@@ -250,14 +207,8 @@ export default function RecommendServiceProvider() {
     loadProviders();
   }, [loadProviders]);
 
-  // Applies the slider's radius WITHOUT replacing the list (same as mobile):
-  //   1. providers already displayed stay, except any now farther than a smaller radius;
-  //   2. the backend is asked for providers inside the new radius;
-  //   3. the ones that are new are appended, so widening 5 km -> 50 km turns 2 providers into
-  //      2 + every provider found between 5 and 50 km.
   const applyRadius = useCallback(
     async (km) => {
-      // A full search is still running (it may have started with the old radius): just redo it.
       if (isLoadingRef.current) {
         loadProviders();
         return;
@@ -281,14 +232,12 @@ export default function RecommendServiceProvider() {
         merged.forEach((p) => seenIdsRef.current.add(p.id));
 
         setProviders(merged);
-        // Keep the customer's pick if it survived; otherwise fall back to one recommendation.
         setSelectedProviderId((current) =>
           merged.some((p) => p.id === current)
             ? current
             : merged.find((p) => p.recommended)?.id ?? null
         );
         setScope({ radiusKm: radiusKm ?? km, schedule, hidden });
-        // The backend clamps the radius to its allowed range: show the value it really used.
         if (radiusKm && radiusKm !== km) {
           radiusKmRef.current = radiusKm;
           setSearchRadiusKm(radiusKm);
@@ -315,8 +264,6 @@ export default function RecommendServiceProvider() {
     [fetchRanked, loadProviders]
   );
 
-  // Slider: remember the new radius, then merge once the customer pauses (debounced so dragging
-  // doesn't fire a backend request for every step). The backend saves it on the draft request.
   const handleRadiusChange = (km) => {
     radiusKmRef.current = km;
     setSearchRadiusKm(km);
@@ -331,8 +278,6 @@ export default function RecommendServiceProvider() {
     setSelectedProviderId((current) => (current === id ? null : id));
   };
 
-  // Sends the draft request to the one chosen provider (POST /:id/submit); it then
-  // shows up in that provider's Incoming Service Requests list.
   const handleSubmit = async () => {
     if (submitting || status === 'loading' || !selectedProviderId) return;
     if (radiusDebounceRef.current) clearTimeout(radiusDebounceRef.current);
@@ -340,7 +285,6 @@ export default function RecommendServiceProvider() {
     setSubmitError('');
     try {
       await submitServiceRequest(requestId, [selectedProviderId]);
-      // The confirmation screen shows which request went to which provider.
       const selectedProvider = providers.find((p) => p.id === selectedProviderId);
       const sentTo = selectedProvider ? [{ id: selectedProvider.id, name: selectedProvider.name }] : [];
       clearDraftRequestId();
@@ -353,8 +297,6 @@ export default function RecommendServiceProvider() {
     }
   };
 
-  // Stay on this screen and show the next set of providers: re-fetch the ranked
-  // list from the backend, leaving out the ones already shown (see loadProviders).
   const handleFindAnother = () => {
     if (status === 'loading' || submitting) return;
     loadProviders({ findAnother: true });
@@ -534,9 +476,7 @@ export default function RecommendServiceProvider() {
             {status === 'loading' ? 'Finding another service provider…' : 'Find another Service Provider'}
           </button>
 
-          {/* Below "Find another Service Provider". Always visible (providers listed, loading or empty)
-              so the customer can widen the search for more choices. Locked while submitting. Starts at
-              the radius set in CreateServiceRequest. */}
+          {}
           <div className="mt-10 w-full max-w-[520px] border-t border-[#D9D9D9] pt-6">
             <RadiusSlider
               label="Search radius"

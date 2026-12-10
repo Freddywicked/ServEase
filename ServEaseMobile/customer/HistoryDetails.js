@@ -12,9 +12,6 @@ import {
 // Route names from App.js.
 const RECEIPT_ROUTE = 'ReceiptView';
 const RATE_REVIEW_ROUTE = 'Ratings';
-
-// Customer side: everything that happened to one service request, from "Request received"
-// to the last payment. Opened from History.js / the History container on CustomerDashboard.js.
 const HistoryDetails = ({ navigation, route }) => {
     const requestId = route?.params?.requestId ?? route?.params?.id;
     const [details, setDetails] = useState(null);

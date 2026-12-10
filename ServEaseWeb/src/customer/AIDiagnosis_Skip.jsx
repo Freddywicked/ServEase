@@ -23,9 +23,6 @@ function ChoiceButton({ label, onClick, disabled = false }) {
   );
 }
 
-// Step progress bar for the 4-step "Creating Service Request" flow.
-// Keep this identical on every step screen and render it directly BELOW the <h1>.
-// `activeStep` is 1-indexed.
 function StepProgress({ activeStep, totalSteps = 4 }) {
   return (
     <div

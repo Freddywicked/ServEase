@@ -6,10 +6,6 @@ import ReportProblem from '../components/ReportProblem.jsx';
 import { me } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import formIconWhite from '../assets/icon_form_white.png';
-
-// Returns the first non-empty value found under any of the given keys of `source`.
-// The account fields below are read from the logged-in user (useAuth / GET /api/me).
-// If your backend names them differently, only the key lists in this file need to change.
 const pickFirst = (source, keys) => {
   for (const key of keys) {
     const value = source?.[key];
@@ -45,9 +41,6 @@ function EditButton({ onClick, className = '' }) {
   );
 }
 
-// Blue banner + white strip with the avatar, name and Edit button.
-// photoUrl is the signed URL from GET /api/auth/me (user.photoUrl); UserAvatar
-// falls back to the initial circle when the account has no photo.
 function ProfileBanner({ name, photoUrl, onEdit }) {
   return (
     <div className="relative">
@@ -85,20 +78,15 @@ function Field({ label, value, left }) {
 export default function CustomerProfile() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-
-  // undefined = still loading, null = this account has no service provider application.
   const [provider, setProvider] = useState(undefined);
   const [account, setAccount] = useState(null); // user fields returned by GET /api/me (may have more than useAuth)
 
-  // Load this account's provider application so "Apply as Service Provider" is only offered to
-  // accounts that have not applied yet.
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
     me()
       .then((data) => {
         if (cancelled) return;
-        // Dev-only: shows exactly which fields the backend returns, to match the key lists above.
         if (import.meta.env.DEV) console.debug('[profile] GET /api/me ->', data);
         setAccount(data.user || null);
         setProvider(data.provider || null);
@@ -128,7 +116,6 @@ export default function CustomerProfile() {
   };
 
   const handleApply = () => {
-    // Route: service provider application (adjust if the route differs, e.g. '/role-selection').
     navigate('/serviceprovider/service-category');
   };
 

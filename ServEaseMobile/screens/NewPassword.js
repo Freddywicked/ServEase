@@ -6,9 +6,6 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { resetPassword } from '../api/passwordReset';
 
-// The Figma frame is 402 x 874. Positions and box sizes below are the Figma value times `s`,
-// so the screen keeps the same proportions on any phone. Fonts, padding and radii match
-// the Login screen so both screens look consistent.
 const DESIGN_W = 402;
 const DESIGN_H = 874;
 
@@ -127,13 +124,13 @@ const NewPassword = ({ navigation, route }) => {
     return (
         <Pressable style={styles.root} onPress={Keyboard.dismiss}>
             <View style={{ width: px(DESIGN_W), height: px(DESIGN_H), alignSelf: 'center' }}>
-                {/* Logo */}
+                {}
                 <Image
                     source={require('../assets/logo_servease.png')}
                     style={{ position: 'absolute', left: px(102), top: px(51), width: px(198), height: px(198), resizeMode: 'contain' }}
                 />
 
-                {/* Back button (11 x 19) */}
+                {}
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
@@ -145,13 +142,12 @@ const NewPassword = ({ navigation, route }) => {
                     />
                 </TouchableOpacity>
 
-                {/* Title (the Figma frame uses "Forgot Password" here too) */}
+                {}
                 <Text style={[styles.title, { left: px(72), top: px(270), width: px(259) }]}>
                     Forgot Password
                 </Text>
 
-                {/* Fields + errors + button live in ONE column, so errors can never overlap
-                    the fields or the button. */}
+                {}
                 <View style={{ position: 'absolute', left: px(33), top: px(322), width: px(336) }}>
                     {renderPasswordField({
                         key: 'password',

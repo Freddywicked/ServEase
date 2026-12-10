@@ -22,8 +22,6 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const PERIODS = ['AM', 'PM'];
 
-// ---- availability helpers (backend value <-> form state) --------------------
-
 const dayIndex = (s) => DAYS.findIndex((d) => String(s).trim().toLowerCase().startsWith(d.toLowerCase()));
 
 // Accepts an array ['Mon','Tue'] or a string such as "Mon-Fri", "Monday to Friday", "Mon, Wed, Fri".
@@ -52,7 +50,6 @@ const parseDays = (value) => {
     return [...set].sort((a, b) => a - b);
 };
 
-// "Mon–Fri", "Mon, Wed, Fri" ... shown inside the dropdown box.
 const summarizeDays = (idx) => {
     if (!idx.length) return '';
     const runs = [];
@@ -70,7 +67,6 @@ const summarizeDays = (idx) => {
     return runs.join(', ');
 };
 
-// "9:00 AM - 5:00 PM" -> { startTime, startPeriod, endTime, endPeriod }
 const parseHours = (value) => {
     const empty = { startTime: '', startPeriod: 'AM', endTime: '', endPeriod: 'PM' };
     if (!value) return empty;
@@ -106,7 +102,6 @@ const formatTypedTime = (text) => {
     return d.length >= 3 ? `${d.slice(0, d.length - 2)}:${d.slice(-2)}` : d;
 };
 
-// ---- small UI pieces --------------------------------------------------------
 
 const Chevron = () => <View style={styles.chevron} />;
 
@@ -148,7 +143,6 @@ const OptionModal = ({ visible, title, options, selected, multi, onSelect, onClo
     </Modal>
 );
 
-// ---- screen -----------------------------------------------------------------
 
 const ServiceProviderEditProfile = ({ navigation }) => {
     const { refreshUser } = useAuth();
@@ -165,7 +159,6 @@ const ServiceProviderEditProfile = ({ navigation }) => {
     const [endPeriod, setEndPeriod] = useState('PM');
     const [companyName, setCompanyName] = useState('');
     const [companyAddress, setCompanyAddress] = useState('');
-
     const [newPhoto, setNewPhoto] = useState(null); // { uri, fileName, type } picked, not yet uploaded
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -173,7 +166,6 @@ const ServiceProviderEditProfile = ({ navigation }) => {
     const [photoModalVisible, setPhotoModalVisible] = useState(false);
     const [picker, setPicker] = useState(null); // 'days' | 'startPeriod' | 'endPeriod' | null
 
-    // Load the latest provider profile so every field shows database values.
     useEffect(() => {
         let active = true;
         (async () => {
@@ -209,7 +201,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
         return () => { active = false; };
     }, []);
 
-    // ---- photo ----
+    //photo
     const photoOptions = { mediaType: 'photo', quality: 0.7, maxWidth: 800, maxHeight: 800 };
 
     const applyPickerResult = (result) => {
@@ -233,11 +225,11 @@ const ServiceProviderEditProfile = ({ navigation }) => {
         applyPickerResult(await launchCamera({ ...photoOptions, saveToPhotos: false }));
     };
 
-    // ---- days / period pickers ----
+    //days
     const toggleDay = (i) =>
         setSelectedDays((cur) => (cur.includes(i) ? cur.filter((d) => d !== i) : [...cur, i].sort((a, b) => a - b)));
 
-    // ---- save ----
+    //save
     const handleDone = async () => {
         if (!initial) return;
         setError('');
@@ -330,7 +322,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                         </View>
                     </View>
 
-                    {/* Account Details */}
+                    {}
                     <Text style={styles.sectionTitle}>Account Details</Text>
 
                     <Field label="Email Address">
@@ -354,11 +346,11 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                         />
                     </Field>
 
-                    {/* Other Details */}
+                    {}
                     <Text style={[styles.sectionTitle, styles.sectionGap]}>Other Details</Text>
 
                     <Field label="Availability">
-                        {/* Row 1: days */}
+                        {}
                         <TouchableOpacity
                             style={[styles.box, styles.daysBox]}
                             onPress={() => setPicker('days')}
@@ -374,7 +366,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                             <Chevron />
                         </TouchableOpacity>
 
-                        {/* Row 2: [time][AM] — [time][PM] */}
+                        {}
                         <View style={styles.hoursRow}>
                             <TextInput
                                 style={[styles.box, styles.timeBox, styles.boxText]}
@@ -464,7 +456,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                 </ScrollView>
             </KeyboardAvoidingView>
 
-            {/* Days (multi-select) */}
+            {}
             <OptionModal
                 visible={picker === 'days'}
                 title="Available days"
@@ -474,7 +466,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                 onSelect={toggleDay}
                 onClose={() => setPicker(null)}
             />
-            {/* AM / PM */}
+            {}
             <OptionModal
                 visible={picker === 'startPeriod' || picker === 'endPeriod'}
                 title={picker === 'endPeriod' ? 'End time' : 'Start time'}
@@ -488,7 +480,7 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                 onClose={() => setPicker(null)}
             />
 
-            {/* Photo options */}
+            {}
             <Modal
                 visible={photoModalVisible}
                 transparent

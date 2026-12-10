@@ -1,5 +1,4 @@
 -- ServEase customer/provider problem reports and admin resolution workflow.
--- Run after 001_align_schema_with_erd.sql and 002_core_workflow_tables.sql.
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.reports (

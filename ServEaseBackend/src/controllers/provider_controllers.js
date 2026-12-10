@@ -9,8 +9,6 @@ const { DEFAULT_PROVIDER_RADIUS_KM, parseRadiusKm } = require('../utils/radius')
 const { maskReviewerName, summarizeReviews } = require('../utils/review_summary');
 
 const HOME_REPAIR_CATEGORY = 'Home Repair Services';
-
-// multipart/form-data arrives as plain strings, so lists are JSON-encoded by the app.
 const parseList = (value) => {
   try {
     const parsed = JSON.parse(value || '[]');
@@ -26,18 +24,14 @@ const parseBody = (body) => {
   const homeRepairServices = parseList(body.homeRepairServices);
   const otherServices = parseList(body.otherServices);
 
-  // Older app builds sent a single `otherService` string.
   const legacyOther = body.otherService ? String(body.otherService).trim() : '';
   if (legacyOther) otherServices.push(legacyOther);
 
   const yearsOfExperience = Number.isFinite(Number(body.yearsOfExperience)) ? Number(body.yearsOfExperience) : null;
 
-  // The app sends 'yes' / 'no' (also tolerate true / 'true').
   const offersHomeServices = ['yes', 'true', '1'].includes(String(body.offersHomeServices).toLowerCase());
 
-  // How far (km) the provider will travel for home service. Only asked when they offer it.
-  // Older app builds don't send it, so a missing value falls back to the default instead of failing;
-  // a value that IS sent must be 5-100 (parseRadiusKm throws a 400 otherwise).
+  // Home service distance.
   const rawRadius = body.homeServiceRadiusKm;
   const homeServiceRadiusKm = offersHomeServices
     ? rawRadius === undefined || rawRadius === '' || rawRadius === null
@@ -45,7 +39,7 @@ const parseBody = (body) => {
       : parseRadiusKm(rawRadius)
     : null;
 
-  // Work/company details — service_providers.company_name / company_address.
+  // Work/company details.
   const companyName = body.companyName ? String(body.companyName).trim() : '';
   const companyAddress = body.companyAddress ? String(body.companyAddress).trim() : '';
 
@@ -100,9 +94,7 @@ const apply = asyncHandler(async (req, res) => {
   // Home repair services only count when the Home Repair category is selected.
   const homeServices = selectedCategories.includes(HOME_REPAIR_CATEGORY) ? homeRepairServices : [];
 
-  // One SERVICE_PROVIDER_SPECIALIZATION row per selected category/service:
-  // service_category is the parent category, specialization_name the category or
-  // service itself (custom "other" services have no parent category -> null).
+  // One SERVICE_PROVIDER_SPECIALIZATION row per selected category/service.
   const seen = new Set();
   const specializations = [
     ...selectedCategories.map((name) => ({ service_category: name, specialization_name: name })),
@@ -131,19 +123,13 @@ const apply = asyncHandler(async (req, res) => {
   res.status(201).json({ application });
 });
 
-// ===================== OWN PROFILE (mobile Profile / Edit Profile) =====================
-
-// Availability lives in the single text column service_providers.availability, stored as
-// one human-readable line ("Mon, Wed, Fri · 9:00 AM - 5:00 PM"): the web provider cards
-// show it as-is, and the helpers below turn it back into the structured days/hours the
-// mobile edit form needs.
+//Edit Profile.
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const AVAILABILITY_SEP = ' · ';
 const HOURS_RE = /\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[-–—]\s*\d{1,2}:\d{2}\s*(?:AM|PM)/i;
 const STRICT_HOURS_RE = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)\s*[-–—]\s*(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i;
 
-// "Mon, Wed, Fri · 9:00 AM - 5:00 PM" -> { days: ['Mon','Wed','Fri'], hours: '9:00 AM - 5:00 PM' }
-// Either side is null when the stored text doesn't carry it.
+// Availability (day and time).
 const parseAvailability = (text) => {
   const result = { days: null, hours: null };
   if (!text) return result;
@@ -155,7 +141,6 @@ const parseAvailability = (text) => {
   return result;
 };
 
-// ['Mon','Wed','Fri'] + '9:00 AM - 5:00 PM' -> "Mon, Wed, Fri · 9:00 AM - 5:00 PM" (null when empty).
 const formatAvailability = (days, hours) => {
   const parts = [];
   if (days && days.length) parts.push(days.join(', '));
@@ -163,9 +148,6 @@ const formatAvailability = (days, hours) => {
   return parts.length ? parts.join(AVAILABILITY_SEP) : null;
 };
 
-// The payload both GET and PATCH /api/providers/me/profile return — exactly what the
-// mobile Profile screen (ServiceProviderProfile.js) renders. The verification documents
-// (valid ID, selfie, supporting docs) are never included.
 const profilePayload = async (user, profile) => {
   const { days, hours } = parseAvailability(profile.availability);
   const [photoUrl, reviews] = await Promise.all([
@@ -181,7 +163,6 @@ const profilePayload = async (user, profile) => {
     fullName: user.name || null,
     specialty: profile.specializations?.length ? profile.specializations.join(', ') : null,
     yearsExperience: profile.years_of_experience ?? null,
-    // profile_photo is a private storage path; sign it so the app can render it.
     photoUrl,
     rating,
     reviewCount,
@@ -214,12 +195,6 @@ const getMyProfile = asyncHandler(async (req, res) => {
   res.json(await profilePayload(req.user, profile));
 });
 
-// PATCH /api/providers/me/profile — body: any of
-//   { email, address,                              // account details (users table)
-//     availabilityDays: ['Mon', ...],              // [] clears the days
-//     availabilityHours: '9:00 AM - 5:00 PM' | null, // null/'' clears the hours
-//     companyName, companyAddress }                // provider company details
-// Everything is validated before anything is saved, so a bad value changes nothing.
 const updateMyProfile = asyncHandler(async (req, res) => {
   const profile = await Provider.findProfile(req.user.user_id);
   if (!profile) throw new ApiError(403, 'Provider account required');
@@ -229,9 +204,6 @@ const updateMyProfile = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Send email, address, availabilityDays, availabilityHours, companyName and/or companyAddress');
   }
 
-  // Account details. Per-field messages land in `details`, which the mobile app shows
-  // under the matching input (err.fieldErrors in api/client.js). Same rules as PATCH /users/me;
-  // a duplicate email hits the unique index and db.js turns it into a 409.
   const accountChanges = {};
   if (email !== undefined) {
     const normalized = String(email).trim().toLowerCase();
@@ -248,7 +220,6 @@ const updateMyProfile = asyncHandler(async (req, res) => {
     accountChanges.address = trimmed;
   }
 
-  // Days arrive as ['Mon', 'Tue', ...] (case-insensitive, deduped, stored Mon..Sun).
   let days;
   if (availabilityDays !== undefined) {
     if (!Array.isArray(availabilityDays)) throw new ApiError(400, 'availabilityDays must be an array of day names');
@@ -261,7 +232,6 @@ const updateMyProfile = asyncHandler(async (req, res) => {
     days.sort((a, b) => DAY_NAMES.indexOf(a) - DAY_NAMES.indexOf(b));
   }
 
-  // Hours arrive as '9:00 AM - 5:00 PM'; null clears them. Stored normalized ("9:00 AM - 5:00 PM").
   let hours;
   if (availabilityHours !== undefined) {
     if (availabilityHours === null || String(availabilityHours).trim() === '') {
@@ -273,12 +243,11 @@ const updateMyProfile = asyncHandler(async (req, res) => {
     }
   }
 
-  // Company details: trimmed; an empty string clears the value.
+  // Company details.
   const providerChanges = {};
   if (companyName !== undefined) providerChanges.companyName = String(companyName).trim() || null;
   if (companyAddress !== undefined) providerChanges.companyAddress = String(companyAddress).trim() || null;
 
-  // availability is one text column holding days + hours; changing only one side keeps the other.
   if (days !== undefined || hours !== undefined) {
     const current = parseAvailability(profile.availability);
     providerChanges.availability = formatAvailability(
@@ -295,11 +264,6 @@ const updateMyProfile = asyncHandler(async (req, res) => {
   res.json(await profilePayload(user, updated));
 });
 
-// POST /api/providers/me/photo — multipart, field "photo" -> { photoUrl }
-// Same pattern as the customer's /users/me/photo: the file goes to the private
-// provider-applications bucket (where the application selfie already lives),
-// service_providers.profile_photo keeps the PATH and a short-lived signed URL is
-// minted for the response.
 const uploadMyPhoto = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'Choose a photo to upload');
   const profile = await Provider.findProfile(req.user.user_id);
@@ -309,7 +273,6 @@ const uploadMyPhoto = asyncHandler(async (req, res) => {
   res.json({ photoUrl: await getProviderFileUrl(path) });
 });
 
-// GET /api/providers/me/reviews/summary — totals always cover all reviews, not one page.
 const getMyReviewSummary = asyncHandler(async (req, res) => {
   const profile = await Provider.findProfile(req.user.user_id);
   if (!profile) throw new ApiError(403, 'Provider account required');
@@ -326,7 +289,7 @@ const queryInteger = (value, fallback, maximum) => {
   return parsed;
 };
 
-// GET /api/providers/me/reviews?rating=1..5&page=1&limit=10
+
 const getMyReviews = asyncHandler(async (req, res) => {
   const profile = await Provider.findProfile(req.user.user_id);
   if (!profile) throw new ApiError(403, 'Provider account required');

@@ -9,33 +9,6 @@ import { formatShortDate, formatAiSuggestion } from '../utils/formatters';
 import { subscribeToProviderTabActivity } from '../utils/providerTabBadges';
 import LinearGradient from 'react-native-linear-gradient';
 
-/* ============================================================================
- * IncomingServiceRequest (Service Provider app)
- * ----------------------------------------------------------------------------
- * The provider's side of the customer's Create Service Request flow.
- *
- *   List     GET  /provider/service-requests?filter=all|new|pending|closed
- *   Accept   opens ViewServiceRequest with the quotation modal already open
- *            ("Service Request Approved - send a pre-repair quotation"). The request
- *            is accepted AND quoted in one step by submitQuotation, and from then on
- *            the backend returns it under the Pending tab with its quotation.
- *   View     opens ViewServiceRequest (details, attachments, Decline / Accept).
- *   Message  (Pending tab) opens the provider's conversation for that request.
- *   Closed   requests that ended in a decline: the provider declined the request, or the customer
- *            declined this provider's quotation. The backend puts both under ?filter=closed. A closed
- *            card is read-only: View opens its details, but there are no workflow or Message actions.
- *
- * Opening the Requests tab always starts on "All". Coming BACK from a request's
- * details keeps the tab and search the provider was on.
- *
- * Live inbox: the nav bar polls the backend for new requests (utils/providerTabBadges.js)
- * and, while this screen is open, calls the listener below so the list reloads by itself.
- * The FCM push sent on request creation can call refreshProviderBadgeCounts() for instant updates.
- * ========================================================================== */
-
-// Filter chips. `key` is sent to the backend as ?filter=<key>, which decides which
-// request statuses each one covers — the app does not match status strings itself.
-// 'Appointment' is intentionally left out — that feature isn't in scope yet.
 const FILTER_OPTIONS = [
     { key: 'all', label: 'All' },
     { key: 'new', label: 'New' },
@@ -44,20 +17,8 @@ const FILTER_OPTIONS = [
 ];
 
 const DEFAULT_FILTER = 'all';
-
-// ---------------------------------------------------------------------------
-// Fonts from the Figma (put the .ttf files in assets/fonts; a missing font falls back to the system font).
-// Roboto Bold = title (Android's system font already is Roboto); Quicksand Medium = chips, search, status pill.
-// ---------------------------------------------------------------------------
 const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
 const FONT_QUICKSAND_MEDIUM = { fontFamily: 'Quicksand-Medium' };
-
-// ---------------------------------------------------------------------------
-// Display helpers (they only format what the backend sends)
-// ---------------------------------------------------------------------------
-// The backend's request `id` IS the reference ("SR-0001", Request.formatRequestId), and it is
-// also what the provider endpoints take in their URLs. `requestNumber` is sent as well once the
-// backend patch is in; until then `id` is used. A bare number becomes SR-0001, a "#" is dropped.
 const getRequestNumber = (item, fallback = '') => {
     const raw = item?.requestNumber ?? item?.request_number ?? item?.referenceNumber ?? item?.reference ?? item?.id;
     const text = raw === null || raw === undefined ? '' : String(raw).replace(/^#/, '').trim();
@@ -65,8 +26,6 @@ const getRequestNumber = (item, fallback = '') => {
     return fallback ? String(fallback) : '';
 };
 
-// "AI suggests capacitor failure (82% confidence)". The provider list sends aiDiagnosis as the
-// probable-cause text plus aiConfidence; other endpoints send an object. Both are understood.
 const getAiSuggestion = (item) => {
     const ai = item?.aiDiagnosis ?? item?.ai;
     let diagnosis = null;
@@ -84,7 +43,6 @@ const getAiSuggestion = (item) => {
         : `AI suggests ${diagnosis}`;
 };
 
-// 2800 -> "2,800", 800.5 -> "800.50"
 const formatPeso = (value) => {
     const amount = Number(value) || 0;
     const [whole, decimals] = amount.toFixed(2).split('.');
@@ -92,7 +50,6 @@ const formatPeso = (value) => {
     return decimals === '00' ? withCommas : `${withCommas}.${decimals}`;
 };
 
-// 2 -> "2", 1.24 -> "1.2" (Figma: "2 km away", "1.2 km away")
 const formatDistance = (km) => {
     if (km === null || km === undefined || km === '') return null;
     const value = Number(km);
@@ -129,7 +86,6 @@ const IncomingServiceRequest = ({ navigation }) => {
     const returningFromDetailRef = useRef(false);
 
     const loadRequests = useCallback(async ({ refresh = false } = {}) => {
-        // Ignore a slow response if the provider already switched filters.
         latestLoadRef.current += 1;
         const loadId = latestLoadRef.current;
         if (refresh) setIsRefreshing(true);
@@ -154,8 +110,6 @@ const IncomingServiceRequest = ({ navigation }) => {
         }
     }, [selectedFilter]);
 
-    // Opening the screen from the Requests tab (or any route other than a request's details)
-    // starts on "All" with an empty search.
     useFocusEffect(
         useCallback(() => {
             if (!returningFromDetailRef.current) {
@@ -166,7 +120,6 @@ const IncomingServiceRequest = ({ navigation }) => {
         }, []),
     );
 
-    // Runs on focus and whenever the filter changes (loadRequests changes with it).
     useFocusEffect(
         useCallback(() => {
             loadRequests();
@@ -189,12 +142,7 @@ const IncomingServiceRequest = ({ navigation }) => {
     };
 
     const handleViewRequest = (item) => openRequest(item);
-
-    // Accept = send the pre-repair quotation (Figma "Service Request Approved" modal).
     const handleAcceptRequest = (item) => openRequest(item, { openQuotation: true });
-
-    // The chat thread id IS the request reference ("SR-0001"); the conversation screen loads the
-    // customer's messages, the request indicator and the status from it.
     const handleMessageCustomer = (item) => {
         navigation.navigate(CHAT_ROUTES.CONVERSATION_PROVIDER, {
             conversationId: item.id,
@@ -286,18 +234,13 @@ const IncomingServiceRequest = ({ navigation }) => {
     const renderRequestCard = (item) => {
         const aiSuggestion = getAiSuggestion(item) || formatAiSuggestion(item.aiDiagnosis);
         const distance = formatDistance(item.distanceKm);
-        // BACKEND: send serviceLocationType ('home' | 'shop') on each incoming request.
         const locationTypeLabel =
             item.serviceLocationType === 'home' ? 'Home-based' : item.serviceLocationType === 'shop' ? 'Shop-based' : null;
         const locationLine = [locationTypeLabel, distance !== null ? `${distance} km away` : null].filter(Boolean).join(' ');
-
-        // Closed tab: declined by this provider, or this provider's quotation declined by the customer.
         if (item.status === 'closed') return renderClosedCard(item);
-
         const quote = getQuote(item);
         const isQuoted = !!quote || item.status === 'quoted';
         const statusLabel = item.statusLabel || 'Quoted';
-        // Accept is offered while the request is still waiting on this provider.
         const canAccept = item.canApprove ?? item.status === 'new';
 
         return (
@@ -544,8 +487,6 @@ const styles = StyleSheet.create({
         paddingBottom: 15,
         marginBottom: 18,
     },
-    // Request number + status pill share the first line; if the pill is too wide for it, the pill
-    // drops under the number (left-aligned). The customer / location details always sit below.
     cardHeader: {
         flexDirection: 'row',
         flexWrap: 'wrap',

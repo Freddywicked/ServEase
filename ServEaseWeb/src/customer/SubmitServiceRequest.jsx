@@ -20,22 +20,12 @@ function StepProgress({ activeStep, totalSteps = 4 }) {
 
 export default function SubmitServiceRequest() {
   const navigate = useNavigate();
-
-  // Set by RecommendServiceProvider.jsx / ServiceProviderDetails.jsx right after the request was
-  // sent: { requestId, providers: [{ id, name }] } — the request and the providers it went to.
   const { state } = useLocation();
   const requestId = state?.requestId ?? null;
   const providers = Array.isArray(state?.providers) ? state.providers : [];
   const sentToMany = providers.length > 1;
   const reference = requestId ? `#${String(requestId).replace(/^#/, '')}` : '';
   const providerNames = providers.map((p) => p.name).filter(Boolean).join(', ');
-
-  // The request was sent to the chosen provider(s) by RecommendServiceProvider.jsx
-  // (submitServiceRequest(requestId, providerIds) -> POST /api/service-requests/:id/submit).
-  // It now appears in each provider's Incoming Service Requests list.
-  // The "you'll be notified" message relies on the backend creating a notification when the
-  // provider's quotation arrives (see Notifications.jsx).
-
   const handleDone = () => {
     clearDraftRequestId(); // the flow is finished, forget the draft request id
     navigate('/customer/dashboard');

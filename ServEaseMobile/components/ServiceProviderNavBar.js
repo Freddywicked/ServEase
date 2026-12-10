@@ -12,11 +12,8 @@ import { createMainTabState } from '../navigation/mainTabBackNavigation';
 
 const NAVY = '#18315B';
 
-// Figma: the Requests icon is 24 x 23 (the other tab icons use the default 20 x 20).
 const REQUEST_ICON_SIZE = { width: 24, height: 23 };
 
-// Earnings is NOT a tab: it is reached from the Earnings container on the dashboard.
-// Each tab carries an active (white, inside a navy circle) and an inactive (colored) icon.
 const TAB_ITEMS = [
     { key: 'ServiceProviderDashboard', label: 'Home', activeIcon: require('../assets/icon_home_white.png'), inactiveIcon: require('../assets/icon_home_colored.png') },
     { key: 'IncomingServiceRequest', label: 'Requests', activeIcon: require('../assets/icon_request_white.png'), inactiveIcon: require('../assets/icon_request_colored.png'), iconStyle: REQUEST_ICON_SIZE },
@@ -25,8 +22,6 @@ const TAB_ITEMS = [
     { key: 'ServiceProviderProfile', label: 'Profile', activeIcon: require('../assets/icon_profile_white.png'), inactiveIcon: require('../assets/icon_profile_colored.png') },
 ];
 
-// Which screens show the navbar, and which tab each one highlights.
-// Any screen NOT listed here (conversation, job detail screens, etc.) hides the bar.
 const ACTIVE_TAB_BY_ROUTE = {
     ServiceProviderDashboard: 'ServiceProviderDashboard',
     IncomingServiceRequest: 'IncomingServiceRequest',
@@ -42,47 +37,30 @@ const ACTIVE_TAB_BY_ROUTE = {
     JobAdditionalParts: 'Jobs', // opened from Jobs
 };
 
-// Tabs whose badge is a "new since you last looked" counter kept by the backend
-// (key = the backend's tab name). The chat badge keeps using the chat-unread hook.
 const SEEN_KEY_BY_TAB = {
     IncomingServiceRequest: 'requests',
     Jobs: 'jobs',
 };
 
-// The badge is "seen" only when the provider is ON the tab's own screen (a detail screen
-// such as ViewServiceRequest highlights Requests but does not clear it).
 const SEEN_KEY_BY_ROUTE = {
     IncomingServiceRequest: 'requests',
     Jobs: 'jobs',
 };
 
-/**
- * Rendered ONCE at the app root, next to (not inside) the navigator, so it never
- * takes part in screen-transition animations. See the App.js wiring.
- *
- *   navigationRef - the ref passed to <NavigationContainer ref={...}>
- *   routeName     - name of the currently focused screen (kept in App.js state)
- */
 const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
     const insets = useSafeAreaInsets();
     const activeTab = ACTIVE_TAB_BY_ROUTE[routeName];
 
-    // Real-time unread-conversation count, polled from the backend (see utils/chatUnread.js).
-    // Polls only while the bar is visible (i.e. the user is signed in on a tab screen).
     useChatUnreadPolling(!!activeTab);
     const unreadChatCount = useChatUnreadCount();
 
-    // Unread Requests / Jobs counters from the backend (see utils/providerTabBadges.js).
     useProviderBadgePolling(!!activeTab);
     const { requests: newRequestCount, jobs: newJobCount } = useProviderBadgeCounts();
 
-    // While the provider is on the Requests or Jobs screen nothing counts as unseen,
-    // however they got there (tab tap, dashboard card, back button).
     useEffect(() => {
         setProviderViewingTab(SEEN_KEY_BY_ROUTE[routeName] || null);
     }, [routeName]);
 
-    // Add more tabs here later without touching the render code.
     const badgeCounts = {
         IncomingServiceRequest: newRequestCount,
         Jobs: newJobCount,
@@ -90,8 +68,6 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
     };
     const badgeWord = { MessageServiceProvider: 'unread' }; // everything else reads "new"
 
-    // Hide the bar while the keyboard is open (chat, notes and cost inputs), so it
-    // doesn't ride up on top of the keyboard.
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     useEffect(() => {
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -107,12 +83,8 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
     if (!activeTab || keyboardVisible) return null;
 
     const handlePress = (tabKey) => {
-        // Tapping Requests/Jobs clears its badge right away, even when we're already on it.
         const seenKey = SEEN_KEY_BY_TAB[tabKey];
         if (seenKey) markProviderTabSeen(seenKey);
-
-        // Compare with the screen we're actually on (not the highlighted tab), so Home
-        // still works from Earnings, where Home is highlighted but we're not on the dashboard.
         if (tabKey === routeName || !navigationRef.isReady()) return;
         navigationRef.reset(createMainTabState(tabKey, 'ServiceProviderDashboard'));
     };

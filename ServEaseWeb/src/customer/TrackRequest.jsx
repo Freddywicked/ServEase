@@ -18,44 +18,6 @@ import {
   getTrackingCards,
   negotiatePaymentRequest,
 } from '../api/client';
-
-/* =====================================================================================
-   MY REQUESTS / TRACK REQUESTS (customer) — live data
-   -------------------------------------------------------------------------------------
-   One call (GET /api/service-requests/tracking) returns the cards grouped by tab:
-   { sent, approved, ongoing, declined, done }. mapCard() below turns each backend
-   card (cardType: diagnosis | quotation | schedule | payment | timeline | completed |
-   declined) into the shape the card components render.
-
-   Figma layout (Track / SR - SENT / SR - APPROVED):
-     - Search bar + two dropdowns: "Categories" and "Status". The two filters are independent:
-       a card is listed only when it passes the Status, the Category AND the search box.
-     - Status: All | Pending | Active | Completed | Closed
-         Pending   -> backend group "sent": initial quotations, requests waiting for a provider,
-                      and approved quotations whose initial payment has not been paid
-         Active    -> sub-tab "Quotations": additional payments waiting for the customer's answer
-                      (backend group "approved"); sub-tab "On-going": backend group "ongoing"
-         Completed -> backend group "done" (final payment settled)
-         Closed    -> backend group "declined"
-     - Categories: All | IT-Related Devices | Phone Devices | Automotive | Home.
-       Filtering uses the category the backend sends on each card
-       (card.serviceCategory / card.category / card.categoryName) — see pickCategory().
-
-   Actions:
-     schedule proposal     -> POST /api/service-requests/:id/schedule-proposals/:pid/accept|reject
-     additional payment    -> POST /api/service-requests/:id/payment-requests/:pid/approve|reject
-     negotiate             -> Negotiate modal -> POST .../payment-requests/:pid/negotiate
-                              (counter-offer is posted to the chat + the provider is notified;
-                              the payment request stays pending)
-     quotation review      -> MyRequestDetails.jsx (/customer/requests/:requestId)
-     final payment         -> Payment.jsx (/customer/requests/:requestId/payment)
-     view repair details   -> ViewRepairDetails.jsx (/customer/requests/:requestId/repair-details):
-                              every update the service provider pushes from Active Jobs (stage,
-                              notes, images / videos). The cards refresh every 15 seconds.
-   ===================================================================================== */
-
-// How often the cards refresh by themselves, so provider updates (status, notes, photos)
-// show up without a page reload.
 const POLL_INTERVAL_MS = 15000;
 
 // Backend groups (keys of the getTrackingCards() response).
@@ -137,16 +99,6 @@ const formatStepTime = (iso) => {
   return `${date} ${time}`;
 };
 
-// The backend timeline is a list of { label, timestamp, description, subtext?, done } and already
-// matches the request's service location type, so the labels are shown as sent:
-//   Shop-based: Assessing / Repairing / Quality Checking / Completed
-//   Home-based: Preparing / Service Provider is on the way / Arrived at the Customer's location / Completed
-// Indicator flow (see Figma):
-//  - a step stays grey ('pending') until the service provider updates it, then it is blue
-//    with a check ('done');
-//  - the last step, "Completed", is a darker grey ('completed') until the customer has paid
-//    the remaining balance. While unpaid, Home-based shows the time the provider finished and
-//    Shop-based reads "Payment Pending"; after payment it turns blue like the other steps.
 const mapTimeline = (steps, isPaid, locationType) =>
   steps.map((s, i) => {
     const isLast = i === steps.length - 1;
@@ -166,8 +118,6 @@ const mapTimeline = (steps, isPaid, locationType) =>
     };
   });
 
-// Turns one backend tracking card (see getTrackingCards in api/client.js) into the
-// shape the card components below render. `tab` is the group the card came from.
 export const mapCard = (tab) => (card) => {
   const base = {
     cardId: card.id, // unique per card (a request can have several cards)
@@ -182,14 +132,11 @@ export const mapCard = (tab) => (card) => {
     case 'quotation':
       return {
         ...base,
-        // Initial quotations stay in Pending, matching mobile. Active > Quotations is reserved
-        // for additional-payment cards supplied by the backend's "approved" group.
         kind: 'quotation',
         badge: card.statusLabel || 'Approve Quote?',
         quotation: {
           reason: card.notes || '',
           items: [
-            // Labor, Parts (0.00 when the provider set no price) and the platform Service Fee.
             { label: 'Labor Cost', amount: card.laborCost },
             { label: 'Parts Cost', amount: card.partsCost ?? 0 },
             { label: 'Service Fee', amount: card.serviceFee ?? 0 },
@@ -236,9 +183,6 @@ export const mapCard = (tab) => (card) => {
         timeline: mapTimeline(card.timeline || [], false, base.locationType),
       };
     case 'completed': {
-      // Provider marked the job completed. It is only finished (Completed status) once the
-      // customer paid the remaining balance; until then it stays Active > On-going with
-      // "Proceed to Payment".
       const isPaid = Boolean(card.isPaid ?? card.paid ?? card.paymentStatus === 'paid');
       return {
         ...base,
@@ -260,7 +204,6 @@ export const mapCard = (tab) => (card) => {
         kind: 'summary',
         badge: card.statusLabel || 'Declined',
         declinedReason: card.reason || null,
-        // Who closed it and how: the customer declined the quotation / cancelled, or the provider did.
         closedBy: card.closedBy || 'provider',
         closedAction: card.closedAction || 'declined',
       };
@@ -298,10 +241,6 @@ const searchText = (r) =>
     .join(' ')
     .toLowerCase();
 
-/* ------------------------------------ small UI parts ------------------------------------ */
-
-// Status pill at the top-right of a card (Figma: Pending #DAC855, Approve Quote? #BB8157,
-// In progress #577FBB).
 const PILL_COLORS = {
   pending: '#DAC855',
   quotation: '#BB8157',
@@ -448,10 +387,6 @@ function Timeline({ steps }) {
   );
 }
 
-/* ------------------------------------ filter controls ------------------------------------ */
-
-// Figma "Categories" / "Status" dropdown: 173x49, 14px radius, list drops down from the
-// control. `value` null = nothing picked yet, so the placeholder label shows.
 function FilterDropdown({ placeholder, options, value, onChange }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -522,9 +457,6 @@ function FilterDropdown({ placeholder, options, value, onChange }) {
   );
 }
 
-/* ------------------------------------ request cards ------------------------------------ */
-
-// "Pending" (sent) and "Closed" (declined) — AI probable cause + confidence
 function SummaryCard({ request, onFindProvider }) {
   const declined = request.status === 'declined';
   return (
@@ -763,10 +695,6 @@ function ProgressCard({ request, onPayFinal, onView, onMessage }) {
   );
 }
 
-/* ------------------------------------ modals ------------------------------------ */
-// Built from the Figma frames: "SR - ONGOINGaCEEPT" (Additional Payment Approved),
-// "SR - pricenego" (Request a Price Negotiation) and "SR - ongoingrejection"
-// (Warning! + Reason for rejection). Overlay rgba(0,0,0,0.35), radius 10, X top-right.
 
 function ModalFrame({ titleId, onClose, widthClass, bordered = false, closeClass, locked = false, children }) {
   useEffect(() => {
@@ -859,9 +787,6 @@ function AdditionalPaymentApprovedModal({ request, busy, error, onClose, onPayNo
   );
 }
 
-// "Request a Price Negotiation" (Figma 509x441). The customer can counter with an amount, a
-// message, or both; it is sent to the provider without answering the request, so Approve /
-// Decline stay available afterwards.
 function NegotiateModal({ request, onClose, onSubmit }) {
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -964,8 +889,6 @@ function NegotiateModal({ request, onClose, onSubmit }) {
   );
 }
 
-// Declining an on-going additional payment: "Warning!" first (Figma 400x255), then the shared
-// RejectionReasonModal (the same popup MyRequestDetails uses to decline a quotation).
 function DeclineAdditionalPaymentFlow({ request, busy, error, onClose, onConfirm }) {
   const [step, setStep] = useState('warning'); // 'warning' | 'reason'
 
@@ -1015,9 +938,6 @@ const EMPTY_TEXT = {
 
 export default function TrackRequest() {
   const navigate = useNavigate();
-
-  // Filters. status / category = null until the customer picks one (placeholder label shows
-  // and everything is listed). `activeSub` is the sub-tab under the "Active" status.
   const [searchParams, setSearchParams] = useSearchParams();
   const tabFromUrl = searchParams.get('tab');
   const paymentParam = searchParams.get('payment');
@@ -1045,9 +965,6 @@ export default function TrackRequest() {
   const [returnReceipt, setReturnReceipt] = useState(null); // receipt after a checkout redirect
   const loadSeq = useRef(0);
   const receiptCheckInFlight = useRef(false);
-
-  // Only one confirmation loop may read/clear the stored checkout at a time. The caller
-  // decides whether it is still mounted before displaying the returned receipt.
   const checkPendingReceipt = useCallback(async () => {
     if (receiptCheckInFlight.current) return null;
     receiptCheckInFlight.current = true;
@@ -1060,8 +977,6 @@ export default function TrackRequest() {
     }
   }, []);
 
-  // GET /api/service-requests/tracking — one call fills every group. Resolves the regrouped
-  // cards (or null on failure) so callers can look at the fresh data.
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
@@ -1070,8 +985,6 @@ export default function TrackRequest() {
       GROUP_ORDER.forEach((key) => {
         mapped[key] = (groups?.[key] ?? []).map(mapCard(key));
       });
-      // mapCard() normally preserves the backend group. Completed cards are regrouped by payment:
-      // a paid completed job -> done, an unpaid completed job -> ongoing.
       const regrouped = EMPTY_GROUPS();
       Object.values(mapped)
         .flat()
@@ -1104,8 +1017,6 @@ export default function TrackRequest() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
-  // Keep the cards live: a provider's Update Status (new step, notes, photos) shows up here
-  // without a reload. Paused while the tab is hidden, a modal is open or an action is running.
   useEffect(() => {
     const timer = setInterval(() => {
       if (
@@ -1120,9 +1031,6 @@ export default function TrackRequest() {
     return () => clearInterval(timer);
   }, [load, negotiating, paymentChoice, rejectingPayment, busyCardId]);
 
-  // Back from the PayMongo checkout: /customer/requests?payment=success|cancelled&tab=...
-  // The server confirms the payment with PayMongo while building the cards; if a card still
-  // awaits payment, retry a few times in case the confirmation is slow.
   useEffect(() => {
     if (!paymentParam) return undefined;
     let stop = false;
@@ -1149,8 +1057,6 @@ export default function TrackRequest() {
         await new Promise((resolve) => setTimeout(resolve, 2500));
       }
       if (stop) return;
-      // Same receipt popup as the Payment screen: the checkout redirect leaves that screen, so
-      // it is opened here once the payment is confirmed.
       const pending = await checkPendingReceipt();
       if (stop) return;
       if (pending) setReturnReceipt(pending);
@@ -1164,12 +1070,8 @@ export default function TrackRequest() {
     return () => {
       stop = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentParam]);
 
-  // A slow webhook can outlast the checkout-return attempts above. Keep checking while
-  // Track Requests is open, and resume here when the customer revisits without a payment
-  // query parameter. loadPendingReceipt() clears storage only after a paid response.
   useEffect(() => {
     if (paymentParam) return undefined;
     let stop = false;
@@ -1213,8 +1115,6 @@ export default function TrackRequest() {
     [cardsByTab, passesFilters]
   );
 
-  // Payment screen. The amount is re-read from the server first: if nothing is due any more
-  // (the payment already went through) the card is refreshed instead of opening a second payment.
   const goToPayment = async (request, paymentType, { paymentRequestId } = {}) => {
     setError('');
     setBusyCardId(request.cardId);
@@ -1243,9 +1143,6 @@ export default function TrackRequest() {
     }
   };
 
-  /* ----- handlers: answer the provider, then reload the cards from the server ----- */
-
-  // Runs one card action once at a time and dims the card while it is in flight.
   const runCardAction = async (request, action, failMessage) => {
     if (busyCardId) return;
     setError('');
@@ -1353,11 +1250,10 @@ export default function TrackRequest() {
   };
 
   const handleMessage = (request) => {
-    // Opens the chat popup (bottom-right) on this request's conversation.
     openChat({ id: request.providerId, name: request.providerName, requestId: request.id });
   };
 
-  // Negotiate modal -> POST .../payment-requests/:pid/negotiate
+  // Negotiate modal
   const sendNegotiation = async ({ proposedAmount, message }) => {
     const request = negotiating;
     await negotiatePaymentRequest(request.id, request.additionalPayment.paymentRequestId, {

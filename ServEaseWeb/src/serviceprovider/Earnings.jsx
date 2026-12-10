@@ -4,11 +4,6 @@ import ServiceProviderSidebar from '../components/ServiceProviderSidebar.jsx';
 import { useAuth } from '../context/auth_context';
 import { getProviderEarnings } from '../api/client';
 
-// Live data: GET /api/provider/earnings -> { summary: { thisWeek, pendingPayment },
-// transactions: [{ id, requestNumber, customerName, date, amount }] }.
-// "This week" and "Pending Payment" are computed server-side; the transactions list
-// contains the payments already received (all 'Paid'), newest first.
-
 const formatPeso = (value) =>
   new Intl.NumberFormat('en-PH', {
     style: 'currency',

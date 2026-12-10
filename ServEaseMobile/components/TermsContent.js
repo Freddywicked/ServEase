@@ -1,7 +1,3 @@
-// Terms of Service and Privacy Policy text (from terms_and_condi.txt).
-// Block types: 'p' paragraph, 'h' section heading, 'b' bullet, 'n' numbered item, 'gap' blank line.
-// Edit the wording here; the modal renders whatever is in this list, and every screen that opens
-// <TermsAndPrivacy /> (Sign Up, Service Provider Verification) picks up the change automatically.
 const p = (text) => ({ type: 'p', text });
 const h = (text) => ({ type: 'h', text });
 const b = (text) => ({ type: 'b', text });

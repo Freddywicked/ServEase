@@ -5,25 +5,6 @@ import CustomerSidebar from '../components/CustomerSidebar';
 import RejectionReasonModal from '../components/RejectionReasonModal';
 import { getServiceRequest, respondToQuotation } from '../api/client';
 
-/* =====================================================================================
-   MY REQUESTS > quotation details (customer) — live data
-   Route: /customer/requests/:requestId
-   -------------------------------------------------------------------------------------
-   Load:  GET /api/service-requests/:requestId -> { request }
-          request.providers[] carries each recipient; the one with status 'quoted'
-          holds quote: { labor, parts, serviceFee, total, initialFeePercent, initialAmount, notes }
-          (see toCustomerDto / utils/pricing.js in the backend).
-   Answer: POST /api/service-requests/:requestId/quotation/respond  body: { approve }
-          approve -> request booked with that provider, then the initial fee (quote.initialAmount,
-          quote.initialFeePercent of the total) is paid on the Payment screen; the server
-          re-computes and enforces the exact amount.
-          decline -> the quotation is declined and the request moves to the Closed tab.
-   ===================================================================================== */
-
-
-
-// The request DTO (toCustomerDto) carries providers: [{ userId, name, status, quote }].
-// The quotation being reviewed belongs to the provider whose status is 'quoted'.
 const toQuotationView = (request) => {
   const quoted = (request.providers || []).find((p) => p.status === 'quoted' && p.quote);
   if (!quoted) return null;
@@ -32,14 +13,12 @@ const toQuotationView = (request) => {
     providerName: quoted.name,
     quotation: {
       reason: notes || '',
-      // Labor, Parts (0.00 when the provider set no price) and the platform Service Fee, in this order.
       items: [
         { label: 'Labor', amount: labor },
         { label: 'Parts', amount: parts ?? 0 },
         { label: 'Service Fee', amount: serviceFee ?? 0 },
       ],
       total: Number(total ?? Number(labor || 0) + Number(parts || 0) + Number(serviceFee || 0)),
-      // The backend decides the initial payment; nothing is calculated or hard-coded here.
       initialFeePercent: initialFeePercent ?? null,
       initialAmount: initialAmount ?? null,
     },
@@ -49,9 +28,7 @@ const toQuotationView = (request) => {
 const formatAmount = (n) =>
   n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/* ------------------------------------ small UI parts ------------------------------------ */
 
-// Gradient button used inside the modals (Figma: #0255AF -> #04A5A5, white bold text).
 function GradientButton({ children, onClick, disabled = false, className = '' }) {
   return (
     <button
@@ -66,8 +43,6 @@ function GradientButton({ children, onClick, disabled = false, className = '' })
   );
 }
 
-// Approve / Decline (Figma "SR - quote": 150x55, radius 10, white bold 20px;
-// Approve #167713, Decline #C62828).
 const DECISION_TONES = {
   approve: 'bg-[#167713] hover:bg-[#126010] active:bg-[#0E4D0C]',
   decline: 'bg-[#C62828] hover:bg-[#A82020] active:bg-[#8F1B1B]',
@@ -86,7 +61,6 @@ function DecisionButton({ children, onClick, tone, disabled = false }) {
   );
 }
 
-/* ------------------------------------ modals ------------------------------------ */
 
 function Modal({ onClose, titleId, widthClass, children }) {
   useEffect(() => {
@@ -124,7 +98,6 @@ function Modal({ onClose, titleId, widthClass, children }) {
   );
 }
 
-// Figma "SR - APPROVE": small centred title + note, one gradient button.
 function ApproveModal({ onClose, onProceed, percent }) {
   return (
     <Modal onClose={onClose} titleId="approve-title" widthClass="max-w-[334px]">
@@ -147,7 +120,6 @@ function ApproveModal({ onClose, onProceed, percent }) {
   );
 }
 
-/* ------------------------------------ page ------------------------------------ */
 
 export default function MyRequestDetails() {
   const navigate = useNavigate();
@@ -207,8 +179,6 @@ export default function MyRequestDetails() {
     setModal('decline');
   };
 
-  // Called by the shared RejectionReasonModal with the trimmed reason. Errors are shown inside
-  // that popup (it keeps the typed reason so the customer can retry).
   const handleConfirmDecline = async (reason) => {
     if (busy) return;
     setBusy(true);

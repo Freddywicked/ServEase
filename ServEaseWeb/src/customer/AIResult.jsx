@@ -12,9 +12,6 @@ import {
 } from '../api/client';
 import loadingIcon from '../assets/icon_loading.png';
 
-// Step progress bar for the 4-step "Creating Service Request" flow.
-// Keep this identical on every step screen and render it directly BELOW the <h1>.
-// `activeStep` is 1-indexed.
 function StepProgress({ activeStep, totalSteps = 4 }) {
   return (
     <div
@@ -46,9 +43,6 @@ export default function AIResult() {
   const [actionError, setActionError] = useState('');
   const [busyAction, setBusyAction] = useState(null); // null | 'solved' | 'provider'
 
-  // Runs the AI diagnosis on the backend (POST /api/service-requests/:id/ai-diagnosis).
-  // Response: { diagnosis: { probableCause, confidencePercent, relatedChecks, troubleshootingSuggestions } }
-  // The backend saves the result, so calling it again (e.g. a refresh) returns the same one.
   useEffect(() => {
     if (!requestId) return undefined;
     let cancelled = false;

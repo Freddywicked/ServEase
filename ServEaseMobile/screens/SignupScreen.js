@@ -19,7 +19,6 @@ const INPUT_FIELDS = [
     { key: 'gender', label: 'GENDER', placeholder: 'Male/Female', type: 'select' },
 ];
 
-// `value` is sent to the backend; `label` is what the user sees.
 const GENDER_OPTIONS = [
     { label: 'Male', value: 'male' },
     { label: 'Female', value: 'female' },
@@ -32,8 +31,8 @@ const INITIAL_FORM = {
     password: '',
     confirmPassword: '',
     address: '',
-    birthdate: '', // 'YYYY-MM-DD'
-    gender: '',    // 'male' | 'female'
+    birthdate: '',
+    gender: '',
     validId: null,
     agreedToTerms: false,
 };
@@ -96,7 +95,6 @@ const SignupScreen = ({ navigation, route }) => {
     };
 
     const handleUploadId = () => {
-        // TODO: open a file/image picker and store the selected ID in `form.validId`.
     };
 
     const validateForm = () => {
@@ -168,9 +166,6 @@ const SignupScreen = ({ navigation, route }) => {
             scrollToFirstError(nextErrors);
             return;
         }
-
-        // SendOTP lets the user pick SMS or email; OTPVerification then sends the code
-        // (requestOtp) through that channel and finishes registration (register).
         navigation.navigate('SendOTP', { form });
     };
 
@@ -183,7 +178,7 @@ const SignupScreen = ({ navigation, route }) => {
         navigation.navigate('LoginScreen');
     };
 
-    // ---------------- Birthdate ----------------
+    //birthdate
     const openDatePicker = () => {
         Keyboard.dismiss();
         const current = form.birthdate ? parseISODate(form.birthdate) : DEFAULT_PICKER_DATE;
@@ -211,7 +206,7 @@ const SignupScreen = ({ navigation, route }) => {
         setShowIosDatePicker(false);
     };
 
-    // ---------------- Field renderers ----------------
+    //field renderers
     const renderDateField = ({ key, placeholder }) => (
         <TouchableOpacity
             activeOpacity={0.7}
@@ -321,7 +316,7 @@ const SignupScreen = ({ navigation, route }) => {
                 </Text>
             </ScrollView>
 
-            {/* iOS: spinner in a bottom sheet with Cancel / Done */}
+            {}
             {Platform.OS === 'ios' && (
                 <Modal transparent animationType="slide" visible={showIosDatePicker}>
                     <Pressable style={styles.modalBackdrop} onPress={() => setShowIosDatePicker(false)} />
@@ -347,7 +342,7 @@ const SignupScreen = ({ navigation, route }) => {
                 </Modal>
             )}
 
-            {/* Gender option list (iOS + Android) */}
+            {}
             <Modal
                 transparent
                 animationType="fade"
@@ -376,7 +371,7 @@ const SignupScreen = ({ navigation, route }) => {
                 </Pressable>
             </Modal>
 
-            {/* Terms of Service and Privacy Policy */}
+            {}
             <TermsAndPrivacy visible={showTerms} onClose={() => setShowTerms(false)} />
         </SafeAreaView>
     );

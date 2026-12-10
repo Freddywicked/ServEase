@@ -52,28 +52,21 @@ const STAT_CARDS = [
     { label: 'This month', keys: ['thisMonth', 'this_month', 'jobsThisMonth', 'completedThisMonth'] },
     { label: 'Rating', keys: ['rating', 'averageRating', 'average_rating', 'avgRating'], decimals: 1 },
 ];
-
 const readStat = (stats, keys) => {
     for (const key of keys) {
         if (stats?.[key] !== undefined && stats[key] !== null) return stats[key];
     }
     return null;
 };
-
 const formatStat = (value, decimals) => {
     if (value === null || !Number.isFinite(Number(value))) return '–';
     return decimals ? Number(value).toFixed(decimals) : String(Number(value));
 };
-
-// Standardized Title Helper: "Customer Name | #SR-XXXX"
 const rowTitle = (item) => {
     const customer = item.customerName || item.customer_name || item.name || 'Service Request';
     const reqNum = item.requestNumber || item.requestId || item.id || '0000';
     return `${customer} | #${reqNum}`;
 };
-
-// Problem details come from the backend. Different endpoints / DB columns name the field differently,
-// so check the known names (top-level first, then a nested request object). Nothing is hard-coded.
 const PROBLEM_DETAIL_KEYS = [
     'problemDescription', 'problem_description', 'problemDetails', 'problem_details',
     'issueDescription', 'issue_description', 'description', 'details',
@@ -102,7 +95,7 @@ const rowSummary = (item) => {
     return item.aiDiagnosis ? String(formatAiSuggestion(item.aiDiagnosis) || '').trim() : '';
 };
 
-// "in_progress" -> "In Progress" (value itself comes from the backend)
+
 const rowStatus = (item) => {
     const raw = item?.statusLabel || item?.status || item?.request?.status || '';
     return String(raw)
@@ -111,8 +104,6 @@ const rowStatus = (item) => {
         .replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
 };
 
-// Row used by the Pending Request / Active Repair containers:
-// title (left) + optional status (right) on top, single-line problem details below.
 const RequestRow = ({ isFirst, title, summary, status, onPress }) => (
     <TouchableOpacity
         activeOpacity={0.8}
@@ -410,7 +401,7 @@ const ServiceProviderDashboard = ({ navigation }) => {
 
                 <View style={styles.divider} />
 
-                {/* Pending Request Section (Up to 5 items) */}
+                {}
                 <DashboardSection title="Pending Request" onActionPress={handlePendingRequestPress} style={styles.firstSection}>
                     {pendingItems.length > 0 ? (
                         pendingItems.map((item, index) => (
@@ -427,7 +418,7 @@ const ServiceProviderDashboard = ({ navigation }) => {
                     )}
                 </DashboardSection>
 
-                {/* Active Repair Section (Up to 5 items) */}
+                {}
                 <DashboardSection title="Active Repair" onActionPress={handleActiveRepairPress} style={styles.nextSection}>
                     {activeItems.length > 0 ? (
                         activeItems.map((item, index) => (
@@ -445,7 +436,7 @@ const ServiceProviderDashboard = ({ navigation }) => {
                     )}
                 </DashboardSection>
 
-                {/* History Section (Up to 5 items) */}
+                {}
                 <DashboardSection title="History" onActionPress={handleHistoryPress} style={styles.nextSection}>
                     {historyItems.length > 0 ? (
                         historyItems.map((item, index) => (
@@ -462,7 +453,7 @@ const ServiceProviderDashboard = ({ navigation }) => {
                     )}
                 </DashboardSection>
 
-                {/* Earnings Section */}
+                {}
                 <DashboardSection
                     title="Earnings"
                     onActionPress={handleEarningsPress}

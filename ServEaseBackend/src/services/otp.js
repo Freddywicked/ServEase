@@ -1,7 +1,3 @@
-/**
- * OTP generation, storage (Supabase table: signup_otps) and delivery (PhilSMS or Resend email).
- * Codes are stored in the database, so they survive server/nodemon restarts.
- */
 const crypto = require('node:crypto');
 const config = require('../config');
 const { supabase } = require('../config/supabase');
@@ -19,15 +15,8 @@ const httpError = (status, message) => {
 };
 
 const generateOtpCode = () => crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
-
 const hashCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
-
 const emailKey = (email) => String(email).trim().toLowerCase();
-
-/**
- * Normalises a Philippine mobile number to 639XXXXXXXXX (PhilSMS format).
- * Accepts "09XXXXXXXXX", "9XXXXXXXXX", "+639XXXXXXXXX" or "639XXXXXXXXX", with or without spaces.
- */
 const normalizePhPhone = (phone) => {
   const digits = String(phone).replace(/\D/g, '');
   if (digits.startsWith('09') && digits.length === 11) return `63${digits.slice(1)}`;
@@ -35,11 +24,6 @@ const normalizePhPhone = (phone) => {
   return digits;
 };
 
-/**
- * Delivers the OTP via SMS through PhilSMS. When no token is configured, or
- * outside production if PhilSMS rejects the send, the code is printed in the
- * server terminal so the flow stays testable.
- */
 const sendOtpSms = async (phone, code) => {
   const message = `Your ServEase verification code is ${code}. It expires in ${config.otp.ttlMinutes} minutes. Do not share it with anyone.`;
 
@@ -83,9 +67,7 @@ const sendOtpSms = async (phone, code) => {
   throw httpError(502, 'Failed to send the verification code.');
 };
 
-// Step 1 of signup: make a code, store it, and deliver it by the chosen channel:
-// 'sms' (default) -> the phone number, 'email' -> the email address.
-// Storage and verification are identical for both, so verifyOtp() needs no channel.
+// Step 1 of signup
 const sendOtp = async ({ email, phone, channel = 'sms' }) => {
   const key = emailKey(email);
   const normalizedPhone = normalizePhPhone(phone);
@@ -110,7 +92,6 @@ const sendOtp = async ({ email, phone, channel = 'sms' }) => {
     })
   );
 
-  // Development only: always print the code so you are never stuck.
   if (config.nodeEnv !== 'production') {
     console.log(`[dev] OTP for ${key} (${normalizedPhone}): ${code}`);
   }
@@ -125,9 +106,7 @@ const sendOtp = async ({ email, phone, channel = 'sms' }) => {
   }
 };
 
-// Step 2 of signup: true only if the code matches, isn't expired, wasn't
-// guessed too many times, and the phone is the one the code was sent to.
-// A correct code can be used once.
+// Step 2 of signup
 const verifyOtp = async (email, code, phone) => {
   const key = emailKey(email);
   const entry = unwrap(await supabase.from(TABLE).select('*').eq('email', key).maybeSingle());

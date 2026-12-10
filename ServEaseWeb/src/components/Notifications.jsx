@@ -4,68 +4,6 @@ import bellIcon from '../assets/icon_ringbell.png';
 import { openChat } from './MessagingWidget';
 import { getNotifications, markNotificationRead } from '../api/client';
 
-/* =====================================================================================
-   NOTIFICATIONS — bell button + unread badge + "Notifications" popup (customer, provider, admin headers)
-   -------------------------------------------------------------------------------------
-   Used by CustomerSidebar (viewer="customer"), ServiceProviderSidebar (viewer="provider") and
-   AdminSidebar (viewer="admin").
-   The red number on the bell is the count of UNREAD notifications for that viewer only (99+ above 99).
-   Each viewer asks the backend for its own role's notifications (GET /api/notifications?audience=...), so a
-   customer notification never counts on the provider or admin bell. It refreshes every 30 s, when the
-   tab regains focus, and when the popup opens. Clicking the bell marks everything in the popup as read,
-   so the number disappears; clicking a single notification also opens its destination.
-   The bell is hidden by the sidebars while the user is on their own dashboard; the dashboard
-   shows the same notifications inside its "Notifications" box through `useNotifications`
-   (exported below), so loading and click-routing stay in this one file.
-   Notifications are about EVERYTHING in the app (requests, quotations, messages, payments,
-   reviews, provider applications, ...). Clicking one closes the popup, marks it read and
-   opens the screen where that item lives. Track Requests is only one of those places.
-
-   HOW THE DESTINATION IS CHOSEN (first match wins)
-     1. notification.link       -> if the backend sends a path, it is used as is
-     2. ACTIONS[type]           -> things that are not a page (e.g. a new message opens the chat popup)
-     3. ROUTES_BY_VIEWER[viewer][type] -> the table below, per customer / provider
-     4. SHARED_ROUTES[type]     -> types that look the same for everyone
-     5. none of them            -> the popup just closes and the notification is marked read
-   When the backend creates a new notification type, add ONE line to the table below.
-
-   DESTINATIONS (edit freely)
-     type                           viewer     opens
-     -----------------------------  ---------  ------------------------------------------------
-     quotation_received             customer   /customer/requests?tab=sent
-     schedule_proposed              customer   /customer/requests?tab=approved
-     request_accepted               customer   /customer/requests?tab=ongoing
-     provider_on_the_way            customer   /customer/requests?tab=ongoing
-     additional_payment_requested   customer   /customer/requests?tab=ongoing
-     request_completed              customer   /customer/requests?tab=done   (final payment lives there)
-     request_declined               customer   /customer/requests?tab=declined
-     payment_confirmed              customer   /customer/history?tab=transactions
-     rate_provider                  customer   /customer/requests/:requestId/review
-     new_request                    provider   /serviceprovider/requests/:requestId
-     quotation_approved / _declined provider   /serviceprovider/requests
-     schedule_accepted / _rejected  provider   /serviceprovider/jobs
-     payment_received               provider   /serviceprovider/earnings
-     new_review                     provider   /serviceprovider/dashboard (rating is shown there)
-     new_message                    both       opens the chat popup with the sender (needs senderId, senderName)
-     application_approved           both       /serviceprovider/dashboard
-     application_rejected           both       /serviceprovider/service-category (reapply)
-
-   BACKEND INTEGRATION (READY)
-   Everything goes through `notificationsService` below (hard-coded now). Proposed endpoints
-   (rename to match ServEaseBackend; these match the TODOs that were in the sidebars):
-
-     GET  /api/customer/notifications   |   GET /api/provider/notifications
-          -> [{ id, type, message, requestId?, senderId?, senderName?, link?, read, createdAt }]
-             newest first. `message` is the sentence shown in the popup, `createdAt` an ISO date
-             used for "2h ago".
-     POST /api/notifications/:id/read
-
-   The backend creates a notification whenever something happens (provider sends a quotation,
-   request completed, payment received, someone messages you, admin rejects an application, ...).
-   The popup reloads every time it opens; you can also poll / use sockets and call
-   setNotifications(...).
-   ===================================================================================== */
-
 const ROUTES_BY_VIEWER = {
   customer: {
     quotation_received: (n) =>
@@ -116,7 +54,6 @@ const SHARED_ROUTES = {
 
 // Destinations that are not a page: return true when the notification was handled.
 const ACTIONS = {
-  // The conversation id IS the request reference (see MessagingWidget.jsx).
   new_message: (n) => {
     if (!n.requestId) return false;
     openChat({ id: n.requestId, requestId: n.requestId });
@@ -130,12 +67,6 @@ const getRoute = (notification, viewer) =>
   SHARED_ROUTES[notification.type]?.(notification) ||
   null;
 
-/* ------------------------------ DATA LAYER (swap for the backend) ------------------------------ */
-
-// Live data: GET /api/notifications?audience=<viewer> returns the logged-in user's notifications that are
-// addressed to that role (newest first). `readAt` (ISO or null) becomes the local `read` flag.
-// Safety net: if the backend tags a notification with a role (`role` / `recipientRole`) that is not this
-// viewer's, it is dropped here too, so it can never light up the wrong bell.
 const notificationsService = {
   async list(viewer) {
     const data = await getNotifications(viewer);
@@ -163,11 +94,6 @@ const timeAgo = (iso) => {
   return `${Math.floor(hours / 24)}d ago`;
 };
 
-/* ------------------------------ component ------------------------------ */
-
-// Shared by the bell popup and the dashboard "Notifications" box.
-// Returns the list, a reload function, and openNotification(n) which marks the item read
-// and opens its destination (a page, or the chat popup).
 export function useNotifications(viewer = 'customer') {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
@@ -185,9 +111,6 @@ export function useNotifications(viewer = 'customer') {
     reload();
   }, [reload]);
 
-  // Poll so new notifications (e.g. a customer just sent a request) show up on
-  // the bell without waiting for the user to open the popup. Paused while the
-  // tab is hidden to save requests; refetches the moment the tab regains focus.
   useEffect(() => {
     const POLL_MS = 30000;
     const tick = () => {
@@ -263,8 +186,6 @@ export default function Notifications({ viewer = 'customer' }) {
     };
   }, [open, reload]);
 
-  // Opening the bell means the customer has seen what is in the popup: everything that is unread
-  // (including anything that arrives while it stays open) is marked read, so the red number goes away.
   useEffect(() => {
     if (!open) return;
     const unread = notifications.filter((n) => !n.read);

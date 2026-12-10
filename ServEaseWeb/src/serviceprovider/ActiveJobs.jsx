@@ -23,37 +23,6 @@ import {
 } from '../api/client';
 import pinIcon from '../assets/icon_pinloc.png';
 
-// ----------------------------------------------------------------------------------------------
-// Data (all of it comes from the backend)
-//
-// GET /api/provider/jobs -> { jobs: [{ id, requestNumber, customerName, createdAt, category,
-//   status: 'Active' | 'Pending' | 'Done', aiSuggestion, aiConfidence,
-//   stages: ['Assessing', ...], stageOptions: [{ value, label }], serviceLocationType: 'home' | 'shop',
-// currentStepLabel, paidTotal, isPaid, finalAmount }] }
-//   isPaid (boolean) = the customer already paid the remaining balance / final payment.
-//   finalAmount (number) = the unpaid balance, shown on a "Pending Payment" card.
-//   A repair is COMPLETED when status is 'Done' or its current stage is the last stage (Completed).
-//   Completed + isPaid             -> status "Completed" (no separate tab or section for it).
-//   Completed + NOT paid yet      -> stays in On-Going, badge "Completed and Pending Payment".
-//   The stage list depends on the request: Shop-based = Assessing / Repairing / Quality Checking /
-//   Completed, Home-based = Preparing / Service Provider is on the way / Arrived at the Customer's
-//   location / Completed. The backend sends both the stored value and the label to show.
-//
-// GET /api/provider/jobs/quotations -> { quotations: [{ paymentRequestId, jobId, requestNumber,
-//   customerName, createdAt, category, distanceKm, originalAmount, proposedAmount,
-//   customerMessage, providerNotes }] }
-//   = price negotiations: the customer answered an "additional parts" request with a counter-offer.
-//
-// POST /api/provider/jobs/:jobId/payment-requests/:id/negotiation/accept
-// POST /api/provider/jobs/:jobId/payment-requests/:id/negotiation/reject   { reason }
-//
-// PATCH /api/provider/jobs/:jobId/status  (multipart/form-data)  — Update Status modal
-//   fields: stage, notes, attachments (0..5 files, images and / or videos)
-//   The backend saves the update (stage + notes + files) and notifies the customer. The customer
-//   sees it right away in Track Requests (the step turns blue) and in View Repair Details
-//   (GET /api/service-requests/:requestId/repair-details) with the notes and the images / videos.
-// ----------------------------------------------------------------------------------------------
-
 const POLL_INTERVAL_MS = 15000;
 
 const TABS = [
@@ -61,9 +30,6 @@ const TABS = [
   { key: 'quotation', label: 'Quotation' },
 ];
 
-// Status dropdown. "Active" = in progress + completed but still waiting for the final payment.
-// "Completed" = completed AND the remaining balance was paid by the customer. There is no
-// separate Completed tab: the tabs stay On-Going | Quotation.
 const STATUS_OPTIONS = [
   { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
@@ -97,11 +63,7 @@ export const toJobCard = (j) => {
       : stages.map((value) => ({ value, label: value }));
   const currentStage = j.currentStepLabel && j.currentStepLabel !== 'Not started' ? j.currentStepLabel : null;
   const lastStage = stageOptions.length ? stageOptions[stageOptions.length - 1].value : null;
-  // The repair itself is finished (last stage reached) ...
   const done = j.status === 'Done' || (currentStage != null && lastStage != null && sameText(currentStage, lastStage));
-  // ... but it only counts as Completed once the customer paid the remaining balance.
-  // The shared backend DTO calls these fields isPaid and finalAmount. Accept the older web
-  // names too, so a settled job never falls back to "Pending Payment" after its final payment.
   const finalPaid = j.finalPaymentPaid === true || j.isPaid === true || j.status === 'Done';
   const rawRemainingBalance = j.remainingBalance ?? j.finalAmount;
   const remainingBalance = Number(rawRemainingBalance) > 0 ? Number(rawRemainingBalance) : 0;
@@ -147,10 +109,6 @@ const toQuotationCard = (q) => ({
   canAnswerNegotiation:
     q.status === 'pending' && q.negotiationStatus === 'requested',
 });
-
-// ----------------------------------------------------------------------------------------------
-// Small pieces
-// ----------------------------------------------------------------------------------------------
 
 function BoltIcon() {
   return (
@@ -233,12 +191,6 @@ function StageSelect({ value, options, onChange }) {
   );
 }
 
-// ----------------------------------------------------------------------------------------------
-// Modals
-// ----------------------------------------------------------------------------------------------
-
-// Upload area of the Update Status modal (Figma: 110px tall box with the picture glyph and
-// "Upload Image"). Accepts images and videos; the chosen files show as thumbnails you can remove.
 function AttachmentPicker({ files, onChange, onProblem, disabled }) {
   const inputRef = useRef(null);
   const [previews, setPreviews] = useState([]);
@@ -372,10 +324,6 @@ function UpdateStatusModal({ job, onClose, onSubmitted }) {
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  // PATCH /api/provider/jobs/:id/status (multipart: stage, notes, attachments[]).
-  // The backend saves the update with its files and notifies the customer; the customer's
-  // Track Requests and View Repair Details then show the new status, the note and the media.
   const handlePushUpdate = async () => {
     if (saving || !stage) return;
     setSaving(true);
@@ -438,9 +386,6 @@ function NotifyPartsModal({ job, onClose, onSent }) {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  // POST /api/provider/jobs/:id/additional-parts — the backend creates a payment
-  // request and notifies the customer, who approves, declines or negotiates it in Track Requests.
   const handleSend = async () => {
     const additionalCost = Number(cost);
     if (saving) return;
@@ -508,10 +453,6 @@ function NotifyPartsModal({ job, onClose, onSent }) {
     </ModalShell>
   );
 }
-
-// ----------------------------------------------------------------------------------------------
-// Cards
-// ----------------------------------------------------------------------------------------------
 
 const CARD_BASE = `relative box-border w-full rounded-[10px] border border-[#818080] bg-white ${SF_PRO} text-[#5B5959]`;
 
@@ -696,10 +637,6 @@ function NegotiationCard({ quotation, busy, onAccept, onDecline, onMessage }) {
   );
 }
 
-// ----------------------------------------------------------------------------------------------
-// Screen
-// ----------------------------------------------------------------------------------------------
-
 export default function ActiveJobs() {
   const { user, loading: authLoading } = useAuth();
 
@@ -723,8 +660,6 @@ export default function ActiveJobs() {
   const modalOpenRef = useRef(false);
   modalOpenRef.current = Boolean(modal);
 
-  // Jobs (GET /api/provider/jobs) + price negotiations (GET /api/provider/jobs/quotations).
-  // The quotations call is allowed to fail on its own so the jobs still show.
   const loadAll = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadState('loading');
     const [jobsResult, quotationsResult] = await Promise.allSettled([
@@ -755,7 +690,6 @@ export default function ActiveJobs() {
     return () => clearInterval(timer);
   }, [user, loadAll]);
 
-  // Category choices come from the backend (GET /api/categories).
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;

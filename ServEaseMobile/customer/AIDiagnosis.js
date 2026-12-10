@@ -9,30 +9,6 @@ import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { diagnoseServiceRequest } from '../api/servicerequest_api';
 import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
 
-/* ============================================================================
- * AIDiagnosis (step 2 of 4 — choice, then runs the AI call)
- * ----------------------------------------------------------------------------
- * Three states on one screen, matching the Figma "Step 2" / "Step 2.1":
- *
- *   'choice'  -> initial state. The customer picks:
- *                  "Use AI Diagnosis" -> starts the AI call (-> 'loading').
- *                  Skip AI -> submits directly when a provider was selected on ProviderDetails;
- *                           otherwise opens RecommendServiceProvider. aiDiagnosis stays null.
- *   'loading' -> calls POST /service-requests/diagnose (AI language-model endpoint, so
- *                expect higher latency than plain CRUD — the API layer allows 30s).
- *                  success -> diagnosis saved to the draft (draft.aiDiagnosis), then
- *                             AIResult is shown. `replace` is used so Back from the
- *                             result goes to step 1, not to this loading screen.
- *                             A LOW-confidence result still goes to AIResult (shown with
- *                             a note) — it is a real answer, not a failure.
- *                  failure / timeout -> 'failed'
- *   'failed'  -> no dead end: the customer can retry, or skip straight to
- *                RecommendServiceProvider without a diagnosis.
- *
- * Opening this screen and running a diagnosis do not create a SERVICE_REQUEST row.
- * Skipping AI with a preselected provider is itself a submit action and creates that row.
- * ========================================================================== */
-
 const CURRENT_STEP = 2;
 
 const AIDiagnosis = ({ navigation }) => {
@@ -68,8 +44,6 @@ const AIDiagnosis = ({ navigation }) => {
         return () => spinAnimation.stop();
     }, [status, spinValue]);
 
-    // The AI call is started ONLY from a button press (never from an effect), so opening this
-    // screen — or a Fast Refresh / re-render — can never start a diagnosis by itself.
     const runDiagnosis = useCallback(async () => {
         if (abortRef.current) abortRef.current.abort();
         const controller = new AbortController();
@@ -78,14 +52,9 @@ const AIDiagnosis = ({ navigation }) => {
         setStatus('loading');
 
         try {
-            // getState() reads the latest draft without subscribing this screen to every change.
             const draft = useServiceRequestDraftStore.getState();
             const diagnosis = await diagnoseServiceRequest(draft, { signal: controller.signal });
             if (controller.signal.aborted) return;
-
-            // A low-confidence diagnosis is still a diagnosis — show it (AIResult
-            // displays a "low confidence" note) instead of dead-ending the customer
-            // on an error screen. Only a missing/empty result counts as a failure.
             if (!diagnosis || !diagnosis.probableCause) {
                 setDraft({ aiDiagnosis: null });
                 setFailureMessage("We couldn't reach a confident diagnosis for this one.");
@@ -107,8 +76,6 @@ const AIDiagnosis = ({ navigation }) => {
         outputRange: ['0deg', '360deg'],
     });
 
-    // X button: ask "Do you still want to continue?" first. Cancelling (No) wipes the draft and
-    // returns to the dashboard; leaving also unmounts this screen, which aborts any in-flight AI call.
     const handleClose = () => {
         if (!isSubmitting) requestExit();
     };
@@ -122,8 +89,6 @@ const AIDiagnosis = ({ navigation }) => {
         ? `Skip AI and Submit request to ${providerName || 'selected service provider'}`
         : 'Skip AI and Find Service Providers';
 
-    // A provider selected on ProviderDetails receives the request immediately. The original
-    // recommendation flow remains unchanged for requests started from the customer dashboard.
     const handleSkipAI = async () => {
         if (isSubmitting) return;
         setDraft({ aiDiagnosis: null });
@@ -142,7 +107,6 @@ const AIDiagnosis = ({ navigation }) => {
         }
     };
 
-    // From the failed state: replace, so Back doesn't land on a dead error screen.
     const handleSkipToProviders = () => {
         if (providerId) return handleSkipAI();
         navigation.replace(ROUTES.RECOMMEND_SERVICE_PROVIDER);

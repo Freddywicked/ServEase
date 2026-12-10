@@ -5,17 +5,6 @@ import leftBg from '../assets/auth_left_bg.png';
 import { register } from '../api/client';
 import { useAuth } from '../context/auth_context';
 
-/*
- * OTPVerification — last step of signup.
- *
- * Data in (router state from SendOTP.jsx):
- *   { ...signupForm, otpChannel: 'sms' | 'email', otpDestination }
- *   otpChannel     = where the backend sent the 6-digit code (the phone or the email from the form)
- *   otpDestination = masked target returned by the backend (or the masked phone/email from the form)
- * Backend: register(form, code, otpChannel)  ->  POST /api/auth/register { ...form, otp, otp_channel }
- *   The backend checks the code against the one it sent to that channel, then creates the account.
- */
-
 const OTP_LENGTH = 6;
 
 const styles = {
@@ -189,11 +178,9 @@ export default function VerifyOTP() {
     setSubmitting(true);
     const code = digits.join('');
     try {
-      // Backend verifies the code that was sent to the chosen channel, then creates the account.
       const user = await register(form, code, otpChannel);
       setUser(user);
       setProvider(null);
-      // Brand-new account: straight to the Customer Dashboard (role selection was removed).
       navigate('/customer/dashboard');
     } catch (err) {
       setError(err.message || 'Verification failed. Please try again.');

@@ -2,24 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 
-// One range for every radius in the app (provider home-service range AND customer
-// search radius). Keep these in step with MAX_RADIUS_KM on the backend.
 export const MIN_RADIUS_KM = 5;
 export const MAX_RADIUS_KM = 100;
 export const RADIUS_STEP_KM = 5;
 export const DEFAULT_PROVIDER_RADIUS_KM = 10;
 export const DEFAULT_CUSTOMER_RADIUS_KM = 15;
-
-// Requires: npm i @react-native-community/slider (native module -> rebuild the app).
-//
-// `onChange(km)` fires when the user LETS GO of the slider, not on every tick, so a
-// screen can save or re-search in it without sending a request per step. The label
-// still updates live while dragging; pass `onValueChange(km)` to also follow every
-// tick (e.g. the live radius circle on the CreateServiceRequest map).
 const RadiusSlider = ({ label, value, onChange, onValueChange, disabled = false }) => {
     const [liveValue, setLiveValue] = useState(value);
-
-    // Follow the parent when it changes the value (e.g. after the saved profile loads).
     useEffect(() => {
         setLiveValue(value);
     }, [value]);

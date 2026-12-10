@@ -9,11 +9,6 @@ import { submitServiceProviderApplication } from '../api/client';
 import TermsAndPrivacy from '../components/TermsandPrivacy';
 
 const ServiceProviderVerification = ({ navigation, route }) => {
-    // The auth token itself is never read here — client.js's request helpers pull it
-    // from AsyncStorage internally and attach it to every authenticated call, including
-    // submitServiceProviderApplication below. refreshUser() re-fetches /auth/me after a
-    // successful submit so `provider` (and its real verification_status) comes straight
-    // from the backend instead of being guessed at client-side.
     const { refreshUser } = useAuth();
 
     const [validId, setValidId] = useState(null); // { uri, type, fileName } from the image picker
@@ -24,9 +19,6 @@ const ServiceProviderVerification = ({ navigation, route }) => {
     const [showApprovalModal, setShowApprovalModal] = useState(false);
     const [showTerms, setShowTerms] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-
-    // Simple action sheet so the user can choose the camera or their gallery for a photo
-    // upload, then hands whichever asset they picked to `onPicked`.
     const pickImage = (title, onPicked) => {
         Alert.alert(title, 'Choose a source', [
             {
@@ -74,9 +66,6 @@ const ServiceProviderVerification = ({ navigation, route }) => {
         }
     };
 
-    // Normalizes either an image-picker asset ({ uri, type, fileName }) or a
-    // document-picker result ({ uri, type, name }) into the { uri, type, name } shape
-    // React Native's fetch/FormData expects for a file part.
     const toFormDataFile = (file, fallbackName) => ({
         uri: file.uri,
         type: file.type || 'application/octet-stream',
@@ -84,7 +73,6 @@ const ServiceProviderVerification = ({ navigation, route }) => {
     });
 
     const handleSubmit = async () => {
-        // Required-field validation before submitting the application.
         if (!validId) {
             Alert.alert('Valid ID Required', 'Please upload a valid government-issued ID.');
             return;
@@ -104,20 +92,6 @@ const ServiceProviderVerification = ({ navigation, route }) => {
 
         setSubmitting(true);
         try {
-            // Multipart form so the ID photo, selfie, and any supporting documents go up
-            // in the same request as the rest of the application. There's no `user_id`
-            // field — submitServiceProviderApplication (client.js) attaches the Bearer
-            // token itself, so the backend identifies the applicant from that rather
-            // than a client-supplied id. Applications land as "pending" server-side and
-            // are approved/rejected from the admin web dashboard (AdminDashboard.jsx /
-            // UserManagement.jsx), not from this app.
-            //
-            // Field names match provider_controllers.js parseBody: the three files are
-            // validId/selfie/supportingDocs; lists go up JSON-encoded; companyName and
-            // companyAddress land on service_providers.company_name / company_address and
-            // offersHomeServices on offers_home_service.
-            // certifyTrue/agreeTerms stay client-side only — they're a submit gate, not
-            // something service_providers has a column for.
             const {
                 selectedCategories = [],
                 companyName = '',
@@ -136,11 +110,9 @@ const ServiceProviderVerification = ({ navigation, route }) => {
             formData.append('companyAddress', companyAddress);
             formData.append('homeRepairServices', JSON.stringify(homeRepairServices));
             formData.append('otherServices', JSON.stringify(otherServices));
-            // Older category screens passed a single otherService string — keep sending it.
             if (otherService) formData.append('otherService', otherService);
             formData.append('yearsOfExperience', String(yearsOfExperience ?? ''));
             formData.append('offersHomeServices', offersHomeServices === 'yes' ? 'yes' : 'no');
-            // How far (km) this provider travels for home service; only meaningful when YES.
             if (offersHomeServices === 'yes' && homeServiceRadiusKm) {
                 formData.append('homeServiceRadiusKm', String(homeServiceRadiusKm));
             }
@@ -149,14 +121,8 @@ const ServiceProviderVerification = ({ navigation, route }) => {
             supportingDocs.forEach((doc, index) => {
                 formData.append('supportingDocs', toFormDataFile(doc, `document_${index}.pdf`));
             });
-
             await submitServiceProviderApplication(formData);
-
-            // Re-fetch /auth/me so `provider` (and its real verification_status) comes
-            // from the backend — this is the same context value CustomerDashboard.js
-            // already reads, so its "pending" banner updates as soon as this resolves.
             await refreshUser();
-
             setShowApprovalModal(true);
         } catch (error) {
             Alert.alert('Submission Failed', error.message || 'Something went wrong. Please try again.');
@@ -171,9 +137,6 @@ const ServiceProviderVerification = ({ navigation, route }) => {
 
     const handleApprovalModalClose = () => {
         setShowApprovalModal(false);
-        // The applicant stays in Customer mode until the admin approves the
-        // application on the web dashboard, so send them back to the
-        // Customer Dashboard rather than a Service Provider screen.
         navigation.reset({
             index: 0,
             routes: [{ name: 'CustomerDashboard', params: { pendingApproval: true } }],
@@ -277,7 +240,7 @@ const ServiceProviderVerification = ({ navigation, route }) => {
                 </View>
             </Modal>
 
-            {/* Terms of Service and Privacy Policy */}
+            {}
             <TermsAndPrivacy visible={showTerms} onClose={() => setShowTerms(false)} />
         </SafeAreaView>
     );

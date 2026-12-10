@@ -32,25 +32,19 @@ const formatTimestamp = (iso) => {
 };
 
 const ConversationCustomer = ({ navigation, route }) => {
-    // Passed by MessageCustomer.js: the thread id is the request reference ("SR-0007").
     const conversationId = route?.params?.conversationId;
     const contactName = route?.params?.contactName || TEXT.defaultProviderName;
     const subject = route?.params?.jobTitle || '';
     const isOnline = route?.params?.isOnline ?? false;
-
-    // Message shape (GET /conversations/:id/messages): { id, text, sender, senderId, createdAt }.
-    // `sender === SENDER.CUSTOMER` is this user — the right-aligned bubble.
     const [messages, setMessages] = useState([]);
     const [draft, setDraft] = useState('');
     const [loading, setLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
     const [sending, setSending] = useState(false);
-    // The thread's service request from the backend ({ requestNumber, status }); shown as the indicator.
     const [meta, setMeta] = useState(null);
     const listRef = useRef(null);
     const insets = useSafeAreaInsets();
     const [keyboardVisible, setKeyboardVisible] = useState(false);
-    // Space reserved at the bottom so the input bar sits right above the keyboard.
     const rootRef = useRef(null);
     const [keyboardOffset, setKeyboardOffset] = useState(0);
     const requestNumber = meta?.requestNumber ?? conversationId;
@@ -71,12 +65,8 @@ const ConversationCustomer = ({ navigation, route }) => {
         }
     }, [conversationId]);
 
-    // Load on focus and keep polling while the thread is open, so the provider's
-    // replies appear without leaving the screen.
     useFocusEffect(
         useCallback(() => {
-            // This thread is now being read: it no longer counts as unread, and replies
-            // that arrive while it is open are not counted either.
             openConversation(conversationId);
             loadMessages().finally(() => setLoading(false));
             const timer = setInterval(loadMessages, POLL_INTERVAL_MS);
@@ -91,10 +81,6 @@ const ConversationCustomer = ({ navigation, route }) => {
         listRef.current?.scrollToEnd({ animated: true });
     }, [messages.length]);
 
-    // Lift the input bar above the keyboard. Instead of relying on the platform to resize the
-    // window (which fails on Android edge-to-edge and some devices), measure how much of this
-    // screen the keyboard actually covers and pad the bottom by exactly that amount. If the
-    // system already resized the window, the measured overlap is 0 and nothing is added.
     useEffect(() => {
         let timers = [];
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -108,7 +94,6 @@ const ConversationCustomer = ({ navigation, route }) => {
                 });
             };
             updateOffset();
-            // Android may finish resizing the window slightly later; re-measure to settle.
             timers.push(setTimeout(updateOffset, 150));
             timers.push(setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 200));
         });

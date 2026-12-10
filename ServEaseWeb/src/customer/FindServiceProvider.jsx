@@ -3,16 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import CustomerSidebar from '../components/CustomerSidebar.jsx';
 import { browseServiceProviders } from '../api/client';
 
-// Two dropdowns sit next to the search bar (Figma): a status filter and a category filter.
-// Each option maps to the query params of GET /api/service-providers. These lists only describe
-// the FILTERS — every provider shown on the screen (name, location, rating, badges) comes
-// from the backend.
 const STATUS_OPTIONS = [
-  // "All" = every provider: available, unavailable and top-rated, no status filtering.
   { value: 'all', label: 'All', query: {} },
   { value: 'available', label: 'Available', query: { available: true } },
   { value: 'unavailable', label: 'Unavailable', query: { available: false } },
-  // The list arrives sorted by rating; it is also sorted again below so "Top-rated" is reliable.
   { value: 'top-rated', label: 'Top-rated', query: {} },
 ];
 
@@ -24,9 +18,6 @@ const CATEGORY_OPTIONS = [
   { value: 'home', label: 'Home', query: { category: 'Home Repair Services' } },
 ];
 
-// The provider's location comes from the provider's own account (stored by the backend).
-// The API may send it ready-made (locationName / address / location) or as separate parts
-// (street, barangay, city, ...). Whatever arrives is shown; nothing is invented here.
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const resolveLocation = (p = {}) => {
   const direct = [
@@ -163,8 +154,6 @@ export default function FindServiceProvider() {
   const [statusFilter, setStatusFilter] = useState(STATUS_OPTIONS[0].value);
   const [categoryFilter, setCategoryFilter] = useState(CATEGORY_OPTIONS[0].value);
 
-  // Live provider list from the backend. The server does the search + filtering;
-  // typing is debounced so every keystroke does not fire a request.
   const [providers, setProviders] = useState([]);
   const [loadState, setLoadState] = useState('loading'); // 'loading' | 'done' | 'error'
 
@@ -182,7 +171,6 @@ export default function FindServiceProvider() {
       })
         .then((data) => {
           if (cancelled) return;
-          // Map the server shape onto the card fields below.
           let list = (data?.providers ?? []).map((p) => ({
             id: p.id,
             name: p.name,

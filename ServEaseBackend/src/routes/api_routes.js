@@ -16,8 +16,6 @@ router.use('/auth', require('./auth_routes'));
 router.use('/providers', require('./provider_routes'));
 router.use('/users', require('./user_routes'));
 router.use('/reports', require('./report_routes'));
-// Customer side of the service request flow; the provider side is mounted
-// inside provider_routes.js at /api/providers/requests.
 router.use('/service-requests', require('./servicerequest_routes').customer);
 
 // Reference data + helpers for the create-request flow (used by the mobile app's step 1).
@@ -54,13 +52,11 @@ router.get('/conversations/:id/messages', authenticate, workflow.listMessages);
 router.post('/conversations/:id/messages', authenticate, workflow.sendMessage);
 router.delete('/conversations/:id', authenticate, workflow.deleteConversation);
 
-// PayMongo: webhook (called by PayMongo, signature-verified, no JWT) and the
-// browser landing page after checkout. See utils/paymongo.js.
+// PayMongo
 router.post('/payments/webhook', workflow.paymongoWebhook);
 router.get('/payments/return', workflow.paymentReturn);
 
-// FCM push registration: the app registers its device token after login and
-// removes it on logout. Every notification then also arrives as a push.
+// FCM push registration
 router.post('/devices', authenticate, workflow.registerDevice);
 router.delete('/devices', authenticate, workflow.unregisterDevice);
 

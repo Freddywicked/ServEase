@@ -8,7 +8,6 @@ import { openConversation, syncUnreadFromConversations } from '../utils/chatUnre
 import { AVATAR_URL_PATTERN, POLL_INTERVAL_MS, ROUTES, TEXT } from '../constants/messaging';
 
 const MessageServiceProvider = ({ navigation }) => {
-    // Conversations come from GET /conversations (see api/providerWorkApi.js for the shape).
     const [conversations, setConversations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -22,17 +21,13 @@ const MessageServiceProvider = ({ navigation }) => {
             syncUnreadFromConversations(list); // keeps the navbar number in step with the list
             setLoadFailed(false);
         } catch (error) {
-            // Keep the last known list. A 401 is already handled by api/client.
             setLoadFailed(true);
         }
     }, []);
 
-    // Reload whenever the screen regains focus so new messages and unread dots update.
     useFocusEffect(
         useCallback(() => {
             loadConversations().finally(() => setLoading(false));
-            // Keep polling while the list is on screen so new messages and unread dots
-            // arrive in real time.
             const timer = setInterval(loadConversations, POLL_INTERVAL_MS);
             return () => clearInterval(timer);
         }, [loadConversations]),
@@ -55,7 +50,7 @@ const MessageServiceProvider = ({ navigation }) => {
             await deleteConversation(deleteTarget.id);
             const remaining = conversations.filter((c) => c.id !== deleteTarget.id);
             setConversations(remaining);
-            syncUnreadFromConversations(remaining); // keeps the navbar number in step with the list
+            syncUnreadFromConversations(remaining);
             setDeleteTarget(null);
         } catch (error) {
             setDeleteTarget(null);
@@ -104,7 +99,6 @@ const MessageServiceProvider = ({ navigation }) => {
     );
 
     const handleOpenConversation = (conversation) => {
-        // Opening a thread marks it read: its dot goes away and the navbar number drops by one.
         if (conversation.hasUnread) {
             setConversations((prev) => prev.map((c) => (c.id === conversation.id ? { ...c, hasUnread: false } : c)));
         }
@@ -174,7 +168,6 @@ const MessageServiceProvider = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-    // Delete-message popup (Figma: "Message - Customer - Delete message modal")
     deleteOverlay: {
         flex: 1,
         backgroundColor: 'rgba(211, 211, 211, 0.5)',

@@ -6,36 +6,6 @@ import { ROUTES } from '../navigation/routes';
 import { getServiceRequest, respondToQuotation } from '../api/servicerequest_api';
 import { AttachmentRow } from '../components/HistoryDetailParts';
 
-/* ============================================================================
- * RequestDetails (Customer app) — review a quotation or read a closed request
- * ----------------------------------------------------------------------------
- * Nothing on this screen is hard-coded. Everything comes from the backend:
- *
- *   Load     GET  /service-requests/:id   (getServiceRequest)
- *            The quotation lives on the provider entry whose status is 'quoted'
- *            (toCustomerDto in the backend): providers[].quote = {
- *              labor, parts, serviceFee, total, notes,
- *              initialFeePercent, initialAmount
- *            }
- *            - labor / parts / serviceFee   line items, always listed in this order (parts is 0.00 when
- *                                           the provider set no price; serviceFee is the platform fee,
- *                                           separate from the initial payment)
- *            - total                        quotation total (falls back to the sum of the line items)
- *            - initialFeePercent            the business rule for the initial payment, sent by the
- *                                           backend so the app and the payment validation always agree
- *            - initialAmount                the exact initial payment to charge (server-rounded)
- *   Respond  POST /service-requests/:id/quotation/respond  (respondToQuotation) { approve: boolean }
- *            Approve -> the provider is booked and notified, then the customer is asked to pay the
- *                       initial fee (Payment screen, stage 'initial').
- *            Decline -> opens the "Reason for Rejection" modal; Send -> { approve: false, reason }.
- *                       The quotation is declined and the provider is notified with the reason; the
- *                       request moves to the Closed tab (backend: closedBy 'customer',
- *                       closedAction 'declined', reason). Nothing is sent until the customer taps Send.
- *
- * Layout follows the Figma "SR- Quotation" frame (402px wide): Roboto title, 16px request number,
- * 8px line items, 96x32 Approve / Decline buttons aligned to the right.
- * ========================================================================== */
-
 const FONTS = { roboto: 'Roboto' };
 const CLOSED_STATUSES = ['Declined', 'Rejected', 'Cancelled'];
 
@@ -141,9 +111,7 @@ const RequestDetails = ({ navigation, route }) => {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [acting, setActing] = useState(false);
-    // null | 'approved' — which modal (if any) is on screen.
     const [modalStep, setModalStep] = useState(null);
-    // "Reason for Rejection" modal (customer declining the quotation).
     const [rejectOpen, setRejectOpen] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
 
@@ -163,9 +131,6 @@ const RequestDetails = ({ navigation, route }) => {
                 const declined = recipients.find((p) => p.status === 'declined');
                 const isClosed = Boolean(route?.params?.readOnly) || CLOSED_STATUSES.includes(request.status);
                 const quote = quoted?.quote;
-
-                // Labor, Parts and Service Fee are always listed in this order. Parts shows 0.00 when the
-                // provider set no price for parts; the service fee (platform fee) is set by the backend.
                 const lineItems = [
                     { label: 'Labor', amount: toAmount(quote?.labor) },
                     { label: 'Parts', amount: toAmount(quote?.parts) },
@@ -224,8 +189,6 @@ const RequestDetails = ({ navigation, route }) => {
     const handleClose = () => {
         navigation.goBack();
     };
-
-    // Approving books the provider (request_status -> 'Approved') and notifies them.
     const handleApprove = async () => {
         if (acting) return;
         setActing(true);
@@ -239,7 +202,7 @@ const RequestDetails = ({ navigation, route }) => {
         }
     };
 
-    // Decline opens the "Reason for Rejection" modal; nothing is sent until Send.
+    //Decline opens the "Reason for Rejection" modal, nothing is sent until Send.
     const handleDecline = () => {
         if (acting) return;
         setRejectReason('');
@@ -252,7 +215,7 @@ const RequestDetails = ({ navigation, route }) => {
         setRejectReason('');
     };
 
-    // Declining the quotation notifies the provider (with the reason) and the request goes to the Closed tab.
+    //Declining the quotation notifies the provider (with the reason) and the request goes to the Closed tab.
     const handleSendRejection = async () => {
         const reason = rejectReason.trim();
         if (acting) return;
@@ -282,7 +245,6 @@ const RequestDetails = ({ navigation, route }) => {
         });
     };
 
-    // The percentage is part of the sentence only when the backend sent it.
     const initialFeeSentence =
         detail?.initialFeePercent !== null && detail?.initialFeePercent !== undefined
             ? `the initial fee which is the ${formatPercent(detail.initialFeePercent)}% of the total service repair cost`
@@ -348,7 +310,7 @@ const RequestDetails = ({ navigation, route }) => {
                 )}
             </ScrollView>
 
-            {/* Modal — asks for the initial payment after approving the quotation. */}
+            {}
             <Modal visible={modalStep === 'approved'} transparent animationType="fade" onRequestClose={() => setModalStep(null)}>
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCardCompact}>

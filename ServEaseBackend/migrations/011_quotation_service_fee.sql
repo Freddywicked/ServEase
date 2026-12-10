@@ -1,5 +1,4 @@
 -- Platform fee captured when a provider creates a quotation.
--- NULL is intentional for existing quotations: utils/pricing.js applies the configured fallback to them.
 BEGIN;
 
 ALTER TABLE public.quotations

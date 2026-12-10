@@ -9,28 +9,6 @@ import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { createServiceRequest } from '../api/servicerequest_api';
 import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
 
-/* ============================================================================
- * AIResult (step 2 of 4 — shows the diagnosis)
- * ----------------------------------------------------------------------------
- * Displays draft.aiDiagnosis, which AIDiagnosis.js stored after calling the AI
- * endpoint. Two ways out:
- *
- * The confidence is shown as plain text ("82% AI Confidence based on similar reported
- * cases") — there is no confidence progress bar on this screen.
- *
- *   "Yes, solved"            -> POST /service-requests with resolvedByAi: true.
- *                               The backend stores it as 'resolved_self_ai' with no
- *                               provider, so AI-handled requests can be tracked. Then the
- *                               draft is cleared and the customer returns home.
- *   "Find Service Providers" -> RecommendServiceProvider when no provider was preselected.
- *   "Submit request to ..."  -> otherwise sends directly to the provider chosen on
- *                               ProviderDetails. Either path keeps the diagnosis in the draft
- *                               so it is saved on SERVICE_REQUEST.ai_diagnosis and visible to
- *                               the provider.
- *
- * The diagnosis is sent as an object — store it as jsonb in the single
- * SERVICE_REQUEST.ai_diagnosis column (or split it out later if providers need to query it).
- * ========================================================================== */
 
 const CURRENT_STEP = 2;
 
@@ -45,11 +23,6 @@ const AIResult = ({ navigation }) => {
     const isBusy = isSaving || isSubmitting;
 
     useEffect(() => {
-        // Landed here without a diagnosis (e.g. restored navigation state): nothing to show,
-        // so continue to the provider step instead of rendering an empty screen.
-        // Only while this screen is FOCUSED — it stays mounted under SubmitServiceRequest,
-        // and without this guard the draft reset on Done/problem-solved made this effect
-        // fire and steal the navigation back to RecommendServiceProvider.
         if (!diagnosis && navigation.isFocused()) {
             navigation.replace(providerId ? ROUTES.AI_DIAGNOSIS : ROUTES.RECOMMEND_SERVICE_PROVIDER);
         }
@@ -67,8 +40,6 @@ const AIResult = ({ navigation }) => {
         try {
             await createServiceRequest(useServiceRequestDraftStore.getState(), { resolvedByAi: true });
             resetDraft();
-            // reset (not navigate): land on the dashboard with a clean stack, so the
-            // whole create-request flow is gone and Back can't return to it.
             navigation.reset({ index: 0, routes: [{ name: ROUTES.CUSTOMER_HOME }] });
         } catch (error) {
             setIsSaving(false);

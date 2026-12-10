@@ -6,9 +6,6 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { requestPasswordReset } from '../api/passwordReset';
 
-// The Figma frame is 402 x 874. Positions and box sizes below are the Figma value times `s`,
-// so the screen keeps the same proportions on any phone. Fonts, padding and radii match
-// the Login screen so both screens look consistent.
 const DESIGN_W = 402;
 const DESIGN_H = 874;
 
@@ -44,7 +41,6 @@ const ForgotPassword = ({ navigation }) => {
 
         setSubmitting(true);
         try {
-            // The backend emails a one-time code (and answers the same for unknown emails).
             const res = await requestPasswordReset(email);
             navigation.navigate('OTPForgotPassword', {
                 email: email.trim().toLowerCase(),
@@ -66,7 +62,7 @@ const ForgotPassword = ({ navigation }) => {
                     style={{ position: 'absolute', left: px(102), top: px(51), width: px(198), height: px(198), resizeMode: 'contain' }}
                 />
 
-                {/* Back button (11 x 19) */}
+                {}
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
@@ -83,9 +79,7 @@ const ForgotPassword = ({ navigation }) => {
                     Forgot Password
                 </Text>
 
-                {/* Field + error + button live in ONE column, so the error can never overlap
-                    the button. The error slot reserves space even when empty, so the button
-                    does not jump when an error appears. */}
+                {}
                 <View style={{ position: 'absolute', left: px(33), top: px(345), width: px(336) }}>
                     <Text style={styles.label}>ENTER EMAIL ADDRESS</Text>
 

@@ -5,10 +5,7 @@ import { useChatUnreadCount, useChatUnreadPolling } from '../utils/chatUnread';
 import { useTrackBadges, useTrackBadgePolling } from '../utils/trackBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
 
-const NAVY = '#18315B'; // matches the design: active circle + labels
-
-// History is NOT a tab: it is reached from the arrow on the dashboard's History card.
-// Each tab carries an active (white) and inactive (colored) icon.
+const NAVY = '#18315B'; 
 const TAB_ITEMS = [
     { key: 'CustomerDashboard', label: 'Home', activeIcon: require('../assets/icon_home_white.png'), inactiveIcon: require('../assets/icon_home_colored.png') },
     { key: 'FindServiceProvider', label: 'Find', activeIcon: require('../assets/icon_search_white.png'), inactiveIcon: require('../assets/icon_search_colored.png') },
@@ -17,8 +14,6 @@ const TAB_ITEMS = [
     { key: 'CustomerProfile', label: 'Profile', activeIcon: require('../assets/icon_profile_white.png'), inactiveIcon: require('../assets/icon_profile_colored.png') },
 ];
 
-// Which screens show the navbar, and which tab each one highlights.
-// Any screen NOT listed here hides the bar (e.g. ConversationCustomer, which has its own back button).
 const ACTIVE_TAB_BY_ROUTE = {
     CustomerDashboard: 'CustomerDashboard',
     FindServiceProvider: 'FindServiceProvider',
@@ -28,47 +23,28 @@ const ACTIVE_TAB_BY_ROUTE = {
     CustomerProfile: 'CustomerProfile',
     History: 'CustomerDashboard', // History lives under Home
     HistoryDetails: 'CustomerDashboard', // opened from History
-
-    // Create Service Request flow (steps 1-4): bar shown with Home highlighted, per the designs.
-    // Keys are the screen names registered in App.js.
     CreateServiceRequest: 'CustomerDashboard',
     AIDiagnosis: 'CustomerDashboard',
     AIResult: 'CustomerDashboard',
     RecommendServiceProvider: 'CustomerDashboard',
     SubmitServiceRequest: 'CustomerDashboard',
-
-    // Track flow (My Requests -> Request Details -> Payment -> Ratings): Track stays highlighted.
     RequestDetails: 'Track',
     RepairDetails: 'Track', // expanded tracking opened from the View button on a Track card
     Payment: 'Track',
     Ratings: 'Track',
 };
 
-/**
- * Rendered ONCE at the app root, next to (not inside) the navigator, so it never
- * takes part in screen-transition animations. See the App.js wiring.
- *
- *   navigationRef - the ref passed to <NavigationContainer ref={...}>
- *   routeName     - name of the currently focused screen (kept in App.js state)
- */
+
 const CustomerNavBar = ({ navigationRef, routeName }) => {
     const insets = useSafeAreaInsets();
     const activeTab = ACTIVE_TAB_BY_ROUTE[routeName];
 
-    // Real-time unread-conversation count, polled from the backend (see utils/chatUnread.js).
-    // Polls only while the bar is visible (i.e. the user is signed in on a tab screen).
     useChatUnreadPolling(!!activeTab);
     const unreadChatCount = useChatUnreadCount();
-    // Track icon indicator: requests with something new for the customer (new quotation, provider
-    // progress, ...). Polled like the chat count; cleared by tapping the Track icon (see handlePress).
     useTrackBadgePolling(!!activeTab, routeName);
     const { counts: trackCounts, markNavSeen } = useTrackBadges();
-    // Add more tabs here later without touching the render code.
     const badgeCounts = { MessageCustomer: unreadChatCount, Track: trackCounts.nav };
     const [keyboardVisible, setKeyboardVisible] = useState(false);
-
-    // Hide the bar while the keyboard is open (chat input, search bar) so it doesn't
-    // float above the keyboard or squeeze the screen.
     useEffect(() => {
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
         const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -80,8 +56,6 @@ const CustomerNavBar = ({ navigationRef, routeName }) => {
         };
     }, []);
 
-    // Being on the Track screen means the customer is looking at it, so its nav indicator stays cleared
-    // (e.g. a quotation arrives while Track is open, or Track was opened from a deep link).
     useEffect(() => {
         if (routeName === 'Track' && trackCounts.nav > 0) markNavSeen();
     }, [routeName, trackCounts.nav, markNavSeen]);
@@ -89,9 +63,6 @@ const CustomerNavBar = ({ navigationRef, routeName }) => {
     if (!activeTab || keyboardVisible) return null;
 
     const handlePress = (tabKey) => {
-        // Compare with the screen we're actually on (not the highlighted tab), so Home
-        // still works from History, where Home is highlighted but we're not on the dashboard.
-        // Tapping the Track icon clears its indicator right away (the per-tab ones on Track stay until tapped).
         if (tabKey === 'Track') markNavSeen();
         if (tabKey === routeName || !navigationRef.isReady()) return;
         navigationRef.reset(createMainTabState(tabKey, 'CustomerDashboard'));
@@ -157,8 +128,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    // Every tab reserves the same 32px circle, so only its fill changes when active
-    // (no layout shift). Active = filled navy circle with the white icon inside.
     iconWrap: {
         width: 32,
         height: 32,

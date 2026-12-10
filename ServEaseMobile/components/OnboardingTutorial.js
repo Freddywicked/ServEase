@@ -1,7 +1,3 @@
-// components/OnboardingTutorial.js
-// Pure UI. Shown inside SplashScreen on a fresh install. Nothing is saved here:
-// - the top-right pill (always visible) only switches which role's tutorial is being previewed
-// - SKIP (lower right, above Next) jumps to the last slide; only Get Started (last slide) calls onFinish (SplashScreen sends the user to LoginScreen)
 import React, { useRef, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +16,6 @@ const OnboardingTutorial = ({ role, onSwitchRole, onFinish }) => {
 
     const goToSlide = (target) => {
         listRef.current?.scrollToIndex({ index: target, animated: true });
-        // Set it here too: programmatic scrolls don't reliably fire onMomentumScrollEnd.
         setIndex(target);
     };
 
@@ -32,8 +27,6 @@ const OnboardingTutorial = ({ role, onSwitchRole, onFinish }) => {
         goToSlide(index + 1);
     };
 
-    // SKIP only skips the slides: jump straight to the last one. The user still taps
-    // Get Started there to continue to LoginScreen.
     const goToLast = () => goToSlide(slides.length - 1);
 
     return (

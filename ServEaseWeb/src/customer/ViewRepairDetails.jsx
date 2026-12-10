@@ -4,47 +4,6 @@ import { Check, ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
 import CustomerSidebar from '../components/CustomerSidebar';
 import { getRepairDetails } from '../api/client';
 
-/* =====================================================================================
-   VIEW REPAIR DETAILS (customer) — live data
-   -------------------------------------------------------------------------------------
-   Opened from the "View" button of an On-going card in Track Requests
-   (route: /customer/requests/:requestId/repair-details).
-
-   Everything on this screen comes from the backend. Whatever the service provider pushes
-   from Active Jobs > Update Status (stage, notes, images / videos) is stored by
-   PATCH /api/provider/jobs/:id/status and read back here with:
-
-     GET /api/service-requests/:requestId/repair-details
-     -> {
-          requestNumber, providerName,
-          serviceLocationType: 'home' | 'shop',
-          statusLabel,            // e.g. "In progress"
-          isPaid,                 // final balance settled
-          steps: [{
-            key, label,           // already matches the location type (Shop: Assessing /
-                                  // Repairing / Quality Checking / Completed, Home: Preparing /
-                                  // Service Provider is on the way / Arrived at the Customer's
-                                  // location / Completed)
-            done,                 // the provider has updated this step
-            updatedAt,            // ISO time of the latest update of the step
-            updates: [{
-              id, updatedAt, notes,
-              attachments: [{ id, url, type: 'image' | 'video', name }]
-            }]
-          }]
-        }
-
-   Figma (Track Requests - View Repair Details with / without attachments):
-     - A step the provider has updated: blue circle + check. Not updated yet: dark circle.
-     - Without notes or attachments the step only reads
-       "The repair status was updated at June 24, 2026, 9:12 AM."
-     - With notes and / or attachments the step shows the date, "Service Provider’s Note",
-       the note and a row of 137 x 176 thumbnails (video = play icon, image = picture).
-       Clicking a thumbnail opens it full size.
-     - The last step ("Completed") stays dark until the customer has paid the balance.
-   The page refreshes itself, so a new provider update shows up without a reload.
-   ===================================================================================== */
-
 const POLL_INTERVAL_MS = 15000;
 
 const SF_PRO = { fontFamily: "'SF Pro', 'SF Pro Text', Inter, system-ui, sans-serif" };
@@ -112,7 +71,6 @@ const mapDetails = (raw) => {
       state,
       updatedAt: lastAt,
       updates,
-      // Shop-based jobs show "Payment Pending" on the finished step until the balance is paid.
       paymentPending: isLast && done && !isPaid && locationType === 'shop',
     };
   });
@@ -126,7 +84,6 @@ const mapDetails = (raw) => {
   };
 };
 
-/* ------------------------------------ small UI parts ------------------------------------ */
 
 function StepDot({ state }) {
   const base = 'flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full';
@@ -140,7 +97,6 @@ function StepDot({ state }) {
   return <span className={`${base} bg-[#414141]`} />;
 }
 
-// Grey "picture" glyph used when a thumbnail has nothing to show (Figma image tile).
 function PictureGlyph() {
   return (
     <svg width="58" height="58" viewBox="0 0 24 24" aria-hidden="true">
@@ -151,7 +107,6 @@ function PictureGlyph() {
   );
 }
 
-// 137 x 176 thumbnail (Figma Rectangle 3524…3529). Image = the photo, video = first frame + play icon.
 function Thumbnail({ attachment, onOpen }) {
   const [failed, setFailed] = useState(false);
   const isVideo = attachment.type === 'video';
@@ -355,7 +310,6 @@ function StepRow({ step, onOpenMedia }) {
   );
 }
 
-/* ------------------------------------ page ------------------------------------ */
 
 export default function ViewRepairDetails() {
   const { requestId } = useParams();
@@ -366,9 +320,6 @@ export default function ViewRepairDetails() {
   const [viewer, setViewer] = useState(null); // { items, index }
   const lastSignature = useRef('');
   const loadSeq = useRef(0);
-
-  // GET /api/service-requests/:requestId/repair-details. `silent` = background refresh (no spinner,
-  // keeps the current screen if it fails, and does nothing when nothing changed).
   const load = useCallback(
     async ({ silent = false } = {}) => {
       const seq = ++loadSeq.current;
@@ -401,7 +352,6 @@ export default function ViewRepairDetails() {
     };
   }, [load]);
 
-  // New provider updates appear on their own; also refresh when coming back to this tab.
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === 'visible') load({ silent: true });

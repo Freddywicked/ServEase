@@ -8,16 +8,11 @@ import { getMyServiceRequests } from '../api/servicerequest_api';
 import { formatShortDate } from '../utils/formatters';
 import { ROUTES } from '../navigation/routes';
 
-// Figma specifies Roboto (header) and Quicksand (search placeholder). Fill these in with the
-// font names you load in the app (e.g. 'Roboto-Bold', 'Quicksand-Medium').
-// Left undefined, the platform default font is used.
 const FONTS = {
     header: undefined, // Roboto Bold
     search: undefined, // Quicksand Medium
 };
 
-// Everything about a request that the search box can match: its id, category, status, date,
-// the provider names and any other text the backend sent (problem details, etc.). Nothing is hard-coded.
 const buildSearchText = (item) => {
     const parts = [];
     Object.values(item || {}).forEach((value) => {
@@ -30,15 +25,12 @@ const buildSearchText = (item) => {
     return parts.join(' ').toLowerCase();
 };
 
-// One merged history: every repair and its transactions in a single list.
 const History = ({ navigation }) => {
     const [query, setQuery] = useState('');
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
-
-    // The customer's submitted requests, newest first (GET /service-requests).
     const loadHistory = useCallback(async () => {
         try {
             setRequests(await getMyServiceRequests());

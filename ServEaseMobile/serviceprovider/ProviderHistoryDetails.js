@@ -9,11 +9,7 @@ import {
     GradientButton, detailStyles as styles,
 } from '../components/HistoryDetailParts';
 
-// Route name from App.js (receipt of the final payment).
 const RECEIPT_ROUTE = 'ReceiptView';
-
-// Service provider side: one repair from "Request received" up to the customer's review.
-// Opened from ServiceProviderHistory.js / the History container on ServiceProviderDashboard.js.
 const ProviderHistoryDetails = ({ navigation, route }) => {
     const requestId = route?.params?.requestId ?? route?.params?.id;
     const [details, setDetails] = useState(null);
@@ -71,7 +67,7 @@ const ProviderHistoryDetails = ({ navigation, route }) => {
                 <TimelineSection steps={details.timeline} />
                 <PaymentSection title="Earnings" rows={details.payments} />
 
-                {/* Customer review: left blank until the customer submits a rating/review */}
+                {}
                 <ReviewSection review={details.review} />
 
                 {!!details.receipt && (

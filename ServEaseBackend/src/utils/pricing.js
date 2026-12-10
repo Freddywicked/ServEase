@@ -1,15 +1,3 @@
-// src/utils/pricing.js
-// ONE place for the money rules of a quotation, shared by workflow_controllers.js (tracking, payment
-// due) and servicerequest_controllers.js (the customer's request details), so the mobile and web apps
-// always see the same numbers.
-//
-//   provider total  = labor + parts
-//   service fee     = 5% of the provider amount covered by an initial/final payment
-//   initial payment = 20% of the provider total + 5% of that initial provider amount
-//   final payment   = the remaining provider amount + the remaining service fee
-// Additional payments carry no service fee. The 20% booking payment and the 5% platform fee
-// are separate charges with separate purposes.
-
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 // Initial payment the customer makes to confirm the booking and secure the appointment slot.
@@ -38,12 +26,9 @@ const initialAmountFor = (labor, parts) => {
   return round2(initialBase + serviceFeeFor(initialBase));
 };
 
-// Quotation acceptance alone does not start a job. All customer/provider screens use this
-// same server-side milestone: a confirmed payment specifically for the initial stage.
+// Quotation acceptance alone does not start a job.
 const hasPaidInitialPayment = (payments = []) =>
   payments.some((payment) => payment.status === 'paid' && payment.stage === 'initial');
-
-// What the customer apps read from providers[].quote (RequestDetails.js).
 const toQuoteDto = (q) => {
   const b = quoteBreakdown(q);
   return {
@@ -56,10 +41,6 @@ const toQuoteDto = (q) => {
   };
 };
 
-// How much of each PAID payment is ServEase's 5% platform fee. Initial and final payments include
-// their own fee; additional payments carry none. The provider keeps the rest of each payment.
-// For a 1,500 provider quotation: initial = 300 + 15, final = 1,200 + 60.
-// Returns a Map(payment_id -> fee portion) for receipts and provider earnings.
 const feeSplit = (quote, payments) => {
   const out = new Map();
   if (!quote) return out;
@@ -83,9 +64,6 @@ const feeSplit = (quote, payments) => {
   return out;
 };
 
-// Stored in service_request_providers.declined_reason when the CUSTOMER declines a quotation, so the
-// Closed tab can tell "you declined" from "the provider declined" without a new column. A customer's
-// optional detail follows the marker; legacy rows contain only the marker itself.
 const CUSTOMER_DECLINED_QUOTATION_REASON = 'The customer declined the quotation';
 
 const encodeCustomerQuotationDecline = (reason) => {

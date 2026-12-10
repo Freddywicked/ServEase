@@ -2,18 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Play, Search, Star } from 'lucide-react';
 
-/* =====================================================================================
-   HISTORY — shared building blocks
-   Used by:
-     customer:  History.jsx (list)            HistoryDetails.jsx (details)
-     provider:  ServiceProviderHistory.jsx    ProviderHistoryDetails.jsx
-   Nothing here is hard-coded: every row, step, amount, review and attachment comes from the
-   backend. See the comments in each page for the endpoint + response shape it expects.
-   ===================================================================================== */
-
-// ---------- formatters ------------------------------------------------------------------
-
-// ISO timestamp (or date-only string) -> "Dec 2, 2026"
 export const formatDate = (iso) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -40,27 +28,12 @@ export const formatPesoCompact = (n) => {
   })}`;
 };
 
-// ---------- shared button styles (Figma: Button/View Receipt, Button/Rate and Review) ----
 
 export const BUTTON_PRIMARY =
   'box-border flex h-[35px] w-[168px] cursor-pointer items-center justify-center rounded-[10px] border-0 bg-gradient-to-r from-[#0255AF] to-[#04A5A5] px-3 py-[10px] font-[Roboto] text-[13px] font-bold leading-[15px] text-white no-underline';
 export const BUTTON_GOLD =
   'box-border flex h-[35px] w-[168px] cursor-pointer items-center justify-center rounded-[10px] border-0 bg-[rgba(202,189,103,0.95)] px-3 py-[10px] font-[Roboto] text-[13px] font-bold leading-[15px] text-white no-underline';
 
-/* =====================================================================================
-   LIST  (History / Service Provider History)
-   Figma: "History - Customer" — heading, "Search details" bar, one 86px card per entry:
-     left : title (bold) + "Person | Date"      right: amount (bold) + status
-   ===================================================================================== */
-
-/**
- * fetchHistory()      -> Promise<{ items: [...] }>   (module-level function, so its identity is stable)
- * detailsPath(item)   -> string | null               where a click on the row goes
- * personKey           -> item field shown after the title ("providerName" / "customerName")
- *
- * item: one finished request — { id, requestNumber, title, <personKey>, date, status, amount? }
- * Its repair, payments and review all open in the details screen.
- */
 export function HistoryListView({ fetchHistory, detailsPath, personKey }) {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState([]);
@@ -86,7 +59,6 @@ export function HistoryListView({ fetchHistory, detailsPath, personKey }) {
     };
   }, [fetchHistory]);
 
-  // "Search details": matches the title, request number, person, status, date and amount.
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
@@ -188,10 +160,6 @@ export function HistoryListView({ fetchHistory, detailsPath, personKey }) {
   );
 }
 
-/* =====================================================================================
-   DETAILS  (HistoryDetails / ProviderHistoryDetails)
-   Figma: "History - Customer" details (with / without attachments)
-   ===================================================================================== */
 
 function SectionTitle({ children, className = '' }) {
   return (
@@ -283,18 +251,6 @@ export function PaymentRows({ rows = [], total, totalLabel }) {
   );
 }
 
-/**
- * heading        "History" (customer) / "History Details" (provider)
- * person         { name, address, photo, rating? }   rating only shows when the backend sends one
- * concern        free-text narration from the customer
- * attachments    [{ id, type: 'image' | 'video', url }]   section hidden when empty
- * timeline       [{ label, date }]                        labels/dates come from the request's real stages
- * payments       [{ label, amount }]  total/totalLabel    bold last row
- * review         undefined = no review section (customer side)
- *                null      = review section shown but blank (provider side, not rated yet)
- *                { rating, comment }
- * children       the button row
- */
 export function HistoryDetailsView({
   heading,
   requestNumber,
@@ -323,7 +279,7 @@ export function HistoryDetailsView({
           Request #{String(requestNumber ?? '').replace(/^#/, '')}
         </h2>
 
-        {/* Person */}
+        {}
         <SectionTitle className="mt-[14px]">{personTitle}</SectionTitle>
         <div className="mt-[9px] flex items-center gap-5">
           {person?.photo || person?.avatarUrl ? (
@@ -353,7 +309,7 @@ export function HistoryDetailsView({
           </div>
         </div>
 
-        {/* Concern */}
+        {}
         <SectionTitle className="mt-[14px]">{concernTitle}</SectionTitle>
         <p className="m-0 mt-[2px] whitespace-pre-wrap font-[SF_Pro,system-ui,sans-serif] text-[14px] font-normal leading-[24px] text-[#292727]">
           {concern}
@@ -361,7 +317,7 @@ export function HistoryDetailsView({
 
         {attachments.length > 0 && <AttachmentStrip attachments={attachments} />}
 
-        {/* Timeline */}
+        {}
         {timeline.length > 0 && (
           <>
             <SectionTitle className="mt-[20px]">Timeline</SectionTitle>
@@ -382,7 +338,7 @@ export function HistoryDetailsView({
           </>
         )}
 
-        {/* Payment / Earnings */}
+        {}
         {payments.length > 0 && (
           <>
             <SectionTitle className="mt-[18px]">{paymentTitle}</SectionTitle>
@@ -390,7 +346,7 @@ export function HistoryDetailsView({
           </>
         )}
 
-        {/* Customer review (provider side). Stays blank until the customer submits one. */}
+        {}
         {review !== undefined && (
           <div className="mt-[22px]">
             <div className="flex items-center gap-[17px]">
@@ -405,7 +361,7 @@ export function HistoryDetailsView({
           </div>
         )}
 
-        {/* Buttons */}
+        {}
         <div className="mt-[56px] flex flex-wrap justify-end gap-[12px]">{children}</div>
       </div>
     </div>

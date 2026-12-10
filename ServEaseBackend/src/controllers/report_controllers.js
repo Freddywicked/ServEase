@@ -138,7 +138,7 @@ const positiveInteger = (value, fallback, maximum = Number.MAX_SAFE_INTEGER) => 
   return Math.min(parsed, maximum);
 };
 
-// GET /api/admin/reports?tab=all|user|system|resolved&search=&page=&pageSize=
+
 const getAdminReports = asyncHandler(async (req, res) => {
   const tab = String(req.query.tab || 'all');
   if (!['all', 'user', 'system', 'resolved'].includes(tab)) throw new ApiError(400, 'Unknown report tab');
@@ -153,14 +153,14 @@ const getAdminReports = asyncHandler(async (req, res) => {
   res.json({ reports: rows.map((row) => adminReport(row)), total, page, pageSize });
 });
 
-// GET /api/admin/reports/:id — fresh signed URLs for private report media.
+
 const getAdminReport = asyncHandler(async (req, res) => {
   const row = await Report.findById(req.params.id);
   if (!row) throw new ApiError(404, 'Report not found');
   res.json({ report: adminReport(row, await signedAttachments(row)) });
 });
 
-// PATCH /api/admin/reports/:id/status { status: resolved|dismissed, admin_note }
+
 const updateAdminReportStatus = asyncHandler(async (req, res) => {
   const status = String(req.body?.status || '').toLowerCase();
   if (!['resolved', 'dismissed'].includes(status)) {

@@ -101,8 +101,6 @@ export default function CustomerEditProfile() {
     return () => {
       cancelled = true;
     };
-    // Re-run only when the logged-in account changes, so typing is never overwritten
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey]);
 
   if (loading) return null;
@@ -163,8 +161,6 @@ export default function CustomerEditProfile() {
       return;
     }
 
-    // PATCH only the text fields that changed, so an unrelated empty address cannot
-    // block a name-only or photo-only update.
     const changes = {};
     if (values.name !== saved.name.trim()) changes.name = values.name;
     if (values.email !== saved.email.trim()) changes.email = values.email;
@@ -195,8 +191,6 @@ export default function CustomerEditProfile() {
         savedPhotoUrl = uploaded?.photoUrl || null;
       }
 
-      // Keep the global auth context in sync (header name, avatar, etc.). Prefer the
-      // backend's normalized user over the locally trimmed values.
       if (setUser) {
         setUser((prev) => ({
           ...prev,

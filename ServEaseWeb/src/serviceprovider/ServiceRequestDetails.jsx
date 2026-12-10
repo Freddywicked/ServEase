@@ -12,29 +12,6 @@ import photoIcon from '../assets/icon_photo.png';
 
 const SECTION_LABEL = `m-0 ${SF_PRO} text-[12px] font-bold leading-[20px] text-[#5B5959]`;
 const SECTION_LABEL_SMALL = `m-0 ${SF_PRO} text-[11px] font-bold leading-[19px] text-[#5B5959]`;
-
-// The request comes from the backend: GET /api/providers/requests/:requestId -> { request: {...} }
-//
-// Shape of the request:
-// {
-//   id: 'SR-0000',
-//   status: 'new' | 'quoted' | 'closed',
-//   canApprove: true,                   // false once this provider already answered
-//   customer: {
-//     name: 'Dominic Alcantara',
-//     address: '123 Maple St QC Manila',
-//     distanceKm: 1.2 | null,           // null until the backend can compute it
-//     avatarUrl: null,                  // optional profile picture URL
-//   },
-//   concern: 'Customer narration of the device problem...',
-//   attachments: [{ url, type: 'image' | 'video', filename }],  // the customer's uploads
-//   photos: [],                         // legacy image-only URLs (older servers)
-//   ai: { diagnosis, confidence, possibleCauses: [] } | null,   // null when the customer skipped the AI step
-//   quote: { labor, parts } | null,     // once a quotation was sent
-//   closedBy: 'provider' | 'customer' | null,
-//   declinedReason: 'text' | null,
-// }
-
 const formatPesos = (n) => Number(n || 0).toLocaleString('en-US');
 
 function PlayGlyph({ size = 49 }) {
@@ -282,11 +259,7 @@ export default function ServiceRequestDetails() {
   const customer = request.customer || {};
   const ai = request.ai;
   const possibleCauses = Array.isArray(ai?.possibleCauses) ? ai.possibleCauses : [];
-  // Only a request still waiting on this provider can be approved or declined.
   const canRespond = request.canApprove ?? request.status === 'new';
-
-  // Typed attachments from the backend; fall back to the legacy image-only `photos` field
-  // while an older server is deployed.
   const attachments = (
     Array.isArray(request.attachments)
       ? request.attachments

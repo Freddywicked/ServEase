@@ -1,10 +1,3 @@
-/**
- * Forgot Password flow: request code -> verify code -> set new password.
- * Mounted in server.js at /api/auth, BEFORE app.use('/api', apiRoutes).
- *
- * Needs: npm i resend bcryptjs express-rate-limit, and the password_resets table
- * (password_resets.sql). Code length/expiry/attempts/cooldown come from config.otp.
- */
 const express = require('express');
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');

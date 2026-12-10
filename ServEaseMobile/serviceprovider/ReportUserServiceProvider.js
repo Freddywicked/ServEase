@@ -4,12 +4,6 @@ import ReportSubmittedModal from '../components/ReportSubmittedModal';
 import { REPORT_TYPES, REPORTER_ROLES } from '../api/report_api';
 
 const DEFAULT_RETURN_TO = 'ServiceProviderProfile';
-
-// Opened from "Report a User" in ReportProblemServiceProvider.js.
-// Submits to POST /reports with type 'user_report', reporter_role 'service_provider'
-// (shows on the Admin side). On success, shows the shared "Report Submitted" modal.
-// Optional route params forwarded to the backend when a screen opens this form
-// about a specific person: { reportedUserId, reportedUserName, serviceRequestId, returnTo }.
 const ReportUserServiceProvider = ({ navigation, route }) => {
     const [showConfirmation, setShowConfirmation] = useState(false);
 

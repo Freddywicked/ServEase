@@ -26,16 +26,6 @@ import { formatPeso, formatShortDate } from '../utils/provider_formatters';
 import { ROUTES as CHAT_ROUTES } from '../constants/messaging';
 import LinearGradient from 'react-native-linear-gradient';
 
-/* ============================================================================
- * Jobs (Service Provider) — "Active Jobs"
- * ----------------------------------------------------------------------------
- * Everything comes from the shared provider Jobs endpoints (see api/providerWork_api.js):
- *   GET /provider/jobs             -> On-going cards (stages, current step, AI suggestion, ...)
- *   GET /provider/jobs/quotations?includePaymentRequests=true
- *       -> unsettled additional-parts requests and their customer price negotiations
- * Accept / Decline use the same job/payment-request negotiation endpoints as the web app.
- * Nothing on this screen is hard-coded data; only labels of the UI itself are static.
- * ========================================================================== */
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -62,9 +52,6 @@ const Jobs = ({ navigation }) => {
     const [selectedFilter, setSelectedFilter] = useState('All');
     const [section, setSection] = useState('ongoing');
     const [searchQuery, setSearchQuery] = useState('');
-
-    // Modals: `acceptedNotice` is the "Price Negotiated" confirmation; `rejectTarget` is the
-    // quotation being declined (its "Reason for Rejection" modal).
     const [busyId, setBusyId] = useState(null);
     const [acceptedNotice, setAcceptedNotice] = useState(false);
     const [rejectTarget, setRejectTarget] = useState(null);
@@ -81,13 +68,10 @@ const Jobs = ({ navigation }) => {
             setQuotations(quotationsData?.quotations ?? []);
             setLoadFailed(false);
         } catch (error) {
-            // Keep the last known data. A 401 is already handled by api/client.
             setLoadFailed(true);
         }
     }, []);
 
-    // Load on focus and poll while visible, matching the web Active Jobs behavior. Cleanup stops
-    // requests when the provider navigates away; pull-to-refresh remains available as well.
     useFocusEffect(
         useCallback(() => {
             loadJobs().finally(() => setLoading(false));
@@ -105,7 +89,6 @@ const Jobs = ({ navigation }) => {
     const handleUpdateStatus = (jobId) => navigation.navigate('JobUpdateStatus', { jobId });
     const handleNotifyAdditionalParts = (jobId) => navigation.navigate('JobAdditionalParts', { jobId });
 
-    // The chat thread id IS the request reference ("SR-0001"), as in IncomingServiceRequest.js.
     const handleMessageCustomer = (quotation) =>
         navigation.navigate(CHAT_ROUTES.CONVERSATION_PROVIDER, {
             conversationId: quotation.jobId,

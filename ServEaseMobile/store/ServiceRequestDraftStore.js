@@ -1,11 +1,5 @@
 import { create } from 'zustand';
 
-// Shared draft for the 5-screen "Create Service Request" flow:
-// CreateServiceRequest -> AIDiagnosis -> AIResult -> RecommendServiceProvider -> SubmitServiceRequest
-// Every screen reads/writes this store instead of passing ever-growing route.params.
-
-// Used as the Idempotency-Key / clientRequestId so a double tap or a retry after a
-// network drop can't create two SERVICE_REQUEST rows for the same draft.
 const newClientRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const emptyDraft = () => ({

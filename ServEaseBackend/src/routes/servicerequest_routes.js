@@ -21,8 +21,6 @@ const upload = multer({
   },
 });
 
-// Request creation accepts the old `photo` field as well as the web app's `photos` / `video`.
-// Multer's global size limit allows videos; the per-image 5 MB rule is checked below.
 const uploadMedia = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024, files: 6 },
@@ -77,16 +75,10 @@ const requireProvider = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// The workflow endpoints (tracking, quotation answers, payments, ratings) live in
-// workflow_controllers.js and use the tables from migrations/002_core_workflow_tables.sql.
 const workflow = require('../controllers/workflow_controllers');
-
-// ----- customer: mounted at /api/service-requests -----
 const customer = express.Router();
 customer.post('/', authenticate, uploadRequestMedia, controller.create);
 customer.get('/', authenticate, controller.listMine);
-// Static paths must come before '/:requestId' — 'active'/'tracking' would
-// otherwise be parsed as a request id (and 400 on parseRequestId).
 customer.get('/active', authenticate, workflow.getActiveRepair);
 customer.get('/tracking', authenticate, workflow.getTracking);
 // Customer History screen (web): closed requests + paid payments.
@@ -94,8 +86,7 @@ customer.get('/history', authenticate, workflow.getCustomerHistory);
 // Web create-request form: categories, location types, time slots, radius range, map start.
 customer.get('/options', authenticate, controller.listCreateOptions);
 customer.get('/time-slots', authenticate, controller.getAppointmentSlots);
-// Mobile create-request flow: the photo and the AI diagnosis happen BEFORE the request
-// row exists (it is created on submit), so these take no :requestId.
+// Mobile create-request flow.
 customer.post('/photos', authenticate, uploadPhoto, controller.uploadPhoto);
 customer.post('/videos', authenticate, uploadVideo, controller.uploadVideo);
 customer.post('/diagnose', authenticate, controller.diagnoseDraft);
@@ -117,8 +108,7 @@ customer.post('/:requestId/payment-requests/:paymentRequestId/negotiate', authen
 customer.post('/:requestId/quotation/respond', authenticate, workflow.respondToQuotation);
 customer.post('/:requestId/payment', authenticate, workflow.payForRequest);
 customer.get('/:requestId/payment-status', authenticate, workflow.getPaymentStatus);
-// Server-computed amounts per payment stage — the web Payment screen shows these
-// instead of trusting values passed through router state.
+// Server-computed amounts per payment stage.
 customer.get('/:requestId/payment-due', authenticate, workflow.getPaymentDue);
 customer.post('/:requestId/rating', authenticate, workflow.rateRequest);
 // Web "View Repair Details": every step the provider updated, with its notes and photos / videos.
@@ -126,7 +116,7 @@ customer.get('/:requestId/repair-details', authenticate, workflow.getRepairDetai
 // Mobile History Details: the whole request (timeline, payments, final-payment receipt, review state).
 customer.get('/:requestId/history', authenticate, workflow.getCustomerHistoryDetails);
 
-// ----- service provider: mounted at /api/providers/requests AND /api/provider/service-requests -----
+//service provider
 const provider = express.Router();
 provider.get('/', authenticate, requireProvider, controller.listIncoming);
 provider.get('/:requestId', authenticate, requireProvider, controller.getIncoming);
@@ -142,6 +132,3 @@ provider.post('/:requestId/progress', authenticate, requireProvider, workflow.up
 provider.post('/:requestId/complete', authenticate, requireProvider, workflow.completeJob);
 
 module.exports = { customer, provider };
-
-// Wired up in src/routes/api_routes.js (/api/service-requests -> customer)
-// and src/routes/provider_routes.js (/api/providers/requests -> provider).

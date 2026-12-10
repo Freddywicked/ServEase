@@ -20,21 +20,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { getRepairDetails } from '../api/servicerequest_api';
 import { formatDateTime } from '../utils/formatters';
 
-/* ============================================================================
- * RepairDetails (Customer app) — expanded tracking of ONE request
- * ----------------------------------------------------------------------------
- * Opened from the "View" button on a Track > Active > On-going card
- * (navigate('RepairDetails', { requestId })).
- *
- * Everything comes from GET /service-requests/:id/repair-details:
- *   steps  -> the request's own step list (shop-based or home-based), each with `done` + time
- *   updates under a step -> what the service provider pushed from JobUpdateStatus:
- *                           the note and any mix of up to 5 photos / videos
- * No step, text, photo or time is hard-coded here. The only sentence this screen writes itself is
- * "The repair status was updated at <time>." for an update that came without a note.
- * ========================================================================== */
-
-// Fonts from the Figma (same convention as IncomingServiceRequest.js).
 const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
 const FONT_QUICKSAND_MEDIUM = { fontFamily: 'Quicksand-Medium' };
 
@@ -46,8 +31,6 @@ const MAX_TILES = 4;
 const TILE_WIDTH = 70;
 const TILE_HEIGHT = 90;
 const POLL_INTERVAL_MS = 15000; // match the web repair-details live refresh
-
-// "June 24, 2026, 9:12 AM"
 const formatLongDateTime = (iso) => {
     const date = new Date(iso);
     if (!iso || Number.isNaN(date.getTime())) return '';
@@ -78,8 +61,6 @@ const RepairDetails = ({ navigation, route }) => {
         }
     }, [requestId]);
 
-    // Reload on focus and poll while visible, matching the web screen. Provider updates appear
-    // without the customer leaving this view or manually pulling to refresh.
     useFocusEffect(
         useCallback(() => {
             load().finally(() => setLoading(false));
@@ -107,7 +88,6 @@ const RepairDetails = ({ navigation, route }) => {
         setViewer({ images, index: Math.max(images.indexOf(item.url), 0) });
     };
 
-    // ----- pieces -----
     const renderMediaStrip = (media) => {
         const shown = media.slice(0, MAX_TILES);
         const extra = media.length - MAX_TILES;
@@ -227,7 +207,7 @@ const RepairDetails = ({ navigation, route }) => {
                 {renderBody()}
             </ScrollView>
 
-            {/* Full-screen photo viewer (swipe through this update's photos). */}
+            {}
             <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
                 <View style={styles.viewerBackdrop}>
                     <TouchableOpacity style={styles.viewerClose} onPress={() => setViewer(null)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>

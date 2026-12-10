@@ -281,8 +281,6 @@ const styles = {
 
 const PAGE_SIZE = 30;
 
-// Formats an ISO date string (or Date) from the backend as MM/DD/YY. Falls back to
-// an em dash when a user has no registration date yet (e.g. still loading).
 function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -524,8 +522,6 @@ export default function UserManagement() {
   const [activeTab, setActiveTab] = useState('all');
   const [viewingUser, setViewingUser] = useState(null);
   const [disablingUser, setDisablingUser] = useState(null);
-
-  // The list is filtered and paginated by the backend (GET /api/admin/users).
   const [users, setUsers] = useState([]);
   const [totalUsers, setTotalUsers] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);

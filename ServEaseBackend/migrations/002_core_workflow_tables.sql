@@ -1,20 +1,3 @@
--- ============================================================================
--- ServEase — core workflow tables (migration 002)
--- Run ONCE in the Supabase SQL editor (Project > SQL Editor > New query > Run),
--- AFTER 001_align_schema_with_erd.sql. All statements are idempotent.
---
--- These tables back the endpoints the mobile app already calls:
---   notifications              - GET /api/notifications, written by every action
---   schedule_proposals         - provider proposes a new appointment; customer answers
---   payment_requests           - provider asks for additional payment; customer answers
---   progress_updates           - job stages pushed from the provider's Jobs screen
---   payments                   - customer payments (GCash / QR Ph / card), recorded
---                                server-side (PayMongo keys go in .env when ready)
---   ratings                    - customer's rating + review of a completed request
---   messages                   - customer <-> provider chat, one thread per request
---   provider_unavailable_slots - the provider dashboard's "Manage Calendar"
--- ============================================================================
-
 BEGIN;
 
 -- The customer's chosen address travels with the request (the mobile app sends it

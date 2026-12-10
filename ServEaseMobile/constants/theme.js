@@ -1,5 +1,3 @@
-// Shared colors for the messaging screens. Values are unchanged from the originals,
-// so the UI looks exactly the same; they now live in one place.
 export const COLORS = {
     white: '#FFFFFF',
 

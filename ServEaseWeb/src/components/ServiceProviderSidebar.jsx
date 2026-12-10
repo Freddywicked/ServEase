@@ -24,9 +24,6 @@ const COLLAPSED_WIDTH = 84;
 
 // Switch Account takes the provider back to their customer side.
 const CUSTOMER_HOME_PATH = '/customer/dashboard';
-
-// Name + email in the dropdown open the provider's profile (ServiceProviderProfile page).
-// Adjust if the route in your router differs.
 const PROVIDER_PROFILE_PATH = '/serviceprovider/profile';
 
 // "Mark Frederick Cerillo" -> "MC"
@@ -38,15 +35,8 @@ const getInitials = (name = '') => {
   return (first + last).toUpperCase();
 };
 
-// Earnings is no longer a tab: it opens from "View" on the Dashboard's Earnings card, so the
-// Dashboard tab stays highlighted while the Earnings screen is open.
 const EARNINGS_PATH = '/serviceprovider/earnings';
-
-// History is not a tab either: it opens from "View All" on the Dashboard's History card (and its
-// details open from a row), so the Dashboard tab stays highlighted for all of /serviceprovider/history.
 const HISTORY_PATH = '/serviceprovider/history';
-
-// Messages is not a tab: it is the floating message button (MessagingWidget) at the bottom-right.
 const NAV_ITEMS = [
   {
     label: 'Dashboard',
@@ -82,10 +72,6 @@ export default function ServiceProviderSidebar({ children, initials }) {
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
   const width = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
 
-  // Collapsed state lives in useSidebarCollapsed, so it survives tab changes (remounts).
-
-  // Provider photos are stored on service_providers.profile_photo rather than users.photo_url.
-  // Load the signed provider photo URL here as well, so the header matches the profile banner.
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
@@ -99,7 +85,6 @@ export default function ServiceProviderSidebar({ children, initials }) {
     };
   }, [user]);
 
-  // Close the account dropdown when clicking outside of it or pressing Escape.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onMouseDown = (e) => {
@@ -126,7 +111,6 @@ export default function ServiceProviderSidebar({ children, initials }) {
     setSwitchingAccount(true);
     setSwitchError('');
     try {
-      // Save the role before navigating so the next login restores customer mode.
       const { user: updatedUser } = await setActiveMode('customer');
       setUser(updatedUser);
       setMenuOpen(false);

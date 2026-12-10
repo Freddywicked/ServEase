@@ -8,20 +8,6 @@ import iconEmailColored from '../assets/icon_email_colored.png';
 import iconEmailWhite from '../assets/icon_email_white.png';
 import { requestOtp } from '../api/client';
 
-/*
- * SendOTP — step between Signup and OTPVerification.
- *
- * Data in:  the signup form, handed over by Signup.jsx through router state (location.state).
- *           The phone number / email shown on the two cards are that form's values (masked).
- * Backend:  requestOtp(form, channel)  ->  POST /api/auth/request-otp  { ...form, otp_channel }
- *             channel = 'sms'   -> backend sends the 6-digit code to form.phone
- *             channel = 'email' -> backend sends the 6-digit code to form.email
- *           Optional response: { destination } (masked target as the backend sees it).
- *           If it is missing, the locally masked phone/email is passed on instead.
- * Data out: navigate('/verify-otp', { state: { ...form, otpChannel, otpDestination } })
- */
-
-// ---- masking helpers (derived from what the user typed on Signup; nothing hard-coded) ----
 function maskPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   return digits ? `*** *** ${digits.slice(-4)}` : '';
@@ -240,7 +226,6 @@ export default function SendOTP() {
     setError('');
     setSending(true);
     try {
-      // Backend sends the code to the phone (sms) or the email (email) from the signup form.
       const res = await requestOtp(form, channel);
       const chosen = options.find((o) => o.id === channel);
       navigate('/verify-otp', {

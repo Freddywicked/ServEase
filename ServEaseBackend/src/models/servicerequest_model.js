@@ -1,10 +1,3 @@
-// src/models/servicerequest_model.js
-// Data access for SERVICE_REQUEST and the tables around it, matching the ERD
-// (see migrations/001_align_schema_with_erd.sql):
-//   service_requests              - the request; request_number is the human-facing "SR-0007"
-//   service_request_providers     - junction: which providers a request was sent to
-//   quotations                    - a provider's quote for a request
-//   service_request_attachments   - photos attached to the request
 const { supabase } = require('../config/supabase');
 const { unwrap } = require('../utils/db');
 const { uploadServiceRequestPhoto, getServiceRequestPhotoUrl } = require('../utils/storage');
@@ -13,15 +6,13 @@ const REQUESTS = 'service_requests';
 const RECIPIENTS = 'service_request_providers';
 const QUOTATIONS = 'quotations';
 const ATTACHMENTS = 'service_request_attachments';
-
-// 7 -> "SR-0007", "SR-0007" -> 7
 const formatRequestId = (requestNo) => `SR-${String(requestNo).padStart(4, '0')}`;
 const parseRequestId = (value) => {
   const match = /^SR-(\d+)$/i.exec(String(value).trim());
   return match ? Number(match[1]) : null;
 };
 
-// ---------- service_requests ----------
+//Service requests
 const create = async (row) => unwrap(await supabase.from(REQUESTS).insert(row).select().single());
 
 const findByRequestNo = async (requestNo) =>
@@ -42,7 +33,7 @@ const update = async (requestNo, patch) =>
       .single()
   );
 
-// Delete only an unsubmitted draft owned by the customer. Related attachment rows cascade in the DB.
+// Delete only an unsubmitted draft owned by the customer. Related attachment rows cascade in the database.
 const deleteDraft = async (requestId, customerUserId) =>
   unwrap(
     await supabase
@@ -64,7 +55,7 @@ const listForCustomer = async (customerUserId) =>
       .order('created_at', { ascending: false })
   );
 
-// ---------- service_request_providers (who a request was sent to) ----------
+//service_request_providers
 const addRecipients = async (requestId, providerUserIds) =>
   unwrap(
     await supabase
@@ -107,8 +98,7 @@ const updateRecipient = async (requestId, providerUserId, patch) =>
       .single()
   );
 
-// ---------- quotations ----------
-// service_fee = the platform fee, saved with the quotation (see utils/pricing.js).
+//Quotations
 const addQuotation = async ({ request_id, provider_id, labor_cost, parts_cost, service_fee, remarks }) =>
   unwrap(
     await supabase
@@ -128,7 +118,7 @@ const listQuotationsForProvider = async (providerUserId, requestIds) => {
   );
 };
 
-// ---------- service_request_attachments ----------
+//service_request_attachments
 const addAttachment = async ({ request_id, file_url, filename, media_type = 'image' }) =>
   unwrap(
     await supabase
@@ -138,8 +128,6 @@ const addAttachment = async ({ request_id, file_url, filename, media_type = 'ima
       .single()
   );
 
-// { [request_id]: [{ url, type, filename }, ...] } — keep the media type alongside the signed URL
-// so clients never have to guess whether an attachment is a photo or a video from its extension.
 const attachmentsFor = async (requestIds) => {
   if (requestIds.length === 0) return {};
   const rows = unwrap(await supabase.from(ATTACHMENTS).select('*').in('request_id', requestIds));
@@ -168,10 +156,7 @@ const photoUrlsFor = async (requestIds) => {
   );
 };
 
-// ---------- users / providers ----------
-// { [user_id]: { user_id, name, address, photo_url } }
-// photo_url is the private storage path of the user's profile photo — never send it
-// raw to a client; sign it first (getUserPhotoUrl), like otherPartyOf() does for chats.
+//users/providers
 const findUsersByIds = async (userIds) => {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (ids.length === 0) return {};
@@ -179,8 +164,6 @@ const findUsersByIds = async (userIds) => {
   return Object.fromEntries(rows.map((u) => [u.user_id, u]));
 };
 
-// Verified providers, each with its specialization names and home-service flag
-// gathered from service_provider_specialization (one row per category/service).
 const listVerifiedProviders = async () => {
   const providers = unwrap(
     await supabase
@@ -209,9 +192,6 @@ const listVerifiedProviders = async () => {
   }));
 };
 
-// Average rating + review count per provider: { [provider_id]: { rating, reviewCount } }.
-// The ratings table is optional (not part of the base schema yet), so any error —
-// including "table does not exist" — just means "no ratings yet", never a failed request.
 const listRatingsForProviders = async (providerIds) => {
   const ids = [...new Set(providerIds.filter(Boolean))];
   if (ids.length === 0) return {};
@@ -231,8 +211,6 @@ const listRatingsForProviders = async (providerIds) => {
   );
 };
 
-// One verified provider by user id, with the same specialization gathering
-// listVerifiedProviders does (used by the customer ProviderDetails screen).
 const findVerifiedProviderById = async (userId) => {
   const provider = unwrap(
     await supabase
@@ -258,15 +236,7 @@ const findVerifiedProviderById = async (userId) => {
   };
 };
 
-// Full review rows for one provider (ProviderDetails screen), newest first. Same
-// tolerance as listRatingsForProviders: a missing ratings table means "no reviews
-// yet", never a failed request. Reviewer names are returned raw — the controller
-// masks them before they leave the server.
 const listReviewsForProvider = async (providerId) => {
-  // select('*') on purpose: ratings tables created before migration 006 have no
-  // rating_id column, and naming a missing column fails the whole query in
-  // PostgREST — which, combined with the error tolerance below, used to make
-  // every provider profile show "no reviews yet" even when ratings existed.
   const { data, error } = await supabase
     .from('ratings')
     .select('*')
@@ -291,14 +261,6 @@ const listReviewsForProvider = async (providerId) => {
   }));
 };
 
-// Requests already occupying a provider's schedule on a date ('YYYY-MM-DD'):
-//   - booked jobs: provider_id is set on the request itself (ERD: "Accepted by")
-//     with status Approved / In Progress;
-//   - open requests addressed to the provider (service_request_providers row in
-//     'sent' / 'quoted' / 'accepted') whose request is still active on that date.
-// Returns [{ provider_id, time }] (time is the stored string, e.g. '10:00 AM' or
-// 'HH:mm', possibly null). Error-tolerant like listRatingsForProviders: a failed
-// read means "nobody is busy", never a failed request.
 const listActiveEngagementsOnDate = async (providerIds, date) => {
   const ids = [...new Set(providerIds.filter(Boolean))];
   if (ids.length === 0 || !date) return [];
@@ -338,14 +300,8 @@ const listActiveEngagementsOnDate = async (providerIds, date) => {
   return engagements;
 };
 
-// ---------- storage ----------
-// Signed URL for any path stored in the private request-photos bucket (photos AND videos).
-// Used by the customer's repair details to show what the provider attached to a status update.
+//storage
 const mediaUrlFor = (path) => getServiceRequestPhotoUrl(path);
-
-// Uploads the customer's photo to the private request-photos bucket and returns
-// its PATH. Store the path in service_request_attachments.file_url; sign a URL
-// only when something needs to display the photo (see photoUrlsFor).
 const uploadPhoto = (userId, file) => uploadServiceRequestPhoto(userId, file);
 
 module.exports = {

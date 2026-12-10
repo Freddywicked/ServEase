@@ -4,20 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { cancelDraftRequest, clearDraftRequestId } from '../api/client';
 import closeIcon from '../assets/icon_close.png';
 
-/* =====================================================================================
-   EXIT REQUEST CONTROL — the "X" in the upper right of every "Creating Service Request"
-   screen (steps 1 to 4) and the "Do you still want to continue?" confirmation (Figma: Create SR).
-
-     Yes -> the modal closes and the customer carries on with the request.
-     No  -> the request is NOT recorded: the draft saved on the backend (if this step already
-            created one) is deleted, the saved draft id is cleared, and the customer goes
-            back to the dashboard.
-
-   Usage (inside the screen's relatively positioned content wrapper):
-     <ExitRequestControl />                        // step 1 — nothing is saved yet
-     <ExitRequestControl requestId={requestId} />  // steps 2-4 — a draft exists on the backend
-   ===================================================================================== */
-
 export default function ExitRequestControl({ requestId = null, redirectTo = '/customer/dashboard' }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);

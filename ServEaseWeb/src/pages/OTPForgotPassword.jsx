@@ -154,8 +154,6 @@ export default function OTPForgotPassword() {
   const [resending, setResending] = useState(false);
   const inputRefs = useRef([]);
 
-  // This screen only makes sense right after ForgotPassword, which hands the
-  // email forward via router state. Reached directly, there's nothing to verify.
   useEffect(() => {
     if (!email) {
       navigate('/forgot-password', { replace: true });
@@ -196,8 +194,6 @@ export default function OTPForgotPassword() {
     setInfo('');
     setVerifying(true);
     try {
-      // Backend checks the code and returns a short-lived reset token that
-      // authorises the password change on the next screen.
       const { resetToken } = await verifyResetOtp(email, digits.join(''));
       navigate('/forgot-password/new-password', { state: { email, resetToken } });
     } catch (err) {

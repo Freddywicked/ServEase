@@ -3,10 +3,6 @@ const ApiError = require('./api_error');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^(09|\+639)\d{9}$/; // PH mobile: 09XXXXXXXXX or +639XXXXXXXXX
 const MIN_BIRTHDATE = '1900-01-01';
-
-// The exact values saved in users.gender. Input is matched case-insensitively,
-// so "male", "Male" and "MALE" all work.
-// >>> If your gender column stores 'Male'/'Female', change these two strings. <<<
 const GENDERS = ['male', 'female'];
 
 // Always store one phone format: +639XXXXXXXXX
@@ -64,8 +60,6 @@ const validateRegistration = (body = {}) => {
 
   if (Object.keys(errors).length) throw new ApiError(400, 'Please fix the highlighted fields', errors);
 
-  // Only whitelisted fields go to the database (never spread req.body into an insert,
-  // or someone can send role: "admin").
   return {
     name,
     email,
@@ -77,10 +71,6 @@ const validateRegistration = (body = {}) => {
   };
 };
 
-// Where the signup OTP is delivered. Sent by the mobile app as `otp_channel`.
-// Kept OUT of validateRegistration()'s return value on purpose: that object is the
-// whitelist for the users insert, and otp_channel is not a users column.
-// Missing -> 'sms' (the previous behaviour), so older app builds and the web app keep working.
 const OTP_CHANNELS = ['sms', 'email'];
 const parseOtpChannel = (body = {}) => {
   const raw = String(body.otp_channel ?? '').trim().toLowerCase();

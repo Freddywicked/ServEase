@@ -6,38 +6,10 @@ import { ROUTES } from '../navigation/routes';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { getServiceProviderDetails } from '../api/servicerequest_api';
 
-// Icons (assets folder). NOTE: icon_back_button.png is the "<" arrow at the top-left.
 const ICON_BACK = require('../assets/icon_back_button.png');
 const ICON_STAR = require('../assets/icon_star.png');
 const ICON_ELLIPSE = require('../assets/icon_ellipse.png');
 const ICON_CHECK = require('../assets/icon_check.png');
-
-/* ============================================================================
- * Provider Details (Customer app) — opened from Find Service Providers.
- * ----------------------------------------------------------------------------
- * Route params: { providerId, provider? }  (`provider` = the card the customer tapped,
- * shown immediately while the full profile loads.)
- *
- *   GET /service-providers/:id  ->  getServiceProviderDetails(providerId)
- *   {
- *     id, name, photoUrl,
- *     headline,                    // 'Automotive Repair Service Provider'
- *     available,                   // true -> green "Available", false -> red "Unavailable"
- *     experienceYears,             // 5
- *     specialities,                // 'IT and Phone Repair'
- *     categories,                  // [{ key: 'phone-device', label: 'Phone Device' }] for direct requests
- *     locationName, distanceKm,    // 'Naga City', 2.5
- *     homeServiceRadiusKm,         // 50 | null — how far they travel for home service (null = none)
- *     availabilitySchedule,        // 'Mon-Fri, 8AM-6PM'
- *     workplace,                   // 'Malamaya Studio'
- *     positiveFeedbackPercent,     // 92
- *     sentimentSummary,            // { positive: 80, neutral: 15, negative: 5 } | null (AI labels)
- *     aiSummaryTags,               // ['Professional', 'Always on Time']
- *     rating, reviewCount,         // 4.8, 95
- *     reviews: [{ id, reviewerName (masked by the backend, e.g. 'N**** O*ea'), rating, serviceAvailed, comment, sentiment }]
- *   }
- * ========================================================================== */
-
 const AVAILABLE_COLOR = '#2E7D32';
 const UNAVAILABLE_COLOR = '#C62828';
 
@@ -76,8 +48,6 @@ const ProviderDetails = ({ navigation, route }) => {
     };
 
     const handleChooseProvider = () => {
-        // Never start a draft for an unavailable provider. The backend checks the selected
-        // appointment again on submit in case availability changes while the form is open.
         if (!provider?.available) return;
         startProviderDraft(provider);
         navigation.navigate(ROUTES.CREATE_SERVICE_REQUEST);
@@ -116,8 +86,6 @@ const ProviderDetails = ({ navigation, route }) => {
             provider.distanceKm != null ? `${provider.distanceKm} km away` : null,
         ].filter(Boolean).join(' · ');
         const headline = provider.headline || (provider.specialty ? `${provider.specialty} Service Provider` : 'Service Provider');
-        // The card object passed from FindServiceProvider carries reviewCount (a
-        // number), not the review rows — only the details endpoint returns those.
         const reviews = Array.isArray(provider.reviews) ? provider.reviews : [];
 
         return (

@@ -6,12 +6,8 @@ import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 
 const NOTIFICATION_LIMIT = 10;
 
-// Where the dropdown starts, measured from the top of the screen's safe area. Figma: it opens
-// just under the "What needs fixing today?" line and covers the top of the content below.
 const DEFAULT_TOP = 107;
 
-// Splits a notification into a bold first sentence and a smaller second line — used by the
-// "Notifications" container on the dashboard. A `title` field wins when the backend sends one.
 export const splitNotification = (item) => {
     if (item.title) return { heading: item.title, detail: item.message || '' };
     const message = item.message || '';
@@ -19,19 +15,6 @@ export const splitNotification = (item) => {
     return match ? { heading: match[1], detail: match[2] } : { heading: message, detail: '' };
 };
 
-/**
- * Dropdown shown under the header when the bell icon is pressed — NOT a modal: no dimmed
- * overlay, it simply floats over the screen. Render it as the LAST child of the screen's
- * SafeAreaView so it sits on top. Tapping anywhere outside it (or the bell again) closes it.
- *
- * Notifications are fetched from the backend every time it opens, so the list is always
- * fresh. Pass `audience` ('customer' | 'provider') so each dashboard lists only its own
- * role's notifications.
- *
- * Each notification is a rounded container (Figma): a bold first line, a smaller second line
- * and the time on the right. The card is a fixed height and the list scrolls inside it once
- * the notifications no longer fit.
- */
 const NotificationsModal = ({ visible, onClose, top = DEFAULT_TOP, audience }) => {
     const [notifications, setNotifications] = useState([]);
     const [isLoading, setIsLoading] = useState(false);

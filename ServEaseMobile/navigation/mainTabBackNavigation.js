@@ -1,7 +1,5 @@
 import { BackHandler } from 'react-native';
 
-// Main tab destinations only. Detail screens deliberately stay out of this map so
-// React Navigation can pop them back to the screen that opened them.
 const DASHBOARD_BY_MAIN_TAB = {
     CustomerDashboard: 'CustomerDashboard',
     FindServiceProvider: 'CustomerDashboard',
@@ -15,8 +13,6 @@ const DASHBOARD_BY_MAIN_TAB = {
     ServiceProviderProfile: 'ServiceProviderDashboard',
 };
 
-// Navbar switches are tab changes, not forward navigation through a stack of tabs.
-// Keep Dashboard underneath the selected tab so ordinary Android back also works.
 const createMainTabState = (tabRoute, dashboardRoute) => {
     const routes = tabRoute === dashboardRoute
         ? [{ name: dashboardRoute }]
@@ -24,11 +20,7 @@ const createMainTabState = (tabRoute, dashboardRoute) => {
     return { index: routes.length - 1, routes };
 };
 
-/**
- * Runs inside React Navigation's beforeRemove lifecycle, after its hardware back
- * handler requests GO_BACK but before the previous stack screen can be restored.
- * Other action types must pass through, especially the RESET dispatched below.
- */
+
 const handleMainTabBeforeRemove = (navigationRef, routeName, event) => {
     if (event.data.action.type !== 'GO_BACK') return false;
 

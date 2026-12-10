@@ -21,7 +21,6 @@ const listForAdmin = async ({ tab, search, page, pageSize }) => {
   if (tab === 'system') query = query.eq('report_type', 'system_error');
   if (tab === 'resolved') query = query.eq('status', 'resolved');
   if (search) {
-    // Commas/parentheses are PostgREST expression delimiters, not useful search text here.
     const term = search.replace(/[%",()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
     if (term) {
       query = query.or(

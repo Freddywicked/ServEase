@@ -3,7 +3,6 @@ import { Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const ReportProblemServiceProvider = ({ navigation, route }) => {
-    // Forward any context (reportedUserId, serviceRequestId, returnTo) to the chosen form.
     const params = route?.params;
 
     return (

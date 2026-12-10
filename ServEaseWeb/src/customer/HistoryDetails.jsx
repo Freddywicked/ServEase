@@ -5,21 +5,6 @@ import { BUTTON_GOLD, BUTTON_PRIMARY, HistoryDetailsView } from '../components/H
 import { PaymentReceiptModal, STAGE_COPY, buildReceipt } from './Payment';
 import { getCustomerHistoryDetails } from '../api/client';
 
-/* =====================================================================================
-   HISTORY DETAILS (customer) — live data
-   Route: /customer/history/:requestId   (opened from a row in History.jsx)
-   -------------------------------------------------------------------------------------
-   GET /api/service-requests/:requestId/history   (getCustomerHistoryDetails, workflow_controllers.js)
-   -> { requestNumber, description, attachments: [{ url, type }],
-        provider: { name, address, photo, rating },
-        timeline: [{ label, date }],
-        payments: [{ label, amount, serviceFee, total }], serviceFee, totalPaid,
-        receipt (final payment) | null, canReview }
-   The payment list shows each payment's repair amount, then one "Service Fee" row, then the total.
-   "Rate and Review" is shown only while `canReview` is true (completed, final payment paid,
-   not rated yet). Once the customer has rated, only View Receipt remains.
-   ===================================================================================== */
-
 export default function HistoryDetails() {
   const { requestId } = useParams();
   const [details, setDetails] = useState(null);

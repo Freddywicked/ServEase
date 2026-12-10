@@ -1,18 +1,3 @@
--- ============================================================================
--- ServEase — ratings table alignment (migration 006)
--- Run ONCE in the Supabase SQL editor (Project > SQL Editor > New query > Run),
--- AFTER 002_core_workflow_tables.sql. All statements are idempotent.
---
--- Why: on databases where the ratings table was created manually (instead of
--- by 002), the table has no rating_id primary key and carries an extra,
--- never-written sentiment column. PostgREST fails any query that names a
--- missing column, so the provider profile's review list — which selects
--- rating_id — silently returned "no reviews yet" even when ratings existed.
--- This migration aligns both variants of the table:
---   1. adds the sentiment column (AI sentiment label per review) everywhere
---   2. adds rating_id (+ primary key) where it is missing
--- ============================================================================
-
 BEGIN;
 
 -- The AI sentiment label of the review ('positive' | 'neutral' | 'negative'),

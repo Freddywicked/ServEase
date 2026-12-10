@@ -1,5 +1,3 @@
-// data/tutorialSlides.js  (asset paths assume files are in assets/tutorial/)
-// aspect = width / height of the PNG, so every illustration scales to fit without distortion.
 export const TUTORIAL_SLIDES = {
   customer: [
     { id: 'c1', icon: require('../assets/tutorial/icon_request_white.png'), iconSize: 30,

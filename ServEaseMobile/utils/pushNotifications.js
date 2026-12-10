@@ -1,28 +1,13 @@
-// utils/pushNotifications.js
-// Firebase Cloud Messaging push notifications.
-//
-// Setup (one time, see the backend's utils/push.js header for the server half):
-//   1. Firebase Console -> create project -> add an Android app with the package
-//      name com.serveasemobile -> download google-services.json into
-//      ServEaseMobile/android/app/ and rebuild the APK.
-//   2. Project settings -> Service accounts -> Generate private key -> give the
-//      JSON to the backend (FIREBASE_SERVICE_ACCOUNT_JSON env var on Render, or
-//      FIREBASE_SERVICE_ACCOUNT_PATH locally).
-// Without those, push setup reports why it is unavailable and the app continues
-// working with its database-backed in-app notification list.
 import { Alert, AppState, Platform, PermissionsAndroid } from 'react-native';
 import { getToken as getAuthToken, registerDeviceToken, unregisterDeviceToken } from '../api/client';
 import { useNotificationBannerStore } from './notificationBannerStore';
 import { normalizeRemoteMessage, openNotification } from './notificationActions';
 import { refreshProviderBadgeCounts } from './providerTabBadges';
 
-// Lazy + guarded: if google-services.json was missing at build time the native
-// Firebase app never initialized, and touching the module would crash on launch.
 let messaging = null;
 let messagingModuleError = null;
 try {
     const messagingModule = require('@react-native-firebase/messaging');
-    // v26 exports modular getMessaging(); older versions exported default messaging().
     messaging = messagingModule.getMessaging || messagingModule.default;
 } catch (error) {
     messaging = null;
@@ -43,9 +28,6 @@ const messagingUnavailableReason = () => {
 };
 
 const isAvailable = () => !messagingUnavailableReason();
-
-// Token registration and logout cleanup must be serialized. Otherwise a slow
-// registration can finish after logout and re-enable pushes for the old account.
 let pushSessionId = 0;
 let tokenOperationQueue = Promise.resolve();
 const enqueueTokenOperation = (operation) => {
@@ -54,8 +36,6 @@ const enqueueTokenOperation = (operation) => {
     return result;
 };
 
-// Android 13+ asks for POST_NOTIFICATIONS at runtime; older versions allow it
-// by default. iOS would use messaging().requestPermission() instead.
 const askPermission = async () => {
     if (Platform.OS === 'android' && Platform.Version >= 33) {
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
@@ -64,8 +44,6 @@ const askPermission = async () => {
     return true;
 };
 
-// A release phone without USB cannot show Metro's [push] logs. Surface one
-// token-safe setup failure so registration problems are diagnosable on-device.
 let releaseDiagnosticShown = false;
 const showReleaseDiagnostic = (title, message) => {
     if (__DEV__ || releaseDiagnosticShown) return;
@@ -91,8 +69,6 @@ const registerFcmToken = async (token, audience) => {
         await registerDeviceToken(token, Platform.OS, audience);
         if (__DEV__) console.log('[push] device token registered');
     } catch (error) {
-        // A backend/network failure must not disable foreground FCM listeners.
-        // setupPushNotifications retries when the app next becomes active.
         console.warn('[push] device registration failed:', error.message);
         showReleaseDiagnostic(
             'Notification registration failed',
@@ -101,10 +77,6 @@ const registerFcmToken = async (token, audience) => {
     }
 };
 
-// Call once the user is logged in (auth_context watches `user`). Registers the
-// device with the backend, keeps the token fresh, and shows incoming pushes in
-// the app-level banner while the app is in the FOREGROUND (in the background/quit
-// state the system tray shows them automatically).
 export const setupPushNotifications = async (audience = 'customer') => {
     const sessionAudience = audience === 'provider' ? 'provider' : 'customer';
     const unavailableReason = messagingUnavailableReason();
@@ -121,9 +93,6 @@ export const setupPushNotifications = async (audience = 'customer') => {
         const granted = await askPermission();
         if (!isCurrentSession()) return undefined;
         if (!granted) {
-            // Token registration and the custom foreground banner still work when
-            // Android's system-tray permission is denied. Do not abort setup here:
-            // enabling permission later in Settings does not rerun this function.
             console.warn('[push] system notification permission is denied; foreground banners remain enabled');
         }
 
@@ -140,20 +109,14 @@ export const setupPushNotifications = async (audience = 'customer') => {
             }
         });
 
-        // Install listeners before contacting the backend. A registration/network
-        // failure must never prevent an incoming foreground message from displaying.
         const unsubscribeRefresh = messaging().onTokenRefresh((newToken) => {
             enqueueTokenOperation(async () => {
                 if (isCurrentSession()) await registerFcmToken(newToken, sessionAudience);
             });
         });
         const unsubscribeMessages = messaging().onMessage((remoteMessage) => {
-            // A callback already queued by the native side must not display a
-            // banner after logout has invalidated this push session.
             if (!isCurrentSession()) return;
             const notification = normalizeRemoteMessage(remoteMessage);
-            // A stale native delivery for the account's other role must not appear
-            // after the user has switched customer/provider mode.
             if (notification.audience && notification.audience !== sessionAudience) return;
             useNotificationBannerStore.getState().showNotification(notification);
             if (['new_request', 'quotation_accepted'].includes(notification.type)) {
@@ -166,8 +129,6 @@ export const setupPushNotifications = async (audience = 'customer') => {
             if (state === 'active') return syncDeviceToken();
             return undefined;
         });
-        // updated_at is also the server's seven-day push-activity timestamp.
-        // Keep it fresh during long authenticated foreground sessions.
         const activityTimer = setInterval(() => {
             if (AppState.currentState === 'active') syncDeviceToken();
         }, 12 * 60 * 60 * 1000);
@@ -191,10 +152,6 @@ export const setupPushNotifications = async (audience = 'customer') => {
     }
 };
 
-// Taps on system-tray notifications. Call once from App.js with the navigationRef.
-//   - app in background -> onNotificationOpenedApp
-//   - app was quit      -> getInitialNotification
-// Returns an unsubscribe function (or undefined when Firebase isn't available).
 export const registerNotificationOpenHandlers = (navigationRef) => {
     if (!isAvailable()) return undefined;
 
@@ -212,11 +169,7 @@ export const registerNotificationOpenHandlers = (navigationRef) => {
     return unsubscribe;
 };
 
-// Call on logout, BEFORE the auth token is cleared when one is available.
-// Always revokes the native token; the authenticated backend unregister is a
-// best-effort additional step so other app instances do not retain the mapping.
 export const teardownPushNotifications = async () => {
-    // Invalidate callbacks immediately, then wait behind any in-flight registration.
     pushSessionId += 1;
     useNotificationBannerStore.getState().dismissNotification();
 
@@ -229,16 +182,10 @@ export const teardownPushNotifications = async () => {
         } catch (error) {
             console.warn('[push] could not read token during teardown:', error.message);
         }
-
-        // Session-expiry/startup cleanup has no JWT. Do not issue an
-        // unauthenticated request that would trigger another 401 logout callback.
         const authToken = await getAuthToken().catch(() => null);
         if (fcmToken && authToken) {
             await unregisterDeviceToken(fcmToken).catch(() => {});
         }
-
-        // This is the essential system-tray defense: FCM must no longer consider
-        // the logged-out device's registration token valid.
         await messaging().deleteToken().catch(() => {});
     });
 };

@@ -6,23 +6,18 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { requestPasswordReset, verifyResetOtp } from '../api/passwordReset';
 
-// The Figma frame is 402 x 874. Positions and box sizes below are the Figma value times `s`,
-// so the screen keeps the same proportions on any phone. The code boxes, numbers and fonts
-// match the OTP Verification screen so both screens look consistent.
 const DESIGN_W = 402;
 const DESIGN_H = 874;
 
 const GRADIENT = ['#0255AF', '#04A5A5'];
-const OTP_LENGTH = 6; // matches the six boxes in the design and the backend's code length
+const OTP_LENGTH = 6;
 
 const OTPForgotPassword = ({ navigation, route }) => {
     const { width, height } = useWindowDimensions();
     const s = Math.min(width / DESIGN_W, height / DESIGN_H);
     const px = (v) => v * s;
-
     // Sent by ForgotPassword after the code was requested.
     const { email, resendAfter } = route?.params || {};
-
     const [code, setCode] = useState('');
     const [focused, setFocused] = useState(false);
     const [error, setError] = useState('');
@@ -31,7 +26,6 @@ const OTPForgotPassword = ({ navigation, route }) => {
     const [resending, setResending] = useState(false);
     const [cooldown, setCooldown] = useState(Number(resendAfter) || 0);
 
-    // Resend countdown (seconds come from the backend).
     useEffect(() => {
         if (cooldown <= 0) return undefined;
         const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
@@ -93,13 +87,13 @@ const OTPForgotPassword = ({ navigation, route }) => {
     return (
         <Pressable style={styles.root} onPress={Keyboard.dismiss}>
             <View style={{ width: px(DESIGN_W), height: px(DESIGN_H), alignSelf: 'center' }}>
-                {/* Logo */}
+                {}
                 <Image
                     source={require('../assets/logo_servease.png')}
                     style={{ position: 'absolute', left: px(102), top: px(51), width: px(198), height: px(198), resizeMode: 'contain' }}
                 />
 
-                {/* Back button (11 x 19) */}
+                {}
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
@@ -111,18 +105,16 @@ const OTPForgotPassword = ({ navigation, route }) => {
                     />
                 </TouchableOpacity>
 
-                {/* Title */}
+                {}
                 <Text style={[styles.title, { left: px(72), top: px(270), width: px(259) }]}>
                     Forgot Password
                 </Text>
 
-                {/* Heading + code boxes + messages + resend + button live in ONE column,
-                    so nothing can overlap. The message slot reserves space even when empty,
-                    so the layout does not jump when a message appears. */}
+                {}
                 <View style={{ position: 'absolute', left: px(33), top: px(322), width: px(336) }}>
                     <Text style={styles.heading}>Enter Verification code</Text>
 
-                    {/* Six code boxes (same look as OTP Verification) */}
+                    {}
                     <View style={{ height: px(56) }}>
                         <View style={styles.otpRow} pointerEvents="none">
                             {Array.from({ length: OTP_LENGTH }).map((_, i) => (
@@ -141,7 +133,7 @@ const OTPForgotPassword = ({ navigation, route }) => {
                             ))}
                         </View>
 
-                        {/* Invisible input laid over the boxes: handles typing, paste and SMS/email autofill */}
+                        {}
                         <TextInput
                             value={code}
                             onChangeText={handleChange}
@@ -160,7 +152,7 @@ const OTPForgotPassword = ({ navigation, route }) => {
                         />
                     </View>
 
-                    {/* Backend messages (reserved area) */}
+                    {}
                     <View style={{ minHeight: px(32), paddingTop: px(8) }}>
                         {error ? (
                             <Text style={styles.errorText}>{error}</Text>
@@ -169,7 +161,7 @@ const OTPForgotPassword = ({ navigation, route }) => {
                         ) : null}
                     </View>
 
-                    {/* Resend line */}
+                    {}
                     <Text style={styles.resendText}>
                         If you didn’t receive a code,{' '}
                         <Text
@@ -180,7 +172,7 @@ const OTPForgotPassword = ({ navigation, route }) => {
                         </Text>
                     </Text>
 
-                    {/* Verify button */}
+                    {}
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={handleVerify}

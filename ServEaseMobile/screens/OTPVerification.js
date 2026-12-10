@@ -26,9 +26,6 @@ const OTPVerification = ({ navigation, route }) => {
 
     // Only reachable from SendOTP, which passes `fromSignup: true`, the form and the channel.
     const isAccountCreation = route.params?.fromSignup === true && !!baseForm && isValidChannel(channel);
-
-    // The chosen channel travels with the form so the backend sends the code to the
-    // phone (sms) or the email (email) the user provided, and verifies against the same one.
     const form = useMemo(
         () => (baseForm ? { ...baseForm, otpChannel: channel } : null),
         [baseForm, channel]
@@ -93,8 +90,6 @@ const OTPVerification = ({ navigation, route }) => {
         return () => clearTimeout(timer);
     }, [cooldown]);
 
-    // Go back to the existing SignupScreen (typed values are kept) and highlight bad fields.
-    // popTo exists in React Navigation 7; in v6, navigate() returns to the existing screen.
     const handleEditDetails = () => {
         const params = { serverErrors: sendFieldErrors };
         if (typeof navigation.popTo === 'function') navigation.popTo('SignupScreen', params);
@@ -109,8 +104,6 @@ const OTPVerification = ({ navigation, route }) => {
 
     const handleChange = (text, index) => {
         const digits = text.replace(/[^0-9]/g, '');
-
-        // Pasted / autofilled full code: spread it across the boxes.
         if (digits.length > 1) {
             const nextOtp = Array(OTP_LENGTH).fill('');
             digits.slice(0, OTP_LENGTH).split('').forEach((d, i) => { nextOtp[i] = d; });
@@ -119,7 +112,6 @@ const OTPVerification = ({ navigation, route }) => {
             inputRefs.current[Math.min(digits.length, OTP_LENGTH) - 1]?.focus();
             return;
         }
-
         const nextOtp = [...otp];
         nextOtp[index] = digits;
         setOtp(nextOtp);
@@ -128,13 +120,11 @@ const OTPVerification = ({ navigation, route }) => {
             inputRefs.current[index + 1]?.focus();
         }
     };
-
     const handleKeyPress = (event, index) => {
         if (event.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
             inputRefs.current[index - 1]?.focus();
         }
     };
-
     const handleVerify = async () => {
         if (sendStatus !== 'sent' || verifying) return;
         if (otp.some((digit) => !digit)) {
@@ -162,11 +152,9 @@ const OTPVerification = ({ navigation, route }) => {
             if (isMountedRef.current) setVerifying(false);
         }
     };
-
     if (!isAccountCreation) {
         return null;
     }
-
     const canVerify = sendStatus === 'sent' && !verifying;
 
     return (

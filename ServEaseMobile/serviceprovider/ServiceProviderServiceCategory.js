@@ -11,12 +11,7 @@ const SERVICE_CATEGORIES = [
     'Home Repair Services',
 ];
 
-// Only this category triggers the services dropdown.
 const HOME_REPAIR_CATEGORY = 'Home Repair Services';
-
-// TODO (backend): replace with the service catalog fetched from the backend
-// (e.g. GET /service-catalog?category=Home Repair Services). Keep the labels
-// in sync with the values the backend stores.
 const HOME_REPAIR_SERVICES = [
     'Plumbing',
     'Carpentry',
@@ -35,20 +30,13 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
     const [otherServices, setOtherServices] = useState([]);
     const [yearsOfExperience, setYearsOfExperience] = useState('');
     const [offersHomeServices, setOffersHomeServices] = useState(null); // 'yes' | 'no'
-    // How far (km) the provider will travel for home service. Only asked, and only sent, when YES.
     const [homeServiceRadiusKm, setHomeServiceRadiusKm] = useState(DEFAULT_PROVIDER_RADIUS_KM);
-
     const isHomeRepairSelected = selectedCategories.includes(HOME_REPAIR_CATEGORY);
-
     const toggleCategory = (category) => {
         const isSelected = selectedCategories.includes(category);
-
         setSelectedCategories((prev) =>
             isSelected ? prev.filter((item) => item !== category) : [...prev, category]
         );
-
-        // Unchecking Home Repair removes the dropdown, so clear its selections
-        // to make sure they are never sent to the backend.
         if (isSelected && category === HOME_REPAIR_CATEGORY) {
             setHomeRepairServices([]);
             setDropdownOpen(false);
@@ -76,7 +64,6 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
     };
 
     const handleNext = () => {
-        // Include any typed-but-not-yet-added "Other Services" text.
         const pending = otherServiceInput.trim();
         const finalOtherServices =
             pending && !otherServices.some((item) => item.toLowerCase() === pending.toLowerCase())
@@ -108,23 +95,16 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
             Alert.alert('Home Services Required', 'Please indicate whether you offer home services.');
             return;
         }
-
-        // Payload for the backend. The next screen
-        // (ServiceProviderVerificationRequirements) receives this through
-        // route.params.serviceCategory and must include it in the request that
-        // submits the provider application.
         navigation.navigate('ServiceProviderVerificationRequirements', {
             ...route.params,
             serviceCategory: {
                 selectedCategories,
                 companyName: companyName.trim(),
                 companyAddress: companyAddress.trim(),
-                // Empty array unless Home Repair Services is checked.
                 homeRepairServices: isHomeRepairSelected ? homeRepairServices : [],
                 otherServices: finalOtherServices,
                 yearsOfExperience, // string, as before
                 offersHomeServices, // 'yes' | 'no', as before
-                // null unless offersHomeServices === 'yes'.
                 homeServiceRadiusKm: offersHomeServices === 'yes' ? homeServiceRadiusKm : null,
             },
         });
@@ -188,7 +168,7 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
 
                 <Text style={styles.subLabel}>WHAT SERVICES DO YOU PROVIDE?</Text>
 
-                {/* Dropdown container: rendered only when Home Repair Services is checked */}
+                {}
                 {isHomeRepairSelected && (
                     <View style={styles.dropdownWrapper}>
                         <TouchableOpacity

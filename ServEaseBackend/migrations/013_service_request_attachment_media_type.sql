@@ -1,5 +1,4 @@
 -- Preserve whether each service-request attachment is an image or a video.
--- Existing rows are backfilled from their stored filename/path; unknown legacy files remain images.
 BEGIN;
 
 ALTER TABLE public.service_request_attachments

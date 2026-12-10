@@ -6,18 +6,13 @@ import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { payForServiceRequest, getPaymentStatus, getPaymentDue } from '../api/servicerequest_api';
 import { useAuth } from '../context/auth_context';
 
-// How often / how long the screen re-checks the payment after the customer comes
-// back from the PayMongo checkout page.
 const POLL_INTERVAL_MS = 4000;
 const POLL_TIMEOUT_MS = 3 * 60 * 1000;
 
-// Available payment methods — logos are provided assets, nothing hardcoded
-// here needs backend data.
 const PAYMENT_METHODS = [
     { id: 'gcash', label: 'Gcash', icon: require('../assets/gcash_logo.png') },
     { id: 'qrph', label: 'QR PH', icon: require('../assets/qrph_logo.png') },
     { id: 'card', label: 'Debit/Credit', icon: require('../assets/cc_logo.png') },
-    // Cash has no logo (matches the Figma); an empty spacer keeps the labels aligned.
     { id: 'cash', label: 'Cash', icon: null },
 ];
 
@@ -47,7 +42,6 @@ const STAGE_COPY = {
     },
 };
 
-// "26 October 2026, 10:30 AM"
 const formatReceiptDate = (value) => {
     const d = value ? new Date(value) : new Date();
     if (Number.isNaN(d.getTime())) return '';
@@ -134,27 +128,19 @@ const ReceiptCard = ({ receipt }) => (
 const Payment = ({ navigation, route }) => {
     const requestId = route?.params?.requestId;
     const requestNumber = route?.params?.requestNumber || requestId || '';
-    // 'initial' (20% deposit, right after the quotation/appointment is approved),
-    // 'additional' (extra cost the provider requested mid-job, approved from Track) or
-    // 'final' (remaining balance, once the job is marked Done).
-    // receiptOnly: opened from History Details to show the receipt of the FINAL payment (no payment UI).
     const receiptOnly = Boolean(route?.params?.receiptOnly);
     const paymentStage = receiptOnly ? 'final' : route?.params?.paymentStage || 'initial';
     // Only for 'additional': which payment request is being paid.
     const paymentRequestId = route?.params?.paymentRequestId;
     const amount = route?.params?.amount ?? 0;
-    // Receipt details. Names/fee fall back to route params (and the logged-in
-    // user for the customer) until the backend returns them (see buildReceipt).
+    // Receipt details.
     const { user } = useAuth();
     const customerName = route?.params?.customerName || user?.name;
     const providerName = route?.params?.providerName;
     const stageCopy = STAGE_COPY[paymentStage] || STAGE_COPY.initial;
-
     const [selectedMethod, setSelectedMethod] = useState(null);
     const [showProcessedModal, setShowProcessedModal] = useState(false);
     const [isPaying, setIsPaying] = useState(false);
-    // True while the PayMongo checkout page is open in the browser and we're
-    // polling the backend for the confirmation.
     const [waitingForCheckout, setWaitingForCheckout] = useState(false);
     const pollTimerRef = useRef(null);
     // Data for the receipt shown in the Payment Processed modal.
@@ -162,12 +148,6 @@ const Payment = ({ navigation, route }) => {
     // The receipt view that gets captured as an image, and the saving state of the button.
     const receiptRef = useRef(null);
     const [isSavingReceipt, setIsSavingReceipt] = useState(false);
-
-    // The amount is read from the backend (payment-due); the route-param amount is
-    // only a preview until the server answers. This is what makes the deductions
-    // reflect: the server's 'final' is the remaining balance (total minus the 20%
-    // initial fee and any additional payments already paid), while 'initial' is the
-    // 20% fee and 'additional' the approved extra not yet paid.
     const [dueAmount, setDueAmount] = useState(amount);
 
     useEffect(() => () => clearInterval(pollTimerRef.current), []);
@@ -182,7 +162,6 @@ const Payment = ({ navigation, route }) => {
                 if (Number.isFinite(serverAmount) && serverAmount > 0) setDueAmount(serverAmount);
             })
             .catch(() => {
-                // Keep the route-param amount — a flaky connection must not block paying.
             });
         return () => {
             cancelled = true;
@@ -194,13 +173,6 @@ const Payment = ({ navigation, route }) => {
         maximumFractionDigits: 2,
     })}`;
 
-    // Builds the receipt from whatever the backend returned for the payment (payment
-    // status / payment response). The backend attaches a `receipt` object:
-    //   { receiptNo, requestNumber, paidAt, customerName, providerName,
-    //     subtotal, serviceFee, total, method, reference }
-    // Anything missing falls back to what this screen already knows; the receipt
-    // number can always be derived from the payment id (same rule as the backend).
-    // NOTE: this assumes `dueAmount` is the TOTAL charged (repair amount + service fee).
     const buildReceipt = (payment, methodId) => {
         const src = payment?.receipt ?? payment ?? {};
         const total = Number(src.total ?? src.amount ?? dueAmount) || 0;
@@ -233,11 +205,7 @@ const Payment = ({ navigation, route }) => {
     const historyReceipt = route?.params?.receipt;
     useEffect(() => {
         if (receiptOnly && historyReceipt) openReceipt({ receipt: historyReceipt }, historyReceipt.method);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [receiptOnly, historyReceipt]);
-
-    // Android 9 and below need WRITE_EXTERNAL_STORAGE to save to the gallery; Android 10+
-    // and iOS don't need a runtime permission for saving (iOS shows its own add-photos prompt).
     const ensureSavePermission = async () => {
         if (Platform.OS !== 'android' || Platform.Version >= 29) return true;
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
@@ -254,9 +222,7 @@ const Payment = ({ navigation, route }) => {
                 return;
             }
             const captured = await captureRef(receiptRef, { format: 'png', quality: 1, result: 'tmpfile' });
-            // CameraRoll on Android needs a file:// URI.
             const uri = captured.startsWith('file://') ? captured : `file://${captured}`;
-            // saveAsset exists in camera-roll v7+; older versions only have save.
             if (typeof CameraRoll.saveAsset === 'function') {
                 await CameraRoll.saveAsset(uri, { type: 'photo' });
             } else {
@@ -279,10 +245,6 @@ const Payment = ({ navigation, route }) => {
         setSelectedMethod(methodId);
     };
 
-    // The payment runs through OUR backend (POST /service-requests/:id/payment),
-    // which creates a PayMongo Checkout Session — the app never talks to PayMongo
-    // directly. We open the checkout page in the browser, then poll the backend
-    // until the payment is confirmed; only then does the processed modal open.
     const startPolling = () => {
         const startedAt = Date.now();
         pollTimerRef.current = setInterval(async () => {
@@ -300,10 +262,8 @@ const Payment = ({ navigation, route }) => {
                     if (payment?.status === 'failed') {
                         Alert.alert('Payment failed', 'No charge went through. Please try again.');
                     }
-                    // on timeout: stay quiet — the customer can tap Continue again to re-check
                 }
             } catch (error) {
-                // A flaky connection shouldn't kill the wait; the next poll retries.
             }
         }, POLL_INTERVAL_MS);
     };
@@ -314,11 +274,6 @@ const Payment = ({ navigation, route }) => {
             Alert.alert('Missing payment details', 'Go back to Track and open the request again.');
             return;
         }
-        // Cash is paid in person, so there is no PayMongo checkout:
-        //  - initial / additional: nothing is sent, just return to the previous screen;
-        //  - final: the backend records the cash payment, which marks the request completed
-        //    (paid) so it moves to Track's Done tab; the "Payment Completed" modal then offers
-        //    "Rate and Review" (Ratings lands on the Done tab).
         if (selectedMethod === 'cash') {
             if (paymentStage !== 'final') {
                 navigation.goBack();
@@ -336,7 +291,6 @@ const Payment = ({ navigation, route }) => {
             return;
         }
         setIsPaying(true);
-        // Local flag — the state variable would be stale inside this closure.
         let openedCheckout = false;
         try {
             const result = await payForServiceRequest(requestId, { amount: dueAmount, method: selectedMethod, stage: paymentStage, paymentRequestId });
@@ -346,7 +300,6 @@ const Payment = ({ navigation, route }) => {
                 startPolling();
                 Linking.openURL(result.checkoutUrl);
             } else {
-                // No PayMongo keys on the backend: payment recorded directly (dev mode).
                 openReceipt(result, selectedMethod);
             }
         } catch (error) {
@@ -362,11 +315,6 @@ const Payment = ({ navigation, route }) => {
         setShowProcessedModal(false);
         if (receiptOnly) navigation.goBack();
     };
-
-    // 'final' continues to the review (Ratings lands on Track's Done tab); every
-    // other payment goes back to the Track tab that matches what was just paid —
-    // a paid initial fee or extra means the job is underway, so both land on
-    // On-going (the screen the customer was on before paying).
     const TRACK_TAB_BY_STAGE = { initial: 'ongoing', additional: 'ongoing', final: 'done' };
     const handlePrimaryCta = () => {
         setShowProcessedModal(false);
@@ -449,7 +397,7 @@ const Payment = ({ navigation, route }) => {
 
                         {receipt ? (
                             <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
-                                {/* collapsable={false} is required so the view can be captured on Android */}
+                                {}
                                 <View ref={receiptRef} collapsable={false} style={styles.receiptCapture}>
                                     <ReceiptCard receipt={receipt} />
                                 </View>

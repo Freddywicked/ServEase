@@ -9,53 +9,11 @@ import ExitRequestModal, { useExitServiceRequest } from '../components/ExitReque
 import RadiusSlider, { DEFAULT_CUSTOMER_RADIUS_KM } from '../components/RadiusSlider';
 import { getRecommendedProviders, createServiceRequest } from '../api/servicerequest_api';
 
-/* ============================================================================
- * RecommendServiceProvider (step 3 of 4)
- * ----------------------------------------------------------------------------
- * Customer <-> provider handoff.
- *
- *   Loads    GET /service-providers/recommended using the draft (category,
- *            latitude/longitude, preferred date/time). Matching and sorting by
- *            specialization, ratings/sentiment, distance and availability is done
- *            server-side. Category and requested service type are HARD filters, not
- *            ranking boosts, and providers who can't take the preferred schedule (blocked it on
- *            their Manage Calendar, or already have a request then) are excluded —
- *            when nobody is left the screen shows "No Service Provider Available".
- *            This screen re-checks both, so a provider from another category (e.g. a
- *            home-repair provider on an automotive request) or an unavailable one is
- *            never shown.
- *            "Find another" re-calls it with `exclude` = ids already shown and still
- *            returns only matched providers; once every match has been seen it starts
- *            again from the best match instead of falling back to other categories.
- *
- *   Radius   The "Search radius" slider sits below "Find another Service Provider" and is always
- *            visible (not only when nothing matched). It starts at the radius the customer set on
- *            the map in CreateServiceRequest (draft.searchRadiusKm). Changing it is debounced,
- *            saved to draft.searchRadiusKm, and then MERGES: providers already displayed stay
- *            (unless they are now beyond a smaller radius) and providers newly inside the radius
- *            are added to the list. It never replaces the list.
- *
- *   Empty    When no provider can take the preferred schedule, the "Please choose another
- *   state    date and time." link opens the same Preferred Appointment calendar modal used in
- *            CreateServiceRequest.js. Confirming it updates draft.preferredDate /
- *            draft.preferredTime and re-runs the provider search for the new schedule.
- *
- *   Request  POST /service-requests with the full draft (category, description, photo URL,
- *   Quotation  lat/long, preferred date/time, ai_diagnosis) + the chosen providerId. The
- *            backend creates the SERVICE_REQUEST ('pending_quotation') and — on the
- *            provider's side — notifies them (see the PROVIDER COMMUNICATION comment in
- *            handleRequestQuotation). The POST lives here, so SubmitServiceRequest is a
- *            pure confirmation screen.
- * ========================================================================== */
-
 const CURRENT_STEP = 3;
 
-// --- Preferred-appointment picker (same slots/format as CreateServiceRequest.js) -----------
+//Preferred-appointment picker
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-// Hourly from 9:00 AM to 4:00 PM (working hours end at 5:00 PM). Keep in step with
-// APPOINTMENT_TIME_SLOTS in CreateServiceRequest.js.
 const APPOINTMENT_START_HOUR = 9;
 const APPOINTMENT_END_HOUR = 16;
 const formatSlotLabel = (hour24) => `${hour24 % 12 === 0 ? 12 : hour24 % 12}:00 ${hour24 >= 12 ? 'PM' : 'AM'}`;
@@ -67,7 +25,6 @@ const APPOINTMENT_TIME_SLOTS = Array.from(
     },
 );
 
-// Pads the leading cells with `null` so day 1 lands under the correct weekday column.
 const getCalendarDays = (year, monthIndex) => {
     const startWeekday = new Date(year, monthIndex, 1).getDay();
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
@@ -104,8 +61,6 @@ const normalizeKey = (value) =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
 
-// Which category keys a provider serves. Reads whichever field the endpoint returns;
-// `null` means the endpoint sent no category information at all.
 const getProviderCategoryKeys = (provider) => {
     const raw = provider.categoryKeys ?? provider.categories ?? provider.categoryKey ?? provider.category;
     if (raw === undefined || raw === null) return null;
@@ -120,8 +75,6 @@ const getProviderCategoryKeys = (provider) => {
 const matchesRequestCategory = (provider, categoryKey) => {
     if (provider.matchesCategory === false) return false;
     const keys = getProviderCategoryKeys(provider);
-    // Newer responses include categoryKeys. Older ones can still prove the match with
-    // matchesCategory; without either field, fail closed instead of showing another category.
     if (keys === null) return provider.matchesCategory === true;
     return keys.includes(normalizeKey(categoryKey));
 };
@@ -139,15 +92,9 @@ const RecommendServiceProvider = ({ navigation }) => {
     const [loadError, setLoadError] = useState('');
     const [notice, setNotice] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Search radius for this request: what the customer set on the map in CreateServiceRequest
-    // (draft.searchRadiusKm), else the default. The slider below the list can widen or narrow it.
     const [searchRadiusKm, setSearchRadiusKm] = useState(
         useServiceRequestDraftStore.getState().searchRadiusKm ?? DEFAULT_CUSTOMER_RADIUS_KM,
     );
-
-    // Appointment picker. `viewed*` is the month the grid shows; `draftAppointment*` is the
-    // in-progress pick, so closing without confirming never changes the saved preference.
     const today = new Date();
     const [isAppointmentModalVisible, setIsAppointmentModalVisible] = useState(false);
     const [viewedAppointmentYear, setViewedAppointmentYear] = useState(today.getFullYear());
@@ -165,7 +112,6 @@ const RecommendServiceProvider = ({ navigation }) => {
     const widenIdRef = useRef(0);
     const [isWidening, setIsWidening] = useState(false);
     const [radiusMessage, setRadiusMessage] = useState('');
-    // Bumped on every search so a slow, older response can't overwrite a newer one.
     const latestLoadIdRef = useRef(0);
 
     useEffect(() => {
@@ -201,9 +147,6 @@ const RecommendServiceProvider = ({ navigation }) => {
         return () => spinAnimation.stop();
     }, [isLoading, spinValue]);
 
-    // Asks the server for ranked providers and keeps only those that match the request's
-    // category. Every returned id is remembered (matched or not) so "Find another" never
-    // fetches the same provider twice.
     const fetchMatchedProviders = useCallback(async (exclude) => {
         const draft = useServiceRequestDraftStore.getState();
         const list = await getRecommendedProviders({
@@ -212,15 +155,11 @@ const RecommendServiceProvider = ({ navigation }) => {
             longitude: draft.location?.longitude,
             preferredDate: draft.preferredDate,
             preferredTime: draft.preferredTime,
-            // BACKEND: matches providers within this many km (and, for 'home', who offer home service).
             radiusKm: draft.searchRadiusKm ?? DEFAULT_CUSTOMER_RADIUS_KM,
             serviceLocationType: draft.serviceLocationType,
             exclude,
         });
         list.forEach((provider) => seenProviderIdsRef.current.add(provider.id));
-        // Defense in depth: never render a stale/unfiltered response from another category,
-        // an unavailable provider, or a shop-only provider for a home-based request.
-        // Shop-based requests intentionally allow both home-service and shop-only providers.
         return list.filter(
             (provider) =>
                 provider.available !== false &&
@@ -229,8 +168,6 @@ const RecommendServiceProvider = ({ navigation }) => {
         );
     }, []);
 
-    // `findAnother` = true re-queries excluding every provider already shown, instead of
-    // looping back to the same result set. Either way the list only ever holds matched providers.
     const loadProviders = useCallback(async ({ findAnother = false } = {}) => {
         setIsLoading(true);
         setLoadError('');
@@ -244,8 +181,6 @@ const RecommendServiceProvider = ({ navigation }) => {
             let restarted = false;
 
             if (findAnother && matches.length === 0) {
-                // Every matching provider has been shown: start over from the best match
-                // (never widen to other categories).
                 seenProviderIdsRef.current.clear();
                 matches = await fetchMatchedProviders([]);
                 restarted = matches.length > 0;
@@ -253,7 +188,6 @@ const RecommendServiceProvider = ({ navigation }) => {
             if (!isMountedRef.current || loadId !== latestLoadIdRef.current) return;
 
             setProviders(matches);
-            // Keep the customer's pick if it survived the new search (e.g. after widening the radius).
             setSelectedProviderId((current) =>
                 matches.some((provider) => provider.id === current)
                     ? current
@@ -280,8 +214,6 @@ const RecommendServiceProvider = ({ navigation }) => {
         outputRange: ['0deg', '360deg'],
     });
 
-    // X button: ask "Do you still want to continue?" first. Not while "Request Quotation" is in flight —
-    // that POST is the actual submission and must be allowed to finish or fail.
     const handleClose = () => {
         if (isSubmitting) return;
         requestExit();
@@ -295,13 +227,7 @@ const RecommendServiceProvider = ({ navigation }) => {
         loadProviders({ findAnother: true });
     };
 
-    // Applies the slider's radius WITHOUT replacing the list:
-    //   1. providers already displayed stay, except any now farther than a smaller radius;
-    //   2. the backend is asked for providers inside the new radius, excluding the ones kept;
-    //   3. whatever comes back is appended, so widening 3 km -> 50 km turns 2 providers into
-    //      2 + every provider found between 3 and 50 km.
     const applyRadius = useCallback(async (km) => {
-        // A full search is still running (it may have started with the old radius): just redo it.
         if (isLoadingRef.current) {
             loadProviders();
             return;
@@ -318,7 +244,6 @@ const RecommendServiceProvider = ({ navigation }) => {
         setIsWidening(true);
         setRadiusMessage('');
         try {
-            // fetchMatchedProviders reads the radius from the draft, which handleRadiusChange already saved.
             const incoming = await fetchMatchedProviders(kept.map((provider) => provider.id));
             if (!isCurrent()) return;
 
@@ -346,8 +271,7 @@ const RecommendServiceProvider = ({ navigation }) => {
         }
     }, [fetchMatchedProviders, loadProviders]);
 
-    // Radius slider: remember the new radius on this request, then merge after the customer
-    // pauses (debounced so dragging doesn't fire a backend request for every step).
+    // Radius slider
     const handleRadiusChange = (km) => {
         setSearchRadiusKm(km);
         setDraft({ searchRadiusKm: km });
@@ -355,9 +279,8 @@ const RecommendServiceProvider = ({ navigation }) => {
         radiusDebounceRef.current = setTimeout(() => applyRadius(km), 500);
     };
 
-    // --- Preferred appointment picker -------------------------------------------------------
+    //preferred appointment picker
     const handleOpenAppointmentPicker = () => {
-        // Re-open on the saved preference (or the current month if there isn't one).
         const { preferredDate, preferredTime } = useServiceRequestDraftStore.getState();
         const saved = parseIsoDate(preferredDate);
         if (saved) {
@@ -414,8 +337,6 @@ const RecommendServiceProvider = ({ navigation }) => {
     };
 
     const handleConfirmAppointment = () => {
-        // Save the new preferred slot, then search again — loadProviders reads the draft
-        // from the store, and setDraft updates it synchronously.
         setDraft({
             preferredDate: toIsoDate(viewedAppointmentYear, viewedAppointmentMonth, draftAppointmentDay),
             preferredTime: draftAppointmentTime,
@@ -436,38 +357,12 @@ const RecommendServiceProvider = ({ navigation }) => {
             });
             setDraft({
                 submittedRequestId: created.requestId,
-                // Per-customer reference such as "SR-0001", generated by the backend.
                 submittedReferenceCode: created.referenceCode ?? null,
             });
-
-            // ---------------------------------------------------------------------
-            // PROVIDER COMMUNICATION (comment block — nothing to call from the app here)
-            //
-            // The app does NOT notify the provider directly. When POST /service-requests
-            // succeeds, the backend, in the same transaction, should:
-            //   1. insert the SERVICE_REQUEST (request_status = 'pending_quotation',
-            //      provider_id = selectedProviderId) and its SERVICE_REQUEST_ATTACHMENT;
-            //   2. insert a NOTIFICATION row for the provider's user
-            //      ("New service request: <category>");
-            //   3. send an FCM push to the provider's registered device token(s).
-            //
-            // On the provider's device that surfaces as:
-            //   - the request appearing on their dashboard (getIncomingRequests() and/or
-            //     subscribeToIncomingRequests(providerId, ...) — see serviceRequestApi.js);
-            //   - they then call submitQuotation() (labor_cost, parts_cost, remarks) or
-            //     declineRequest(), and nothing else in this flow proceeds until they do.
-            //
-            // Customer side, once they answer: subscribeToServiceRequest(requestId, ...)
-            // (see SubmitServiceRequest.js / CustomerDashboard.js) updates the
-            // "Active Repair" card without polling.
-            // ---------------------------------------------------------------------
-
-            // replace (not navigate) so Back from the confirmation can't land here and re-send.
             navigation.replace(ROUTES.SUBMIT_SERVICE_REQUEST);
         } catch (error) {
             setIsSubmitting(false);
             if (error.status === 409) {
-                // The provider became unavailable between listing and requesting.
                 Alert.alert('Provider unavailable', 'This service provider can no longer take your request. Please pick another.');
                 loadProviders({ findAnother: true });
             } else {
@@ -581,7 +476,7 @@ const RecommendServiceProvider = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
 
-                    {/* Nothing to request yet, so the button is shown disabled (matches the design). */}
+                    {}
                     <TouchableOpacity disabled>
                         <LinearGradient
                             colors={['#0255AF', '#04A5A5']}
@@ -647,9 +542,7 @@ const RecommendServiceProvider = ({ navigation }) => {
 
                 {renderBody()}
 
-                {/* Below "Find another Service Provider". Always visible (providers listed, loading
-                    or empty) so the customer can widen the search for more choices. Locked while
-                    submitting. Starts at the radius set in CreateServiceRequest. */}
+                {}
                 <View style={styles.radiusSection} pointerEvents={isSubmitting ? 'none' : 'auto'}>
                     <RadiusSlider label="Search radius" value={searchRadiusKm} onChange={handleRadiusChange} />
                     <Text style={styles.radiusHint}>

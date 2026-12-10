@@ -1,6 +1,5 @@
 import receiptLogo from '../assets/servease_logo.png';
 
-// ₱2,000 for whole amounts, ₱2,000.50 when there are centavos (matches the receipt).
 export const formatReceiptPeso = (value) => {
   const n = Number(value) || 0;
   return `₱${n.toLocaleString('en-PH', {
@@ -17,8 +16,6 @@ export const receiptImageFilename = (receipt) => {
   return `ServEase-Receipt-${reference}.png`;
 };
 
-// Canvas does not wrap or ellipsis text itself. Keep long names and payment references inside the
-// receipt rather than allowing them to run through the border or into another column.
 const receiptCanvasText = (ctx, value, maxWidth) => {
   const text = String(value || '—');
   if (ctx.measureText(text).width <= maxWidth) return text;
@@ -33,12 +30,10 @@ const loadReceiptLogo = () =>
   new Promise((resolve) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    // A decorative logo failure must not block the customer's payment record from downloading.
     image.onerror = () => resolve(null);
     image.src = receiptLogo;
   });
 
-// Render directly with the browser Canvas API: no print/PDF intermediate and no extra dependency.
 export async function downloadReceiptImage(receipt) {
   if (!receipt) throw new Error('There is no receipt to download.');
 
@@ -56,7 +51,6 @@ export async function downloadReceiptImage(receipt) {
     try {
       await document.fonts.ready;
     } catch {
-      // Fall back to the browser's sans-serif font if the web font cannot be loaded.
     }
   }
   const logo = await logoPromise;

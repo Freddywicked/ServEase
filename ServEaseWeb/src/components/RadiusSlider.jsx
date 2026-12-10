@@ -1,11 +1,5 @@
 import { useId } from 'react';
 
-// Web counterpart of the mobile components/RadiusSlider.js: a distance slider in kilometres.
-// Used for the customer's "Search radius" (RecommendServiceProvider.jsx) and the provider's
-// "Home service range" (ServiceCategory.jsx), so both apps stay on the same scale.
-//
-// min / max come from the backend (GET /api/service-requests/options -> searchRadius), which enforces
-// the same 5-100 km range on every endpoint; the defaults below only matter if that call fails.
 export const FALLBACK_MIN_RADIUS_KM = 5;
 export const FALLBACK_MAX_RADIUS_KM = 100;
 

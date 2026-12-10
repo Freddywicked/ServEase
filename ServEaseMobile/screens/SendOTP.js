@@ -3,13 +3,10 @@ import { View, Image, Text, TouchableOpacity, ScrollView, StyleSheet } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { OTP_CHANNELS, maskPhone, maskEmail } from '../utils/otpChannel';
 
-// Only reachable from SignupScreen, which passes the validated form.
-// The contact details shown here (and the one the code is sent to) come from that form.
 const SendOTP = ({ navigation, route }) => {
     const form = route.params?.form;
     const hasForm = !!form;
 
-    // Built from the form the user filled in; an option only exists if its contact exists.
     const options = useMemo(() => {
         if (!form) return [];
         const list = [];

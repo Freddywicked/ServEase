@@ -17,22 +17,6 @@ const STATIC_FILTERS = [
     { id: 'top_rated', label: 'Top-rated' },
 ];
 
-/* ============================================================================
- * Find Service Providers (Customer app)
- * ----------------------------------------------------------------------------
- *   GET /categories          -> category chips (after All / Available / Top-rated)
- *   GET /service-providers   -> verified providers. Query params sent from here:
- *                                 search     text typed in the search bar (debounced)
- *                                 category   selected category chip label
- *                                 available  true when the "Available" chip is selected
- *                                 sort       'rating' when the "Top-rated" chip is selected
- *
- * Every change to the search text or the selected chip re-fetches from the backend,
- * and the list also re-fetches when the screen regains focus — so a provider who
- * marked the day unavailable on their calendar stops showing in the Available tab
- * (the backend flags whole-day-blocked providers as available: false).
- * ========================================================================== */
-
 const FindServiceProvider = ({ navigation }) => {
     const [categories, setCategories] = useState([]);
     const [selectedFilter, setSelectedFilter] = useState(STATIC_FILTERS[0]);
@@ -83,8 +67,6 @@ const FindServiceProvider = ({ navigation }) => {
             .catch(() => {});
     }, []);
 
-    // Providers: on mount and whenever the search text or selected chip changes.
-    // Typing waits briefly so the backend isn't hit on every keystroke.
     useEffect(() => {
         const timer = setTimeout(
             () => loadProviders(selectedFilter, searchQuery),
@@ -93,10 +75,6 @@ const FindServiceProvider = ({ navigation }) => {
         return () => clearTimeout(timer);
     }, [selectedFilter, searchQuery, loadProviders]);
 
-    // Re-fetch when the screen comes back into focus, so a provider who marked
-    // today unavailable on their calendar drops out of the Available tab without
-    // the customer having to retype the search or re-tap a chip. The first focus
-    // is skipped — the effect above already loads on mount.
     const skipFirstFocus = useRef(true);
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
@@ -110,8 +88,6 @@ const FindServiceProvider = ({ navigation }) => {
     }, [navigation, loadProviders, selectedFilter, searchQuery]);
 
     const handleProviderPress = (provider) => {
-        // `provider` is passed along so the details screen can show the basics instantly
-        // while it loads the full profile (reviews, AI summary, ...) from the backend.
         navigation.navigate('ProviderDetails', { providerId: provider.id, provider });
     };
 
@@ -192,15 +168,13 @@ const FindServiceProvider = ({ navigation }) => {
                         autoCorrect={false}
                         autoCapitalize="none"
                         clearButtonMode="while-editing"
-                        // One line, fixed size: the bar is a fixed 37px tall, so letting the phone's
-                        // font-size setting scale the text would make the placeholder wrap and get cut off.
                         multiline={false}
                         numberOfLines={1}
                         allowFontScaling={false}
                     />
                 </View>
 
-                {/* Scrolls sideways when the chips don't fit the screen width */}
+                {}
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -228,7 +202,6 @@ const FindServiceProvider = ({ navigation }) => {
     );
 };
 
-// Magnifier drawn with Views so this screen does not depend on an icon asset.
 const SearchIcon = () => (
     <View style={styles.searchIcon}>
         <View style={styles.searchIconCircle} />

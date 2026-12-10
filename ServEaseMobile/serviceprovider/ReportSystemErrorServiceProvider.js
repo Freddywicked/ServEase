@@ -4,10 +4,6 @@ import ReportSubmittedModal from '../components/ReportSubmittedModal';
 import { REPORT_TYPES, REPORTER_ROLES } from '../api/report_api';
 
 const DEFAULT_RETURN_TO = 'ServiceProviderProfile';
-
-// Opened from "Report a System Error" in ReportProblemServiceProvider.js.
-// Submits to POST /reports with type 'system_error', reporter_role 'service_provider'
-// (shows on the Admin side). On success, shows the shared "Report Submitted" modal.
 const ReportSystemErrorServiceProvider = ({ navigation, route }) => {
     const [showConfirmation, setShowConfirmation] = useState(false);
 

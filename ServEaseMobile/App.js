@@ -124,8 +124,7 @@ const App = () => {
 
   return (
     <SafeAreaProvider>
-    {/* Dark icons on the white screens. Without this, a phone in dark mode (or a transparent
-        status bar) can draw white icons on white, so the clock/battery look missing. */}
+    {}
     <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
     <AuthProvider>
     <NavigationContainer ref={navigationRef} linking={linking} onReady={syncRoute} onStateChange={syncRoute}>

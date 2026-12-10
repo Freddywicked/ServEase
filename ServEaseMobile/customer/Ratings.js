@@ -18,11 +18,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { rateServiceRequest } from '../api/servicerequest_api';
 
-/* ------------------------------------------------------------------ *
- * Design tokens (Figma). Every color, font and size used by the styles
- * below comes from here, so nothing is scattered through the screen.
- * If you already have a shared theme file, move these into it.
- * ------------------------------------------------------------------ */
 const COLORS = {
     background: '#FFFFFF',
     title: '#021E79',
@@ -50,7 +45,7 @@ const SIZES = {
     inputHeight: 125,
     buttonWidth: 265,
     buttonHeight: 40,
-    navBarClearance: 120, // room above the static bottom navbar
+    navBarClearance: 120,
 };
 
 // The scale is derived from the number of stars, not typed in by hand.
@@ -76,16 +71,10 @@ const TEXT = {
     retry: 'Retry',
 };
 
-/**
- * Sends the review to the backend (one RATINGS row per request).
- * Runs outside the component so it keeps going after the screen closes.
- * Failures are surfaced with a Retry so a lost review never looks sent.
- */
 const submitReview = async (requestId, payload) => {
     try {
         await rateServiceRequest(requestId, payload);
     } catch (error) {
-        // 409 "already rated" = the review IS saved, nothing to report.
         if (error?.status === 409 && /already rated/i.test(error?.message || '')) return;
 
         Alert.alert(TEXT.failTitle, error?.message || TEXT.failFallback, [
@@ -121,18 +110,13 @@ const Star = ({ filled, onPress }) => {
 };
 
 const Ratings = ({ navigation, route }) => {
-    // Both values come from the screen that opened this one (Track), which
-    // loads them from the backend. Nothing is typed in here.
     const requestId = route?.params?.requestId;
     const requestNumber = route?.params?.requestNumber || requestId || '';
-
     const [rating, setRating] = useState(0);
     const [reviewText, setReviewText] = useState('');
     const [isFocused, setIsFocused] = useState(false);
     const [ratingError, setRatingError] = useState(false);
     const [isSending, setIsSending] = useState(false);
-
-    // A ref blocks double-taps instantly (state updates are async).
     const sendingRef = useRef(false);
     const isMounted = useRef(true);
     useEffect(() => () => { isMounted.current = false; }, []);
@@ -164,13 +148,8 @@ const Ratings = ({ navigation, route }) => {
         sendingRef.current = true;
         setIsSending(true);
         Keyboard.dismiss();
-
-        // Fire without waiting, then leave right away so the user never sits
-        // on a frozen screen while the server does its work.
         submitReview(requestId, { rating, review: reviewText.trim() });
         goToDone();
-
-        // Only matters if this screen stays mounted (e.g. nested navigator).
         setTimeout(() => {
             sendingRef.current = false;
             if (isMounted.current) setIsSending(false);
@@ -183,8 +162,7 @@ const Ratings = ({ navigation, route }) => {
                 style={styles.flex}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
-                {/* keyboardShouldPersistTaps: without it the first tap on Submit
-                    only closes the keyboard and the second tap submits. */}
+                {}
                 <ScrollView
                     contentContainerStyle={styles.scrollContent}
                     keyboardShouldPersistTaps="handled"

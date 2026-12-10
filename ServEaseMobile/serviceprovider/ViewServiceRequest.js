@@ -21,16 +21,7 @@ import { getProviderServiceRequest, submitQuotation, declineServiceRequest } fro
 import LinearGradient from 'react-native-linear-gradient';
 
 const MAX_VISIBLE_TILES = 4;
-
-// Roboto Bold = screen title (Figma). Android's system font already is Roboto; iOS needs assets/fonts/Roboto-Bold.ttf.
 const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
-
-// ---------------------------------------------------------------------------
-// Display helpers (they only format what the backend sends)
-// ---------------------------------------------------------------------------
-// The backend's request `id` IS the reference ("SR-0001", Request.formatRequestId), and it is
-// also what the provider endpoints take in their URLs. `requestNumber` is sent as well once the
-// backend patch is in; until then `id` is used. A bare number becomes SR-0001, a "#" is dropped.
 const getRequestNumber = (item, fallback = '') => {
     const raw = item?.requestNumber ?? item?.request_number ?? item?.referenceNumber ?? item?.reference ?? item?.id;
     const text = raw === null || raw === undefined ? '' : String(raw).replace(/^#/, '').trim();
@@ -38,7 +29,6 @@ const getRequestNumber = (item, fallback = '') => {
     return fallback ? String(fallback) : '';
 };
 
-// 2 -> "2", 1.24 -> "1.2" (Figma: "2 km away", "1.2 km away")
 const formatDistance = (km) => {
     if (km === null || km === undefined || km === '') return null;
     const value = Number(km);
@@ -65,9 +55,6 @@ const normalizeAttachment = (entry, fallbackType) => {
     };
 };
 
-// Every file the customer attached, normalised to { url, type: 'image'|'video', thumbnailUrl }.
-// Videos come first (Figma shows the video tile first). Accepts `attachments`/`media` (objects or
-// URL strings), `photos`, and `video`/`videos`/`videoUrl`.
 const getAttachments = (request) => {
     if (!request) return [];
     const collected = [];
@@ -94,11 +81,6 @@ const getAttachments = (request) => {
     return [...unique.filter((item) => item.type === 'video'), ...unique.filter((item) => item.type !== 'video')];
 };
 
-// ---------------------------------------------------------------------------
-// Full-screen photo viewer for the customer's attached photos. Swipe between photos; pinch to zoom (iOS).
-// Videos are not shown here: they open in the device's video player (openVideo below).
-//   images [{ url }]  the image attachments, in display order
-// ---------------------------------------------------------------------------
 const ImagePage = ({ uri, width, height }) => {
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
@@ -185,9 +167,6 @@ const sanitizeAmount = (text) => {
 };
 
 const ViewServiceRequest = ({ navigation, route }) => {
-    // Passed by IncomingServiceRequest.js. The request detail is
-    // GET /provider/service-requests/:id -> { id, requestNumber, customer, concern, photos/video,
-    // appointment, ai, canApprove }.
     const requestId = route?.params?.requestId;
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -201,8 +180,6 @@ const ViewServiceRequest = ({ navigation, route }) => {
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
     const [viewer, setViewer] = useState({ visible: false, index: 0 });
-
-    // "Accept" on the list opens this screen with the quotation modal already showing.
     const autoOpenQuotationRef = useRef(!!route?.params?.openQuotation);
 
     useEffect(() => {
@@ -240,7 +217,6 @@ const ViewServiceRequest = ({ navigation, route }) => {
     };
 
     const handleViewLocation = () => {
-        // Open Google Maps on the customer's pin, or on their address when there is no pin.
         const { latitude, longitude, address } = request?.customer || {};
         const query = latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined
             ? `${latitude},${longitude}`
@@ -248,7 +224,6 @@ const ViewServiceRequest = ({ navigation, route }) => {
         if (query) Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`);
     };
 
-    // Photos open in the in-app viewer; videos open in the device's video player.
     const openVideo = async (url) => {
         try {
             await Linking.openURL(url);
@@ -301,8 +276,6 @@ const ViewServiceRequest = ({ navigation, route }) => {
         }
     };
 
-    // Accepting = sending the quotation. The backend marks the request accepted + quoted, moves it
-    // to the provider's Pending tab, and puts the quotation card + a notification on the customer's Track.
     const handleSendQuote = async () => {
         if (acting) return;
         const labor = Number(laborCost) || 0;
@@ -335,7 +308,6 @@ const ViewServiceRequest = ({ navigation, route }) => {
             : 'You declined this request.'
         : null;
     const closedReason = isClosed ? request?.declinedReason : null;
-    // Decline / Accept only while the request is still waiting on this provider.
     const canRespond = request?.canApprove !== false && !['quoted', 'closed'].includes(request?.status);
 
     return (
@@ -478,7 +450,7 @@ const ViewServiceRequest = ({ navigation, route }) => {
                 onClose={() => setViewer((current) => ({ ...current, visible: false }))}
             />
 
-            {/* Service Request Approved: send the pre-repair quotation */}
+            {}
             <Modal visible={showApprovedModal} transparent animationType="fade" onRequestClose={handleCloseModal}>
                 <KeyboardAvoidingView
                     style={styles.modalOverlay}
@@ -548,7 +520,7 @@ const ViewServiceRequest = ({ navigation, route }) => {
                 </KeyboardAvoidingView>
             </Modal>
 
-            {/* Reason for Rejection */}
+            {}
             <Modal visible={showRejectModal} transparent animationType="fade" onRequestClose={handleCloseRejectModal}>
                 <KeyboardAvoidingView
                     style={styles.modalOverlay}

@@ -1,27 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
-/* =====================================================================================
-   RejectionReasonModal — the ONE "Reason for rejection" popup for every reject / decline
-   choice a customer makes (Figma "SR - ongoingrejection", 426 x 430: 20px bold title,
-   362 x 236 text box, 268 x 47 gradient "Send" button centred under it, X top-right).
-   Used by:
-     - MyRequestDetails.jsx   decline a quotation
-     - TrackRequest.jsx       decline an additional payment (after the "Warning!" popup)
-   Put this file in src/components/RejectionReasonModal.jsx.
-
-   Props
-     onConfirm(reason)  called with the trimmed reason; may return a promise. While it is
-                        pending the popup is locked and shows "Sending…". If it throws, the
-                        message is shown inside the popup and the customer can try again.
-     onClose()          X button, Escape, or a click on the dim background.
-     busy               optional: lock the popup while the parent is working.
-     error              optional: error text from the parent, shown under the text box.
-     title              optional, default "Reason for rejection".
-     confirmLabel       optional, default "Send" (the Figma label).
-   The reason is never pre-filled and Send stays disabled until something is typed.
-   ===================================================================================== */
-
 export default function RejectionReasonModal({
   onConfirm,
   onClose,

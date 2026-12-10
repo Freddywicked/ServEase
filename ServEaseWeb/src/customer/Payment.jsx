@@ -9,35 +9,6 @@ import receiptLogo from '../assets/servease_logo.png'; // ServEase logo shown on
 import { getPaymentDue, getPaymentStatus, payForRequest } from '../api/client';
 import { downloadReceiptImage, formatReceiptPeso } from './receiptImage';
 
-/* =====================================================================================
-   PAYMENT SCREEN — shared by every payment process
-   (initial fee after approving a quotation, additional payment, final payment)
-   -------------------------------------------------------------------------------------
-   HOW TO USE
-   Route:   <Route path="/customer/requests/:requestId/payment" element={<Payment />} />
-   Open it with:
-     navigate(`/customer/requests/${id}/payment`, {
-       state: { requestId: id, amount: 170, paymentType: 'initial' }, // 'initial' | 'additional' | 'final'
-     });
-   It can also be rendered with props: <Payment requestId amount paymentType onContinue />.
-
-   BACKEND INTEGRATION (LIVE)
-     GET  /api/service-requests/:requestId/payment-due
-          -> { total, paid, due: { initial, additional, final } }
-          The displayed amount comes from the server, not from router state, so it
-          cannot be changed from the browser.
-     POST /api/service-requests/:requestId/payment   body: { amount, method, stage }
-          -> { payment, checkoutUrl? }
-          With PayMongo keys configured the browser is redirected to checkoutUrl;
-          without them (dev mode) the payment is recorded as paid immediately.
-     GET  /api/service-requests/:requestId/payment-status
-          Polled after the payment to confirm it; once paid, the receipt popup opens.
-          The payment (or its `receipt` object) feeds the receipt — see buildReceipt below
-          for the fields it reads (receiptNo, requestNumber, paidAt, customerName,
-          providerName, subtotal, parts, serviceFee, total, method, reference, initialPercent).
-   Optional router state used as a fallback for the receipt: requestNumber, customerName,
-   providerName, serviceFee.
-   ===================================================================================== */
 
 const PAYMENT_METHODS = [
   { id: 'gcash', label: 'Gcash', logo: gcashLogo, logoClass: 'h-[40px] w-[53px]' },
@@ -56,15 +27,6 @@ const rateAndReviewPath = (id) => `/customer/requests/${id}/review`;
 const formatPeso = (n) =>
   `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/* -------------------------------------------------------------------------------------
-   RECEIPT ("Payment Processed" popup) — nothing on it is hard-coded: every value comes
-   from the backend payment record via buildReceipt, falling back to what this screen knows.
-   BACKEND — ideally the payment response / payment-status returns a `receipt` object:
-     { receiptNo, requestNumber, paidAt, customerName, providerName,
-       subtotal, serviceFee, total, method, reference }   (snake_case keys also accepted)
-   "Download Receipt" renders the receipt to a high-resolution canvas and downloads a PNG image,
-   matching the mobile app's image receipt without opening the browser's print/PDF dialog.
-   ------------------------------------------------------------------------------------- */
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -72,13 +34,6 @@ const MONTHS = [
 
 const METHOD_LABELS = { gcash: 'GCash', qrph: 'QRPh', card: 'Debit/Credit Card', cash: 'Cash' };
 
-// Per payment stage: what the receipt calls it, the line item, and the modal subtitle.
-// `subtitle` receives the receipt so the initial-fee wording can show the percentage the
-// backend charged (e.g. "Your 20% initial payment has been processed.").
-// Figma receipts differ per stage:
-//   initial    -> "Initial Fee"        rows: Initial repair payment, Parts, Service Fee
-//   additional -> "Additional Fee"     rows: Additional repair payment (fees folded into the amount)
-//   final      -> "Final Payment Fee"  rows: Final repair payment, Service Fee
 export const STAGE_COPY = {
   initial: {
     type: 'Initial Fee',
@@ -124,12 +79,7 @@ const formatReceiptDate = (value) => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${hours % 12 || 12}:${minutes} ${hours >= 12 ? 'PM' : 'AM'}`;
 };
 
-// Receipt amounts use the same formatter in the modal and the downloaded PNG (receiptImage.js).
 
-/**
- * Builds the receipt from whatever the backend returned for the payment.
- * NOTE: `fallback.total` (the amount charged) is assumed to already include the service fee.
- */
 export function buildReceipt(payment, methodId, fallback = {}) {
   const src = payment?.receipt ?? payment ?? {};
   const stageCopy = STAGE_COPY[fallback.stage] || STAGE_COPY.initial;
@@ -139,9 +89,6 @@ export function buildReceipt(payment, methodId, fallback = {}) {
   const folded = stageCopy.foldFees;
   const subtotal = folded ? total : Number(src.subtotal ?? total - serviceFee - parts) || 0;
   const method = src.method ?? methodId;
-
-  // The charged total includes this stage's service fee, so it retains the configured 20%
-  // booking-payment percentage. Dividing the subtotal would incorrectly remove the fee share.
   const repairTotal = Number(fallback.repairTotal) || 0;
   const percentFromBackend = Number(src.initialPercent ?? src.initial_percent ?? fallback.initialPercent);
   const initialPercent = Number.isFinite(percentFromBackend) && percentFromBackend > 0
@@ -161,8 +108,6 @@ export function buildReceipt(payment, methodId, fallback = {}) {
     subtotal,
     parts: folded ? 0 : parts,
     serviceFee: folded ? 0 : serviceFee,
-    // Rows that appear on this stage's receipt. Parts / Service Fee still appear when they
-    // carry money, so the lines always add up to the total.
     showParts: !folded && (stageCopy.showParts || parts > 0),
     showServiceFee: !folded && (stageCopy.showServiceFee || serviceFee > 0),
     total,
@@ -174,18 +119,7 @@ export function buildReceipt(payment, methodId, fallback = {}) {
   };
 }
 
-/* -------------------------------------------------------------------------------------
-   CONFIRMING A PAYMENT + RECEIPT AFTER A CHECKOUT REDIRECT
-   The receipt used to open only when the payment finished without leaving the page. Two
-   cases skipped it, and both are handled here:
-     1. PayMongo checkout: the browser leaves for the checkout page and comes back to
-        My Requests (TrackRequest.jsx), where this Payment screen no longer exists. Before
-        leaving, rememberPendingReceipt() keeps what the receipt needs in sessionStorage;
-        TrackRequest calls loadPendingReceipt() when the customer returns and opens the
-        same PaymentReceiptModal.
-     2. Slow confirmation: the old code silently navigated away after 5 tries. It now waits
-        longer and, if the payment is still unconfirmed, tells the customer instead.
-   ------------------------------------------------------------------------------------- */
+
 const PENDING_RECEIPT_KEY = 'servease:pending-receipt';
 
 export const rememberPendingReceipt = (context) => {
@@ -204,10 +138,7 @@ export const clearPendingReceipt = () => {
   }
 };
 
-// Polls GET /payment-status until the payment of THIS stage is paid. Returns the payment
-// record, or null when it is still unconfirmed after `attempts` tries.
-// A payment recorded for another stage (e.g. the earlier initial fee) is ignored, so an
-// additional / final payment never shows an old receipt.
+
 export async function waitForPaidPayment(requestId, stage, attempts = 8, delayMs = 1500) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -215,16 +146,12 @@ export async function waitForPaidPayment(requestId, stage, attempts = 8, delayMs
       const paymentStage = payment?.stage ?? payment?.paymentType ?? payment?.payment_type;
       if (payment?.status === 'paid' && (!paymentStage || paymentStage === stage)) return payment;
     } catch {
-      // keep polling — a status hiccup must not strand the customer
     }
-    // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   return null;
 }
 
-// Called by TrackRequest.jsx after PayMongo sends the customer back. Resolves
-// { requestId, stage, receipt } or null when nothing is pending / not confirmed yet.
 export async function loadPendingReceipt() {
   let context = null;
   try {
@@ -252,7 +179,6 @@ const MetaRow = ({ label, value, className = '' }) => (
   </p>
 );
 
-// Width of the "Amount" column on the receipt (amounts are left-aligned inside it).
 const AMOUNT_COL = 'w-[89px] flex-none';
 
 function ReceiptCard({ receipt }) {
@@ -336,15 +262,6 @@ function ReceiptCard({ receipt }) {
   );
 }
 
-/**
- * Props:
- *   receipt        object from buildReceipt()
- *   isCashFinal    true after a cash FINAL payment -> "Payment Completed" wording
- *   subtitle       line under the title (STAGE_COPY[stage].subtitle(receipt))
- *   primaryLabel   "Done" or "Rate and Review"
- *   onClose        X button
- *   onPrimary      Done / Rate and Review button
- */
 export function PaymentReceiptModal({
   receipt,
   isCashFinal = false,
@@ -446,15 +363,11 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
   const resolvedPaymentRequestId = paymentRequestId ?? state?.paymentRequestId ?? null;
 
   const [selectedMethod, setSelectedMethod] = useState(null);
-  // The amount is read from the backend (payment-due); the router-state amount is
-  // only a preview until the server answers.
   const [dueAmount, setDueAmount] = useState(amount ?? state?.amount ?? null);
-  // Total repair cost from payment-due; only used to work out the initial-fee percentage.
   const [repairTotal, setRepairTotal] = useState(null);
   const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
   const [pendingNotice, setPendingNotice] = useState('');
-  // Receipt popup ("Payment Processed" / "Payment Completed") shown after every payment.
   const [receipt, setReceipt] = useState(null);
 
   useEffect(() => {
@@ -468,7 +381,6 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
         if (Number.isFinite(serverAmount) && serverAmount > 0) setDueAmount(serverAmount);
       })
       .catch((err) => {
-        // Keep the router-state amount; only complain when there is no amount at all.
         if (!cancelled && dueAmount == null) {
           setError(err.message || 'Could not load the amount due.');
         }
@@ -476,14 +388,10 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedRequestId, resolvedType, resolvedPaymentRequestId]);
 
   const stageCopy = STAGE_COPY[resolvedType] || STAGE_COPY.initial;
   const isCashFinal = resolvedType === 'final' && selectedMethod === 'cash';
-
-  // Builds the receipt from the backend payment record; the Payment screen's own data
-  // only fills in what the backend did not send.
   const openReceipt = (payment, methodId) => {
     setReceipt(
       buildReceipt(payment, methodId, {
@@ -498,8 +406,6 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
     );
   };
 
-  // Closing the receipt (X) or pressing Done returns to My Requests so a paid stage can't
-  // be paid twice; "Rate and Review" continues to the review of the finished request.
   const handleReceiptClose = () => {
     setReceipt(null);
     navigate(trackPathForStage(resolvedType));
@@ -518,8 +424,6 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
       return;
     }
 
-    // Every method and stage is recorded by the backend. Cash is confirmed immediately;
-    // PayMongo methods either redirect to checkout or are confirmed immediately in dev mode.
     setProcessing(true);
     setError('');
     try {
@@ -541,20 +445,16 @@ export default function Payment({ requestId, amount, paymentType, paymentRequest
         repairTotal,
       };
       if (result.checkoutUrl) {
-        // PayMongo checkout page; it returns to {backend}/api/payments/return and then to My
-        // Requests, which opens the receipt (loadPendingReceipt) once the payment is confirmed.
         rememberPendingReceipt(receiptContext);
         window.location.assign(result.checkoutUrl);
         return;
       }
-      // Cash and dev-mode PayMongo payments are normally paid in the response already.
       const paidPayment = result?.payment?.status === 'paid'
         ? result.payment
         : await waitForPaidPayment(resolvedRequestId, resolvedType);
       if (paidPayment) {
         openReceipt(paidPayment, selectedMethod);
       } else {
-        // Keep enough context for TrackRequest to resume confirmation after navigation.
         rememberPendingReceipt(receiptContext);
         setPendingNotice(
           'Your payment was submitted but is not confirmed yet. Check My Requests; your receipt will open there once it is confirmed.',

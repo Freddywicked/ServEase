@@ -7,10 +7,6 @@ import RatingSummary, { buildRatingCounts } from '../components/RatingsSummary.j
 import * as api from '../api/client';
 import { useAuth } from '../context/auth_context';
 
-// Returns the first non-empty value found under any of the given keys of `source`.
-// Account fields are read from the logged-in user (useAuth) and the provider application
-// (GET /api/me -> data.provider). If your backend names them differently, only the key lists
-// and the small helpers in this file need to change.
 const pickFirst = (source, keys) => {
   for (const key of keys) {
     const value = source?.[key];
@@ -33,9 +29,6 @@ const MOBILE_KEYS = [
   'contact',
 ];
 const ADDRESS_KEYS = ['address', 'address_details', 'addressDetails', 'location'];
-
-// Turns whatever the backend stores for a list of services into a clean string[]:
-// a real array, a JSON string ('["Phone repair"]') or a comma separated string.
 const toList = (value) => {
   if (!value) return [];
   if (Array.isArray(value)) {
@@ -73,8 +66,6 @@ const SERVICE_KEYS = [
   'homeRepairServices',
 ];
 
-// Last resort when the backend uses names that are not listed above: look at every key of the
-// record whose name matches `pattern` (ids, statuses and timestamps are skipped).
 const SKIP_KEYS = /(^|_)id$|status|verif|_at$|created|updated|password|token|offer/i;
 const valuesByKeyPattern = (record, pattern) =>
   Object.entries(record || {})
@@ -129,15 +120,7 @@ const getAvailability = (provider) => {
   return { days: texts[0] ?? '', hours: texts[1] ?? '' };
 };
 
-// ── Availability = the provider's working hours ──────────────────────────
-// Set on the Edit Profile screen (days + start/end time, e.g. a shop that opens 10:00 AM -
-// 6:00 PM, or a freelancer's own hours). It is NOT the calendar: the time slots under
-// "Manage your Calendar" are the universal appointment slots, and a provider can still accept
-// a request outside their working hours.
-
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-// ['Monday','Tuesday','Wednesday','Friday'] -> 'Monday - Wednesday, Friday'
 const formatDayRanges = (days) => {
   const indexes = WEEKDAYS.map((day, i) => (days.includes(day) ? i : -1)).filter((i) => i >= 0);
   const ranges = [];
@@ -153,8 +136,6 @@ const formatDayRanges = (days) => {
   return ranges.join(', ');
 };
 
-// GET /api/providers/me/profile -> other: { availabilityDays: ['Mon', ...] | null,
-// availabilityHours: '10:00 AM - 6:00 PM' | null }
 const buildWorkingHours = (other) => {
   const days = (Array.isArray(other?.availabilityDays) ? other.availabilityDays : [])
     .map((value) => WEEKDAYS.find((day) => day.slice(0, 3).toLowerCase() === String(value).slice(0, 3).toLowerCase()))
@@ -178,9 +159,6 @@ function EditButton({ onClick, className = '' }) {
   );
 }
 
-// Blue banner + white strip with the avatar, name and Edit button.
-// photoUrl is the signed URL from GET /api/providers/me/profile, with the account
-// photo (user.photoUrl) as fallback; UserAvatar shows the initial when there is no photo.
 function ProfileBanner({ name, photoUrl, onEdit }) {
   return (
     <div className="relative">
@@ -192,8 +170,7 @@ function ProfileBanner({ name, photoUrl, onEdit }) {
         <EditButton onClick={onEdit} className="absolute right-[34px] top-[21px]" />
       </div>
 
-      {/* Positioned wrapper keeps the avatar overlapping the banner; UserAvatar itself
-          renders in normal flow inside it. */}
+      {}
       <div className="absolute left-[27px] top-[82px]">
         <UserAvatar
           name={name}
@@ -238,9 +215,6 @@ export default function ServiceProviderProfile() {
   const [account, setAccount] = useState(null); // user fields returned by GET /api/me (may have more than useAuth)
   const [providerPhotoUrl, setProviderPhotoUrl] = useState(null); // signed URL from GET /api/providers/me/profile
   const [loadError, setLoadError] = useState('');
-
-  // Ratings summary for this provider (the same data customers see on ServiceProviderDetails.jsx):
-  //   provider: { rating, reviewCount, ratingBreakdown?: { "5": n, ..., "1": n }, reviews?: [{ rating }] }
   const [feedback, setFeedback] = useState({ rating: 0, reviewCount: 0, counts: null });
 
   // Load this account's provider application from the backend.
@@ -251,7 +225,6 @@ export default function ServiceProviderProfile() {
       .me()
       .then((data) => {
         if (cancelled) return;
-        // Dev-only: shows exactly which fields the backend returns, to match the key lists above.
         if (import.meta.env.DEV) console.debug('[profile] GET /api/me ->', data);
         setAccount(data.user || null);
         setProvider(data.provider || null);
@@ -264,9 +237,6 @@ export default function ServiceProviderProfile() {
     };
   }, [user]);
 
-  // The provider photo is stored on the provider record (service_providers.profile_photo),
-  // not in users.photo_url, so GET /api/auth/me cannot supply it. Use the same provider
-  // profile endpoint as the mobile app and keep the account photo as a fallback.
   useEffect(() => {
     if (!provider) return undefined;
     let cancelled = false;
@@ -325,12 +295,8 @@ export default function ServiceProviderProfile() {
   const services = getServices(provider);
   const companyName = pickFirst(provider, COMPANY_NAME_KEYS);
   const companyAddress = pickFirst(provider, COMPANY_ADDRESS_KEYS) || pickFirst(provider, ADDRESS_KEYS);
-  // Working hours saved on the Edit Profile screen; the provider record's text column until loaded.
   const availability = workingHours ?? getAvailability(provider);
   const availabilityLines = [availability.days, availability.hours].filter(Boolean);
-
-  // Both Edit buttons open the same edit screen (ServiceProviderEditProfile.jsx), which
-  // loads and saves the photo, account details, availability and company details.
   const goToEditProfile = () => navigate('/serviceprovider/profile/edit');
 
   return (
@@ -383,8 +349,7 @@ export default function ServiceProviderProfile() {
           <ReportProblem reporterRole="service_provider" />
         </div>
 
-        {/* DEV ONLY: raw account data from GET /api/me, to see which fields the backend returns.
-            Remove this block once the profile fields show correctly. */}
+        {}
         {import.meta.env.DEV && (
           <details className="mt-6 font-[Roboto] text-[12px] text-[#484040]">
             <summary className="cursor-pointer">Debug: raw /api/me data (dev only)</summary>

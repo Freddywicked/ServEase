@@ -8,8 +8,6 @@ const categoryKey = (value) =>
 export const providerCategories = (provider) =>
   Array.isArray(provider?.categories) ? provider.categories.filter((category) => category?.key || category?.label) : [];
 
-// Provider profiles use mobile-compatible category keys; web form options submit labels.
-// Compare both forms so "phone-device" matches the "Phone Device" option from the backend.
 export const categoriesForProvider = (categories, provider) => {
   if (!provider?.id) return categories;
   const offered = providerCategories(provider);

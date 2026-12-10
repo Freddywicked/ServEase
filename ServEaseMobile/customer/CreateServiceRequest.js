@@ -17,36 +17,6 @@ import {
 } from '../api/servicerequest_api';
 import { getCurrentCoordinates } from '../utils/deviceLocation';
 
-/* ============================================================================
- * CreateServiceRequest (step 1 of 4)
- * ----------------------------------------------------------------------------
- * Collects the request details into the shared draft store
- * (store/serviceRequestDraftStore.js) so every later screen —
- * AIDiagnosis -> AIResult -> RecommendServiceProvider -> SubmitServiceRequest —
- * can read them. Nothing is written to SERVICE_REQUEST yet; that happens once
- * the customer picks a provider (RecommendServiceProvider) or marks the problem
- * solved by the AI suggestions (AIResult).
- *
- * Backend data used here:
- *   GET  /categories                  -> category buttons
- *   POST /service-requests/photos     -> uploads each chosen photo, returns its storage path
- *   POST /service-requests/videos     -> uploads the chosen video, returns its storage path
- *   GET  /location/reverse-geocode    -> address + map thumbnail for the coordinates
- *
- * Media: up to MAX_PHOTOS photos and MAX_VIDEOS video. They live in draft.mediaItems
- * ([{ id, type: 'photo'|'video', uri, path, duration, status }]); the first uploaded photo is
- * also mirrored to draft.photoUri / draft.photoPath so existing consumers keep working.
- *
- * Preferred-time pills are built locally (hourly, 9:00 AM - 4:00 PM).
- *
- * Service Location Type (Home-based / Shop-based) is picked from a dropdown next to the
- * Preferred Appointment box and stored in draft.serviceLocationType ('home' | 'shop').
- * The backend field it should map to is up to you (e.g. SERVICE_REQUEST.service_location_type).
- *
- * Preferred Appointment is the customer's stated preference
- * (SERVICE_REQUEST.preferred_date / preferred_time). It is distinct from the
- * submission timestamp and from the appointment confirmed later in RequestDetails.js.
- * ========================================================================== */
 
 const CURRENT_STEP = 1;
 
@@ -85,9 +55,6 @@ const formatDuration = (seconds) => {
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-// Pads the leading cells with `null` so day 1 lands under the correct weekday
-// column. Worth extracting into one shared `CalendarPicker` along with
-// RequestDetails.js's calendar.
 const getCalendarDays = (year, monthIndex) => {
     const startWeekday = new Date(year, monthIndex, 1).getDay();
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
@@ -107,46 +74,29 @@ const parseIsoDate = (iso) => {
     return { year, monthIndex: month - 1, day };
 };
 
-// "Sep 24, 2026" — for display in the field once a date is picked.
 const formatAppointmentDate = ({ year, monthIndex, day }) => `${MONTH_NAMES[monthIndex].slice(0, 3)} ${day}, ${year}`;
 
 const CreateServiceRequest = ({ navigation }) => {
-    // The draft lives in the shared store, so going back from a later step keeps what was typed.
     const draft = useServiceRequestDraftStore((state) => state);
     const setDraft = useServiceRequestDraftStore((state) => state.setDraft);
     const { isExitModalVisible, requestExit, continueRequest, cancelRequest } = useExitServiceRequest(navigation);
-
-    // Required-field validation. Nothing is shown until the customer taps Next once; after that the
-    // errors are re-derived from the draft on every render, so each one clears as soon as it is fixed.
     const [showErrors, setShowErrors] = useState(false);
     const scrollRef = useRef(null);
     const sectionYRef = useRef({}); // y offset of each required section, used to scroll to the first error
     const locationAreaYRef = useRef(0);
-
-    // Search area: tapping the map opens a modal where the customer slides how far (km) from
-    // their location to look for providers. The map redraws the circle on release, and the
-    // choice is saved on the draft (draft.searchRadiusKm) when they confirm.
     const [isRadiusModalVisible, setIsRadiusModalVisible] = useState(false);
     const [radiusPreviewKm, setRadiusPreviewKm] = useState(DEFAULT_CUSTOMER_RADIUS_KM);
     const [radiusMapUri, setRadiusMapUri] = useState(null);
     const [isRadiusMapLoading, setIsRadiusMapLoading] = useState(false);
     const radiusMapRequestRef = useRef(0);
     const searchRadiusKm = draft.searchRadiusKm ?? DEFAULT_CUSTOMER_RADIUS_KM;
-
     const [categories, setCategories] = useState([]);
     const [optionsStatus, setOptionsStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
     const [optionsError, setOptionsError] = useState(''); // why loading failed (shown under the retry hint)
     const [isLocating, setIsLocating] = useState(false);
     const [isLocationTypeOpen, setIsLocationTypeOpen] = useState(false);
-    // Measured sizes of the row and the dropdown box, so the menu can float right under the box.
     const [typeRowLayout, setTypeRowLayout] = useState(null);
     const [typeBoxLayout, setTypeBoxLayout] = useState(null);
-
-    // Preferred appointment picker.
-    // `viewed*` is which month the grid is showing (moves as the customer taps ‹ ›).
-    // The committed appointment is draft.preferredDate / draft.preferredTime.
-    // `draftAppointment*` holds the in-progress pick while the modal is open, so
-    // closing without confirming never overwrites an already-confirmed appointment.
     const today = new Date();
     const [isAppointmentModalVisible, setIsAppointmentModalVisible] = useState(false);
     const [viewedAppointmentYear, setViewedAppointmentYear] = useState(today.getFullYear());
@@ -160,8 +110,6 @@ const CreateServiceRequest = ({ navigation }) => {
     const categoryOptions = draft.providerId
         ? categories.filter((category) => providerCategoryKeys.includes(category.key))
         : categories;
-    // Room the floating menu needs below the row (option height x options + gap). Only applied while
-    // it is open, and only matters when there is no map yet (the map already makes the area taller).
     const dropdownMinHeight = (typeRowLayout?.height ?? 62) + 4 + SERVICE_LOCATION_TYPES.length * LOCATION_OPTION_HEIGHT + 4;
     const selectedLocationType = SERVICE_LOCATION_TYPES.find((type) => type.value === draft.serviceLocationType) ?? null;
     const mediaItems = draft.mediaItems ?? [];
@@ -178,8 +126,6 @@ const CreateServiceRequest = ({ navigation }) => {
             setCategories(await getCategories());
             setOptionsStatus('ready');
         } catch (error) {
-            // Kept on screen (not just the console) so connection problems can be
-            // diagnosed on a physical device without a logcat setup.
             setOptionsError(error?.message || String(error));
             setOptionsStatus('error');
         }
@@ -203,8 +149,7 @@ const CreateServiceRequest = ({ navigation }) => {
         setIsLocationTypeOpen(false);
     };
 
-    // --- Media (photos + video) -------------------------------------------------------------
-    // Always read/write through the store so overlapping uploads never clobber each other.
+    //photos and videos
     const getMediaItems = () => useServiceRequestDraftStore.getState().mediaItems ?? [];
 
     const commitMedia = (items) => {
@@ -239,7 +184,6 @@ const CreateServiceRequest = ({ navigation }) => {
             mediaType: canAddPhoto && canAddVideo ? 'mixed' : canAddPhoto ? 'photo' : 'video',
             selectionLimit: MAX_MEDIA - current.length,
             quality: 0.8,
-            // The server rejects images over 5 MB; resizing on the device keeps phone photos under that.
             maxWidth: 1600,
             maxHeight: 1600,
         });
@@ -279,8 +223,6 @@ const CreateServiceRequest = ({ navigation }) => {
         }
         if (accepted.length === 0) return;
 
-        // Show local previews right away, then upload. The uploaded storage path (not the local
-        // URI) is what travels to SERVICE_REQUEST_ATTACHMENT.file_url.
         const stamp = Date.now();
         const newItems = accepted.map(({ asset, isVideo }, index) => ({
             id: `${stamp}-${index}`,
@@ -308,7 +250,6 @@ const CreateServiceRequest = ({ navigation }) => {
 
     const loadRadiusMap = async (km) => {
         if (!draft.location) return;
-        // Ignore a slow response if the slider has moved on since.
         radiusMapRequestRef.current += 1;
         const requestId = radiusMapRequestRef.current;
         setIsRadiusMapLoading(true);
@@ -348,15 +289,12 @@ const CreateServiceRequest = ({ navigation }) => {
         if (isLocating) return;
         setIsLocating(true);
         try {
-            // Raw latitude/longitude are kept — they map to SERVICE_REQUEST.latitude/longitude
-            // and RecommendServiceProvider needs them to sort providers by distance.
             const { latitude, longitude } = await getCurrentCoordinates();
             let address = null;
             let mapImageUri = null;
             try {
                 ({ address, mapImageUri } = await reverseGeocode({ latitude, longitude }));
             } catch (geocodeError) {
-                // Non-fatal: coordinates alone are enough to continue.
             }
             setDraft({ location: { latitude, longitude, address, mapImageUri } });
         } catch (error) {
@@ -371,7 +309,6 @@ const CreateServiceRequest = ({ navigation }) => {
     };
 
     const handleOpenAppointmentPicker = () => {
-        // Re-open on whatever was last confirmed (or the current month if nothing is picked).
         if (confirmedDate) {
             setViewedAppointmentYear(confirmedDate.year);
             setViewedAppointmentMonth(confirmedDate.monthIndex);
@@ -424,8 +361,6 @@ const CreateServiceRequest = ({ navigation }) => {
     };
 
     const handleConfirmAppointment = () => {
-        // This is the customer's PREFERRED slot, not a confirmed one — it travels with the
-        // draft and lands in SERVICE_REQUEST.preferred_date / preferred_time on submit.
         setDraft({
             preferredDate: toIsoDate(viewedAppointmentYear, viewedAppointmentMonth, draftAppointmentDay),
             preferredTime: draftAppointmentTime,
@@ -433,8 +368,6 @@ const CreateServiceRequest = ({ navigation }) => {
         setIsAppointmentModalVisible(false);
     };
 
-    // Every required field of this step. Photos & video are optional, but uploads still in progress
-    // block Next so a half-uploaded attachment is never lost.
     const getFieldErrors = () => {
         const found = {};
         if (!draft.categoryKey) found.category = 'Please choose a category.';
@@ -471,14 +404,10 @@ const CreateServiceRequest = ({ navigation }) => {
             if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(y - 12, 0), animated: true });
             return;
         }
-        // Everything collected here is already in the draft store; AIDiagnosis reads it from there.
         navigation.navigate(ROUTES.AI_DIAGNOSIS);
     };
 
     const renderCategoryButton = (category, containerStyle) => {
-        // Every category is a gradient pill (matches the design). The selected one is
-        // marked with a navy ring around it; the ring is always reserved (transparent
-        // when not selected) so selecting never shifts the layout.
         const isSelected = category.key === draft.categoryKey;
 
         return (
@@ -506,7 +435,6 @@ const CreateServiceRequest = ({ navigation }) => {
         );
     };
 
-    // Two half-width buttons per row; a leftover odd one gets a full-width row.
     const renderCategoryRows = () => {
         const rows = [];
         for (let i = 0; i < categoryOptions.length; i += 2) {
@@ -642,9 +570,7 @@ const CreateServiceRequest = ({ navigation }) => {
 
                 {errors.media ? <Text style={[styles.errorText, styles.errorTextAfterInput]}>{errors.media}</Text> : null}
 
-                {/* One wrapper around the row and the Location section: the dropdown menu floats over the
-                    map inside it (absolute), so opening it moves nothing. Keeping the menu inside this
-                    wrapper's bounds is also what keeps its options tappable on Android. */}
+                {}
                 <View
                     style={[styles.locationAreaWrap, isLocationTypeOpen && { minHeight: dropdownMinHeight }]}
                     onLayout={(event) => { locationAreaYRef.current = event.nativeEvent.layout.y; }}
@@ -688,7 +614,7 @@ const CreateServiceRequest = ({ navigation }) => {
                 <Text style={styles.sectionLabel} onLayout={markSectionY('location')}>Location *</Text>
                 {draft.location ? (
                     <View>
-                        {/* Tap the map to set the search radius. */}
+                        {}
                         <TouchableOpacity
                             activeOpacity={0.85}
                             onPress={handleOpenRadiusModal}
@@ -726,7 +652,7 @@ const CreateServiceRequest = ({ navigation }) => {
 
                 {isLocationTypeOpen && typeRowLayout && typeBoxLayout ? (
                     <>
-                        {/* Tapping anywhere else in this area closes the menu. */}
+                        {}
                         <Pressable style={styles.locationTypeBackdrop} onPress={() => setIsLocationTypeOpen(false)} />
                         <View
                             style={[

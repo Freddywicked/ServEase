@@ -6,18 +6,6 @@ import { ROUTES } from '../navigation/routes';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import ProgressBar from '../components/ProgressBar';
 
-/* ============================================================================
- * SubmitServiceRequest (step 4 of 4 — confirmation)
- * ----------------------------------------------------------------------------
- * Pure confirmation UI. The POST /service-requests call already succeeded on either
- * RecommendServiceProvider or a direct selected-provider submit from the AI screens,
- * which then `replace`d itself with this screen. The request_id and reference code
- * (SR-0001, SR-0002, ... counted per customer by the backend) plus the provider name
- * are read from the shared draft store.
- * Done, the close button and the Android back button all clear the draft and return
- * to the customer dashboard.
- * ========================================================================== */
-
 const CURRENT_STEP = 4;
 
 const SubmitServiceRequest = ({ navigation }) => {
@@ -26,35 +14,11 @@ const SubmitServiceRequest = ({ navigation }) => {
     const referenceCode = useServiceRequestDraftStore((state) => state.submittedReferenceCode);
     const resetDraft = useServiceRequestDraftStore((state) => state.resetDraft);
 
-    // The backend's per-customer reference (e.g. "SR-0001"). The old id-suffix is only a fallback
-    // for a backend that doesn't return one yet.
     const displayReference = referenceCode || (requestId ? String(requestId).slice(-8).toUpperCase() : '');
 
     const handleDone = useCallback(() => {
-        // reset (not navigate): the dashboard becomes the ONLY screen in the stack.
-        // navigate() left AIResult mounted underneath, and its "no diagnosis -> replace
-        // with RecommendServiceProvider" effect fired when the draft cleared, stealing
-        // the navigation and landing the customer back on the provider step.
         navigation.reset({ index: 0, routes: [{ name: ROUTES.CUSTOMER_HOME }] });
         resetDraft();
-
-        // ---------------------------------------------------------------------
-        // PROVIDER COMMUNICATION (comment block — customer side)
-        // The provider now has to act (submit a QUOTATION or decline). To have the
-        // dashboard's "Active Repair" card and notifications update the moment they do,
-        // start a Supabase Realtime subscription on this request. It is best started once
-        // app-wide (e.g. in auth_context after login) so it survives leaving this screen;
-        // shown here for the new request_id:
-        //
-        // import { subscribeToServiceRequest } from '../api/serviceRequestApi';
-        //
-        // const unsubscribe = subscribeToServiceRequest(requestId, (updatedRequest) => {
-        //     // updatedRequest.request_status: 'quotation_sent' | 'declined' | ...
-        //     // -> refresh the dashboard (getActiveRepair / getNotifications) or
-        //     //    navigate to RequestDetails to review the quotation.
-        // });
-        // // call unsubscribe() on logout or once the request reaches a final status.
-        // ---------------------------------------------------------------------
     }, [navigation, resetDraft]);
 
     // The request is already sent, so Android Back must not return into the create flow;

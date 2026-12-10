@@ -5,26 +5,9 @@ import starFilled from '../assets/icon_star.png';
 import starEmpty from '../assets/icon_star_grey.png';
 import { rateRequest } from '../api/client';
 
-/* =====================================================================================
-   RATE AND REVIEW (customer)
-   Route: /customer/requests/:requestId/review
-   -------------------------------------------------------------------------------------
-   The only data this screen sends is the star rating
-   and the review text. The service provider is NOT sent from the browser: the backend
-   finds it from the request, so a customer can only rate the provider they actually used.
-
-   BACKEND INTEGRATION (LIVE)
-     POST /api/service-requests/:requestId/rating   body: { rating: 1-5, review: string }
-     -> 201 { rating } | 409 when the request is not completed yet or already rated.
-     The provider's profile stats (average, review count, masked review list) are
-     computed from the ratings table by GET /api/service-providers/:id.
-   ===================================================================================== */
-
 const MAX_STARS = 5;
 const MAX_REVIEW_LENGTH = 500;
 
-// Empty = icon_star_grey.png, selected = icon_star.png. Use a high-resolution version of the
-// icons (about 118 x 118 px) if they look soft at 59 x 59.
 function Star({ filled }) {
   return (
     <img
@@ -46,7 +29,6 @@ export default function Rating() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // The screen only makes sense for a real request — without one, go back to the list.
   if (!requestId) return <Navigate to="/customer/requests" replace />;
 
   const shownRating = hoverRating || rating;
@@ -60,7 +42,6 @@ export default function Rating() {
       await rateRequest(requestId, { rating, review: review.trim() });
       navigate('/customer/requests?tab=done');
     } catch (err) {
-      // A retry after a lost response must not trap the customer on an already-rated request.
       if (err.status === 409 && /already rated/i.test(err.message || '')) {
         navigate('/customer/requests?tab=done');
         return;

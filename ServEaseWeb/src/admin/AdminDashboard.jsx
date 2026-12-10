@@ -82,7 +82,6 @@ const STAT_CARD_DEFS = [
   { key: 'pendingAccounts', label: 'Pending Accounts', color: '#F9C082' },
 ];
 
-// Number of calendar days shown on the "User Registration Trend" chart (matches the 7-day span in the Figma design).
 const TREND_DAYS = 7;
 
 const CHART_WIDTH = 700;
@@ -93,9 +92,6 @@ function formatCount(value) {
   return typeof value === 'number' ? value.toLocaleString() : '0';
 }
 
-// Builds a fixed set of day buckets ending today, then counts how many account-creation
-// timestamps fall on each day. This turns raw "when did each user register" data into the
-// { label, value } points the chart needs — nothing here is hard-coded sample data.
 function buildRegistrationTrend(registrationDates, days) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);

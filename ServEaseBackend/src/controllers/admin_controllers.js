@@ -37,15 +37,12 @@ const getStats = async (req, res, next) => {
       .from('users')
       .select('created_at')
       .gte('created_at', since.toISOString());
-
-    // The chart is optional: if this fails, still return the stat cards.
     if (error) console.error('[admin] registration trend query failed:', error.message);
     const registration_dates = error ? [] : rows.map((row) => row.created_at);
 
     res.json({
       stats: {
         totalUsers,
-        // Active = customers plus verified providers (accounts in good standing).
         activeUsers: customers + verifiedProviders,
         customers,
         serviceProviders,
@@ -58,10 +55,8 @@ const getStats = async (req, res, next) => {
   }
 };
 
-// ---------------------------------------------------------------------------
-// User management
-// ---------------------------------------------------------------------------
 
+// User management
 // Storage bucket that holds the provider application files. Imported from
 // utils/storage.js so uploads and admin viewing always use the same bucket.
 const PROVIDER_BUCKET = BUCKET;
@@ -87,7 +82,7 @@ const httpError = (status, message) => {
   return error;
 };
 
-// What the admin screen shows in the Status column.
+// Admin screen status column.
 const statusOf = (user, provider) => {
   if (user.is_disabled) return 'Disabled';
   if (!provider) return 'Active';
@@ -117,7 +112,7 @@ const getUsers = async (req, res, next) => {
 
     const providerByUser = new Map(providers.map((p) => [p.user_id, p]));
 
-    // Specializations live in their own table: one row per category/service.
+    // Specializations
     const { data: specRows, error: specError } = await supabase
       .from('service_provider_specialization')
       .select('provider_id, specialization_name');
@@ -129,7 +124,6 @@ const getUsers = async (req, res, next) => {
       specsByProvider.get(provider_id).push(specialization_name);
     }
 
-    // The apps may send category keys ('phone-repair') or labels ('Phone Repair').
     // Anything that matches a known category is a category; the rest is a custom service.
     const knownLabels = Object.values(CATEGORY_LABELS).map((l) => l.toLowerCase());
     const isCategory = (name) => name in CATEGORY_LABELS || knownLabels.includes(String(name).toLowerCase());
@@ -232,8 +226,6 @@ const disableUser = async (req, res, next) => {
 };
 
 // PATCH /api/admin/users/:id/enable
-// Reverses disableUser. Only the is_disabled flag changes, so a provider's
-// verification_status (pending / verified / rejected) is kept as it was.
 const enableUser = async (req, res, next) => {
   try {
     const { data: target, error: findError } = await supabase

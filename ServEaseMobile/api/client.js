@@ -242,18 +242,13 @@ export const setProviderSlotAvailability = (date, slot, makeAvailable) =>
     body: { date, slot, status: makeAvailable ? 'available' : 'unavailable' },
   });
 
-// --- Push notifications (FCM) ---
-// Called by utils/pushNotifications.js: after login + whenever Firebase rotates
-// the token, and on logout so this phone stops getting the old account's pushes.
+//Push notifications (FCM)
 export const registerDeviceToken = (fcmToken, platform = 'android', audience) =>
   request('/devices', { method: 'POST', body: { fcmToken, platform, audience } });
 
 export const unregisterDeviceToken = (fcmToken) =>
   request('/devices', { method: 'DELETE', body: { fcmToken } });
 
-// --- Service radius (km) ---
-// Provider: how far they will travel for home-service jobs (5-100). Also sent once at
-// application time (see ServiceProviderVerificationRequirements). BACKEND: PATCH /providers/me
-// must accept { homeServiceRadiusKm } and store it in service_providers.home_service_radius_km.
+//Service radius (km)
 export const updateProviderHomeRadius = (homeServiceRadiusKm) =>
   request('/providers/me', { method: 'PATCH', body: { homeServiceRadiusKm } });

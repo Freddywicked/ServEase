@@ -1,21 +1,3 @@
--- ============================================================================
--- ServEase — Google Sign-In support
--- Run ONCE in the Supabase SQL editor (Project > SQL Editor > New query > Run).
--- All statements are idempotent (safe to re-run).
---
--- Google accounts provide only email + name, so:
---   * google_id        — Google's stable account id (the ID token's "sub"),
---                        used to recognise the same Google account on any device.
---   * password_hash    — nullable: Google-only users have no password. Password
---                        login already fails safely for them (bcrypt.compare on
---                        NULL is false).
---   * phone_number     — nullable: collected afterwards via the complete-profile
---                        flow (POST /api/auth/phone/request-otp + /phone/verify),
---                        which keeps the one-account-per-phone rule (BR-01).
---   * address/birthdate/gender — nullable: Google doesn't provide them either;
---                        they stay optional profile fields.
--- ============================================================================
-
 BEGIN;
 
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS google_id text;

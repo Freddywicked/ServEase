@@ -1,6 +1,3 @@
-// components/ReportForm.js
-// Shared form for ReportSystemError.js and ReportUser.js (identical Figma layout,
-// only the italic sub-label and the report `type` differ).
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
@@ -22,7 +19,6 @@ import LinearGradient from 'react-native-linear-gradient';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { MEDIA_LIMITS, REPORTER_ROLES, submitReport } from '../api/report_api';
 
-// Point this at the same upload icon used in CreateServiceRequest.
 const UPLOAD_ICON = require('../assets/icon_image.png');
 const PLAY_ICON = require('../assets/icon_play_white.png');
 
@@ -36,8 +32,6 @@ const ReportForm = ({
     defaultReturnTo = 'CustomerProfile',
     onSubmitSuccess,
 }) => {
-    // Optional context passed by whichever screen opens the form
-    // (e.g. Chat / ProviderDetails -> ReportUser with the person being reported).
     const reportedUserId = route?.params?.reportedUserId;
     const prefilledUserName = route?.params?.reportedUserName || '';
     const serviceRequestId = route?.params?.serviceRequestId;

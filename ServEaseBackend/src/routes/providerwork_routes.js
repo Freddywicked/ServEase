@@ -1,8 +1,3 @@
-// src/routes/providerwork_routes.js
-// The provider's Jobs / Dashboard / Earnings endpoints the mobile app calls
-// (api/providerWork_api.js + api/servicerequest_api.js). Mounted at /api/provider
-// in api_routes.js — alongside /api/provider/service-requests (the inbox, which
-// lives in servicerequest_routes.js).
 const express = require('express');
 const multer = require('multer');
 const workflow = require('../controllers/workflow_controllers');
@@ -10,9 +5,6 @@ const Provider = require('../models/provider_model');
 const asyncHandler = require('../utils/async_handler');
 const ApiError = require('../utils/api_error');
 const { authenticate } = require('../middleware/auth');
-
-// The status update can carry up to 5 photos and / or videos (field "attachments"); the old
-// single "photo" field is still accepted. Photos are limited to 5 MB, videos to 50 MB.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),

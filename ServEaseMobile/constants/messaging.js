@@ -1,7 +1,3 @@
-// Shared values for the Messages / Conversation screens (customer and provider).
-
-// How often an open thread checks for new messages (ms). Replace the polling with a
-// realtime subscription (Supabase Realtime / FCM) once that is enabled.
 export const POLL_INTERVAL_MS = 5000;
 
 // Values of `sender` returned by GET /conversations/:id/messages.

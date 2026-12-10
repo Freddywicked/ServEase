@@ -1,12 +1,7 @@
-// src/models/workflow_model.js
-// Data access for the core customer <-> provider workflow tables, created by
-// migrations/002_core_workflow_tables.sql:
-//   notifications, schedule_proposals, payment_requests, progress_updates,
-//   payments, ratings, messages, provider_unavailable_slots
 const { supabase } = require('../config/supabase');
 const { unwrap } = require('../utils/db');
 
-// ---------- notifications ----------
+//notifications
 const addNotification = async ({ userId, type = 'general', message, requestId = null, audience = null }) =>
   unwrap(
     await supabase
@@ -16,9 +11,6 @@ const addNotification = async ({ userId, type = 'general', message, requestId = 
       .single()
   );
 
-// Mobile routes use the public SR-0007 reference, while notifications store the
-// request UUID. Keep requestId unchanged for compatibility and add requestRef to
-// the push payload, matching GET /notifications' requestId value.
 const requestRefForPush = async (requestId) => {
   if (!requestId) return '';
   if (/^SR-\d+$/i.test(String(requestId))) return String(requestId);
@@ -27,9 +19,6 @@ const requestRefForPush = async (requestId) => {
   return rows[0] ? Request.formatRequestId(rows[0].request_number) : '';
 };
 
-// Best-effort: a notification must never break the action that triggered it.
-// Also fires the FCM push (utils/push.js) — lazy require so the two modules can
-// reference each other without a load-time cycle.
 const notify = (args) =>
   addNotification(args)
     .then(async (row) => {
@@ -65,8 +54,6 @@ const listNotifications = async (userId, limit = 20) =>
       .limit(Math.min(Number(limit) || 20, 100))
   );
 
-// Marks one notification read. Scoped to the owner so one user cannot touch
-// another's rows. Best-effort: a failure must not break the app.
 const markNotificationRead = async (notificationId, userId) => {
   const { error } = await supabase
     .from('notifications')
@@ -76,7 +63,7 @@ const markNotificationRead = async (notificationId, userId) => {
   if (error) console.error('[notifications] mark read failed:', error.message);
 };
 
-// ---------- schedule_proposals ----------
+//schedule proposal
 const addScheduleProposal = async (row) =>
   unwrap(await supabase.from('schedule_proposals').insert(row).select().single());
 
@@ -91,7 +78,7 @@ const listScheduleProposals = async (requestIds) => {
   return unwrap(await supabase.from('schedule_proposals').select('*').in('request_id', requestIds));
 };
 
-// ---------- payment_requests ----------
+//payment requests
 const addPaymentRequest = async (row) =>
   unwrap(await supabase.from('payment_requests').insert(row).select().single());
 
@@ -108,8 +95,6 @@ const listPaymentRequests = async (requestIds) => {
   return unwrap(await supabase.from('payment_requests').select('*').in('request_id', requestIds));
 };
 
-// Additional-payment cards for the mobile provider Jobs screen. Settlement (paid or
-// deferred) is resolved by the controller because it also needs the payments table.
 const listActivePaymentRequests = async (providerId) =>
   unwrap(
     await supabase
@@ -120,8 +105,6 @@ const listActivePaymentRequests = async (providerId) =>
       .order('created_at', { ascending: false })
   );
 
-// Price negotiations still waiting on this provider: the customer answered an additional
-// payment with a counter-offer (columns from migrations/007_payment_request_negotiation.sql).
 const listNegotiatingPaymentRequests = async (providerId) =>
   unwrap(
     await supabase
@@ -133,7 +116,7 @@ const listNegotiatingPaymentRequests = async (providerId) =>
       .order('negotiated_at', { ascending: false })
   );
 
-// ---------- progress_updates ----------
+//progress updates
 const addProgressUpdate = async (row) =>
   unwrap(await supabase.from('progress_updates').insert(row).select().single());
 
@@ -144,7 +127,7 @@ const listProgressUpdates = async (requestIds) => {
   );
 };
 
-// ---------- payments ----------
+//payments
 const addPayment = async (row) => unwrap(await supabase.from('payments').insert(row).select().single());
 
 const listPayments = async (requestIds) => {
@@ -175,10 +158,7 @@ const latestPaymentForRequest = async (requestId) =>
       .maybeSingle()
   );
 
-// ---------- ratings ----------
-// The sentiment column arrives with migration 006; databases that have not run
-// it yet reject the unknown column (PGRST204 / 42703). Retry without it so the
-// rating itself is never lost over the sentiment label.
+//ratings
 const addRating = async (row) => {
   const { data, error } = await supabase.from('ratings').insert(row).select().single();
   if (error && (error.code === 'PGRST204' || error.code === '42703') && 'sentiment' in row) {
@@ -191,8 +171,7 @@ const addRating = async (row) => {
 const findRatingForRequest = async (requestId) =>
   unwrap(await supabase.from('ratings').select('*').eq('request_id', requestId).maybeSingle());
 
-
-// ---------- messages ----------
+//messages
 const addMessage = async (row) => unwrap(await supabase.from('messages').insert(row).select().single());
 
 const listMessages = async (requestId) =>
@@ -203,15 +182,12 @@ const listMessagesForRequests = async (requestIds) => {
   return unwrap(await supabase.from('messages').select('*').in('request_id', requestIds).order('created_at'));
 };
 
-// viewer: 'customer' | 'provider' — marks every message in the thread seen by that side.
 const markMessagesSeen = async (requestId, viewer) => {
   const column = viewer === 'provider' ? 'seen_by_provider' : 'seen_by_customer';
   const { error } = await supabase.from('messages').update({ [column]: true }).eq('request_id', requestId);
   if (error) console.error('[messages] mark seen failed:', error.message);
 };
 
-// Deletion is per participant, not a delete on the shared messages table. The
-// timestamp lets later messages reopen the thread without exposing old history.
 const listConversationDeletions = async (userId, requestIds) => {
   if (!requestIds.length) return [];
   return unwrap(
@@ -245,12 +221,10 @@ const deleteConversationForUser = async (requestId, userId) =>
       .single()
   );
 
-// ---------- provider_unavailable_slots ----------
+//provider_unavailable_slots
 const listUnavailableSlots = async (providerId) =>
   unwrap(await supabase.from('provider_unavailable_slots').select('date, slot').eq('provider_id', providerId));
 
-// Which of these providers marked a given date ('YYYY-MM-DD') unavailable, and at
-// which slots. Error-tolerant like the ratings reads: no table -> everyone available.
 const listUnavailableSlotsFor = async (providerIds, date) => {
   const ids = [...new Set(providerIds.filter(Boolean))];
   if (ids.length === 0) return [];
@@ -281,9 +255,7 @@ const setUnavailableSlot = async (providerId, date, slot, unavailable) => {
   );
 };
 
-// ---------- device_tokens (FCM) ----------
-// A token belongs to whoever registered it most recently (a phone can change hands
-// between logins), so upsert re-assigns the user_id.
+//device_tokens (FCM)
 const upsertDeviceToken = async (userId, fcmToken, platform = 'android', audience = null) =>
   unwrap(
     await supabase
@@ -299,19 +271,14 @@ const deleteDeviceToken = async (fcmToken) => {
 };
 
 const listDeviceTokens = async (userId, audience = null) => {
-  // A closed app cannot revoke its own token when the seven-day rolling
-  // session expires. Enforce the same inactivity window on the server so stale
-  // devices stop receiving account pushes even if they never reopen the app.
   const activeSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   let query = supabase
     .from('device_tokens')
     .select('fcm_token')
     .eq('user_id', userId);
-  // Role-targeted notifications deliberately exclude legacy NULL-audience tokens.
-  // General notifications keep their existing user-wide delivery behavior.
   if (audience) query = query.eq('audience', audience);
   const { data, error } = await query.gte('updated_at', activeSince);
-  if (error) return []; // table missing (migration 004 not run) -> just skip pushes
+  if (error) return [];
   return (data || []).map((r) => r.fcm_token);
 };
 

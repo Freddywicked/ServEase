@@ -7,9 +7,6 @@ const FINAL_STATUSES = new Set(['verified', 'rejected']);
 export const applicationNoticeStorageKey = (userId, status) =>
     `${STORAGE_PREFIX}:${userId}:${status}`;
 
-// Pending remains visible throughout review. A final decision is shown once, then
-// acknowledged locally so role switches, dashboard revisits and app restarts do not
-// show it again. Starting another application resets both final-decision acknowledgements.
 const useApplicationNoticeVisibility = (userId, status) => {
     const [visible, setVisible] = useState(false);
 

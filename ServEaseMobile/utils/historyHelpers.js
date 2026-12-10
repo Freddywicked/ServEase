@@ -1,7 +1,3 @@
-// Normalizes whatever the backend returns for a history record. Nothing is hard-coded:
-// every value shown on the History screens is read from the response. Several key names are
-// accepted per field because endpoints / DB columns name them differently.
-
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const pick = (source, keys) => {
@@ -58,7 +54,7 @@ export const isTransactionItem = (item) => {
     return toNumber(amount) !== null;
 };
 
-// ---- concern / problem details -------------------------------------------------------------
+//concern / problem details
 const PROBLEM_DETAIL_KEYS = [
     'problemDescription', 'problem_description', 'problemDetails', 'problem_details',
     'issueDescription', 'issue_description', 'description', 'details',
@@ -85,7 +81,7 @@ const readConcern = (src) => {
     return '';
 };
 
-// ---- attachments ---------------------------------------------------------------------------
+//attachments 
 const VIDEO_EXT = /\.(mp4|mov|m4v|avi|webm|3gp)(\?|$)/i;
 
 export const normalizeAttachments = (src) => {
@@ -106,7 +102,7 @@ export const normalizeAttachments = (src) => {
         .filter(Boolean);
 };
 
-// ---- timeline ------------------------------------------------------------------------------
+//timeline
 const TIMELINE_ARRAY_KEYS = ['timeline', 'steps', 'trackingSteps', 'tracking_steps', 'statusHistory', 'status_history'];
 
 // Used only when the backend sends plain timestamps instead of a ready-made timeline array.
@@ -138,7 +134,7 @@ const buildTimeline = (src, isProvider) => {
         .filter((step) => step.date);
 };
 
-// ---- payments ------------------------------------------------------------------------------
+//payments
 const buildPayments = (src, isProvider) => {
     const rows = [];
     const paymentList = Array.isArray(src?.payments) ? src.payments : [];
@@ -211,7 +207,7 @@ const buildPayments = (src, isProvider) => {
     return rows;
 };
 
-// ---- main ----------------------------------------------------------------------------------
+//main
 const unwrap = (raw) => {
     if (!raw || typeof raw !== 'object') return {};
     for (const key of ['request', 'serviceRequest', 'service_request', 'data']) {
@@ -260,10 +256,8 @@ export const normalizeHistoryDetails = (raw, role) => {
         payments: buildPayments(src, isProvider),
         review: { rating: reviewRating, comment: reviewComment },
         hasReviewed,
-        // Customer sees Rate and Review only while the job is done and not yet reviewed.
         canReview: src.canReview !== undefined ? !!src.canReview : isCompleted && !hasReviewed,
         providerId: pick(src, ['providerId', 'provider_id']) ?? pick(personRaw, ['id', 'providerId']),
-        // Receipt of the FINAL payment (null until the final payment is paid). Shown by "View Receipt".
         receipt: pickObject(src, ['receipt']),
     };
 };

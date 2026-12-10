@@ -3,17 +3,6 @@ import { ChevronLeft, ChevronRight, Eye, Search, X } from 'lucide-react';
 import AdminSidebar from '../components/AdminSidebar';
 import { getAdminReports, getAdminReport, updateAdminReportStatus } from '../api/client';
 
-/*
- * Admin > Reports and Errors
- *
- * NOTHING on this screen is hard-coded. Everything shown comes from the backend:
- *   GET   /api/admin/reports?tab=all|user|system|resolved&search=&page=&pageSize=  -> list (table rows)
- *   GET   /api/admin/reports/:id                                  -> one report (modal + images)
- *   PATCH /api/admin/reports/:id/status  { status, admin_note }   -> Mark as Resolved / Dismissed
- * (the client.js wrappers are getAdminReports, getAdminReport, updateAdminReportStatus)
- *
- * If your backend uses different field names, change them ONLY in normalizeReport() below.
- */
 
 const PAGE_SIZE = 5; // Figma: "Showing 1 to 5 of ..."
 
@@ -30,7 +19,6 @@ const STATUS_STYLES = {
   resolved: { label: 'Resolved', bg: '#167713' },
 };
 
-/* ------------------------------ helpers ------------------------------ */
 
 const formatDate = (value) => {
   if (!value) return '';

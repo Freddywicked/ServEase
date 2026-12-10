@@ -1,22 +1,3 @@
-// src/controllers/workflow_controllers.js
-// The core customer <-> provider workflow, built on the tables from
-// migrations/002_core_workflow_tables.sql. These are the endpoints the mobile
-// app already calls (api/servicerequest_api.js and api/providerWork_api.js):
-//
-//   customer: GET /service-requests/active, GET /service-requests/tracking,
-//             POST .../schedule-proposals/:pid/accept|reject,
-//             POST .../payment-requests/:pid/approve|reject,
-//             POST .../quotation/respond, POST .../payment, POST .../rating
-//   provider: POST /provider/service-requests/:id/accept|decline|quotation|
-//                  schedule-proposals|payment-requests|progress|complete,
-//             GET /provider/dashboard, GET /provider/jobs(/:id),
-//             PATCH /provider/jobs/:id/status, POST /provider/jobs/:id/additional-parts,
-//             GET /provider/earnings
-//   both:     GET /notifications, GET /service-providers (browse),
-//             GET/POST /conversations(/:id/messages), DELETE /conversations/:id
-//
-// Every state change also writes a NOTIFICATION row for the other party — that
-// is how the two users "communicate" until FCM/Realtime is added.
 const ApiError = require('../utils/api_error');
 const asyncHandler = require('../utils/async_handler');
 const Request = require('../models/servicerequest_model');
@@ -47,14 +28,11 @@ const {
 const JOB_STAGES = ['Assessing', 'Repairing', 'Quality Check', 'Completed'];
 
 const peso = (n) => `PHP ${Number(n || 0).toFixed(2)}`;
-
-// ---------- shared helpers ----------
 const parseIdOr400 = (value) => {
   const requestNo = Request.parseRequestId(value);
   if (requestNo === null) throw new ApiError(400, 'Invalid request id');
   return requestNo;
 };
-
 // Loads a request and makes sure it belongs to the logged-in customer.
 const getOwnedRequest = async (req) => {
   const row = await Request.findByRequestNo(parseIdOr400(req.params.requestId));
@@ -85,11 +63,7 @@ const pickProviderId = (row, recipients) =>
   (recipients.find((r) => r.status === 'quoted' || r.status === 'accepted') || recipients[0] || {}).provider_id ||
   null;
 
-// ---------- payment receipt ----------
-// The receipt the apps render in the "Payment Processed" modal (mobile
-// Payment.js) and let the customer download. The receipt number is derived
-// from the payment id, so it is stable and unique without an extra column.
-// `reference` is the PayMongo payment / checkout id when one exists.
+//payment receipt
 const receiptNoOf = (paymentId) => `RCP-${String(paymentId).replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
 const paymentReceipt = async (row, payment) => {
@@ -119,8 +93,7 @@ const paymentReceipt = async (row, payment) => {
   };
 };
 
-// Paid additional payments are linked to their request going forward. Older, unlinked payments
-// are allocated oldest-request-first so existing settled requests do not reappear after migration.
+// Paid additional payments are linked to their request going forward.
 const additionalPaymentProgress = (paymentRequests, payments) => {
   const progress = new Map();
   let unallocated = 0;
@@ -150,10 +123,6 @@ const additionalPaymentProgress = (paymentRequests, payments) => {
 const additionalRequestIsSettled = (paymentRequest, progress) =>
   (progress.get(paymentRequest.payment_request_id) || 0) + 0.001 >= Number(paymentRequest.amount || 0);
 
-// What is still due per payment stage (server-computed, so the apps never decide the amount):
-//   initial    = 20% of (labor + parts), plus 5% of that initial provider amount
-//   additional = approved additional payments not paid yet (no service fee)
-//   final      = total + approved additional - everything already paid; includes the remaining 5% fee
 const computePaymentDue = async (row, additionalPaymentRequestId = null) => {
   const [recipients, quotations, paymentRequests, payments] = await Promise.all([
     Request.listRecipients(row.request_id),
@@ -199,14 +168,7 @@ const computePaymentDue = async (row, additionalPaymentRequestId = null) => {
   };
 };
 
-// ============================ NOTIFICATIONS ============================
-
-// One account can be both a customer and a service provider, and both kinds of
-// notification are stored under the same user_id. The bell on each dashboard must only
-// count / list its own role's, so notifications are classified by their `type`.
-// ADD any other type your code passes to Workflow.notify() to the right list below
-// (e.g. the type used when a customer sends a provider a NEW service request belongs in
-// PROVIDER). A type in neither list shows on BOTH dashboards.
+//Notifications
 const PROVIDER_NOTIFICATION_TYPES = [
   'schedule_accepted', 'schedule_rejected', 'payment_approved', 'payment_rejected',
   'quotation_accepted', 'quotation_declined', 'payment_received', 'rating_received',
@@ -223,8 +185,6 @@ const audienceOf = (req) => (['customer', 'provider'].includes(req.query.audienc
 
 // Drops the OTHER role's types from a notifications query.
 const forAudience = (query, audience) => {
-  // New rows carry an explicit audience. NULL keeps legacy rows governed by the
-  // established notification-type lists below.
   const scoped = query.or(`audience.is.null,audience.eq.${audience}`);
   if (audience === 'customer') return scoped.not('type', 'in', `(${PROVIDER_NOTIFICATION_TYPES.join(',')})`);
   if (audience === 'provider') return scoped.not('type', 'in', `(${CUSTOMER_NOTIFICATION_TYPES.join(',')})`);
@@ -243,8 +203,6 @@ const listNotificationsForAudience = async (userId, limit, audience) => {
   return data || [];
 };
 
-// GET /api/notifications/unread-count?audience=customer|provider -> { count }
-// The bell badge: notifications the user has not "seen" yet (seen_at is null).
 const getUnreadNotificationCount = asyncHandler(async (req, res) => {
   const { count, error } = await forAudience(
     supabase
@@ -258,8 +216,6 @@ const getUnreadNotificationCount = asyncHandler(async (req, res) => {
   res.json({ count: count ?? 0 });
 });
 
-// PATCH /api/notifications/mark-seen?audience=customer|provider
-// Tapping the bell clears the badge. Only sets seen_at; read_at (opened/read) is untouched.
 const markNotificationsSeen = asyncHandler(async (req, res) => {
   const { error } = await forAudience(
     supabase
@@ -273,12 +229,6 @@ const markNotificationsSeen = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- Provider tab badges (mobile nav bar: Requests + Jobs) ----
-// The numbers are notifications the provider has not "tab-seen" yet. They use their own column
-// (notifications.tab_seen_at, see migrations/provider_tab_badges.sql) so tapping the bell
-// (seen_at) and opening a tab clear their badges independently.
-//   Requests = 'new_request'        (a customer sent this provider a request)
-//   Jobs     = 'quotation_accepted' (a customer approved the provider's quotation -> a new job)
 const TAB_BADGE_TYPES = {
   requests: ['new_request'],
   jobs: ['quotation_accepted'],
@@ -303,13 +253,10 @@ const providerBadgeCounts = async (userId) => {
   return { requests, jobs };
 };
 
-// GET /api/provider/badge-counts -> { requests, jobs }
 const getProviderBadgeCounts = asyncHandler(async (req, res) => {
   res.json(await providerBadgeCounts(req.user.user_id));
 });
 
-// POST /api/provider/badge-counts/seen  body: { tab: 'requests' | 'jobs' } -> { requests, jobs }
-// Called when the provider taps (or lands on) that tab: clears only that tab's badge.
 const markProviderBadgeSeen = asyncHandler(async (req, res) => {
   const types = TAB_BADGE_TYPES[String(req.body.tab || '')];
   if (!types) throw new ApiError(400, "tab must be 'requests' or 'jobs'");
@@ -323,16 +270,11 @@ const markProviderBadgeSeen = asyncHandler(async (req, res) => {
   res.json(await providerBadgeCounts(req.user.user_id));
 });
 
-// GET /api/notifications?limit -> { notifications: [{ id, type, message, requestId, readAt, createdAt }] }
 const listNotifications = asyncHandler(async (req, res) => {
   const audience = audienceOf(req);
-  // With ?audience=customer|provider (sent by the dashboards' bell) only that role's
-  // notifications come back; without it the list is unchanged.
   const rows = audience
     ? await listNotificationsForAudience(req.user.user_id, req.query.limit, audience)
     : await Workflow.listNotifications(req.user.user_id, req.query.limit);
-  // request_id is stored as the requests table UUID; the apps route with the
-  // public "SR-0007" reference, so translate it here.
   const requestIds = [...new Set(rows.map((n) => n.request_id).filter(Boolean))];
   const requestRows = await Request.findByIds(requestIds);
   const refByUuid = Object.fromEntries(requestRows.map((r) => [r.request_id, refOf(r)]));
@@ -349,20 +291,12 @@ const listNotifications = asyncHandler(async (req, res) => {
   });
 });
 
-// POST /api/notifications/:id/read — the web bell/dashboard marks a notification
-// read when it is opened. 404s are fine to ignore: the row may have been pruned.
 const markNotificationRead = asyncHandler(async (req, res) => {
   await Workflow.markNotificationRead(String(req.params.id || '').trim(), req.user.user_id);
   res.json({ ok: true });
 });
 
-// ============================ CUSTOMER ============================
-
-// GET /api/service-requests/active -> { activeRepair, activeRepairs } (activeRepair null / [] = none)
-// The dashboard's "Active Repair" card. A request is an ACTIVE REPAIR only once the provider quoted it,
-// the customer approved the quotation (Approved / In Progress) AND paid it (a paid payment exists).
-// Requests still Pending (sent, quoted, waiting for the customer) or approved-but-unpaid are NOT active.
-// `activeRepair` is the newest one (kept for the web app); `activeRepairs` lists up to 5, newest first.
+//Customer
 const ACTIVE_REPAIR_LIMIT = 5;
 const getActiveRepair = asyncHandler(async (req, res) => {
   const inProgress = (await Request.listForCustomer(req.user.user_id)).filter((r) =>
@@ -392,16 +326,7 @@ const getActiveRepair = asyncHandler(async (req, res) => {
   res.json({ activeRepair: activeRepairs[0], activeRepairs });
 });
 
-// ---------------------------- TRACKING (customer) ----------------------------
-// One call feeds the whole Track screen: cards grouped by tab
-// { sent, approved, ongoing, declined, done }. Card shapes are the ones
-// documented above getTrackedRequests in the mobile app's servicerequest_api.js.
-
-// The customer's tracking indicator depends on how the service is delivered (service_requests
-// .service_location_type, 'home' | 'shop'; anything else is treated as shop). Every step is pushed
-// by the service provider (POST .../progress or PATCH /provider/jobs/:id/status):
-//   Shop-based: Assessing -> Repairing -> Quality Checking -> Completed
-//   Home-based: Preparing -> Service Provider is on the way -> Arrived at the Customer's location -> Completed
+//Customer Repair Tracking
 const STEP_LABELS = {
   'Quality Check': 'Quality Checking',
   'On the way': 'Service Provider is on the way',
@@ -410,13 +335,7 @@ const STEP_LABELS = {
 const HOME_PROVIDER_STAGES = ['Preparing', 'On the way', 'Arrived', 'Completed'];
 
 const locationTypeOf = (row) => (row.service_location_type === 'home' ? 'home' : 'shop');
-// Progress steps the provider may push for this request (see updateJobProgress / updateJobStatus).
 const stagesFor = (row) => (locationTypeOf(row) === 'home' ? HOME_PROVIDER_STAGES : JOB_STAGES);
-
-// [{ label, timestamp, description, done }] in the order of the request's own step list.
-// A step the provider skipped is shown as done once a LATER step was pushed (it cannot be
-// "arrived" while "preparing" is still grey), and a request already marked Completed always
-// has its last step done.
 const buildTimeline = (row, updates /* , approvedAt (kept for callers) */) => {
   const steps = stagesFor(row).map((step) => {
     const hit = updates.find((u) => u.step === step);
@@ -446,11 +365,6 @@ const getTracking = asyncHandler(async (req, res) => {
   const rows = await Request.listForCustomer(req.user.user_id);
   const requestIds = rows.map((r) => r.request_id);
   const includeAwaitingPayment = ['1', 'true'].includes(String(req.query?.includeAwaitingPayment || '').toLowerCase());
-
-  // The completed card's finalAmount is the REMAINING balance (total minus everything the
-  // customer already paid — the 20% initial fee and any additional payments paid up front),
-  // so this needs the payments table. A payments-table problem must still never blank out
-  // the whole Track screen, so that fetch falls back to an empty list.
   const [recipientLists, quotationLists, proposals, paymentRequests, progressRows, paymentRows] =
     await Promise.all([
       Promise.all(rows.map((r) => Request.listRecipients(r.request_id))),
@@ -546,7 +460,7 @@ const getTracking = asyncHandler(async (req, res) => {
             cardType: 'quotation',
             statusLabel: 'Quotation received',
             laborCost: b.labor,
-            partsCost: b.parts, // 0 when the provider set no price for parts
+            partsCost: b.parts,
             serviceFee: b.serviceFee,
             total: b.total,
             notes: q.remarks || '',
@@ -566,26 +480,8 @@ const getTracking = asyncHandler(async (req, res) => {
     }
 
     if (row.request_status === 'Approved' || row.request_status === 'In Progress') {
-      // [SCHEDULE PROPOSAL - DISABLED] The customer can pick another schedule in the app's
-      // RecommendServiceProvider screen, so the provider's "new schedule" card is not sent any more.
-      // my(proposals)
-      //   .filter((p) => p.status === 'pending')
-      //   .forEach((p) =>
-      //     groups.approved.push({
-      //       ...base,
-      //       id: cardId(`schedule-${p.proposal_id}`),
-      //       cardType: 'schedule',
-      //       statusLabel: 'New schedule proposed',
-      //       proposalId: p.proposal_id,
-      //       scheduledAt: p.scheduled_at,
-      //       reason: p.reason || '',
-      //     })
-      //   );
       pushAdditionalPaymentCards();
       const initialPaymentPaid = hasPaidInitialPayment(my(paymentRows));
-      // Accepting a quotation is not the start of the job. Keep the same payment-capable
-      // timeline card in Pending until the initial payment is confirmed, then move it to
-      // Active > On-going for both new and already in-progress requests.
       (initialPaymentPaid ? groups.ongoing : groups.sent).push({
         ...base,
         id: cardId('timeline'),
@@ -600,16 +496,8 @@ const getTracking = asyncHandler(async (req, res) => {
     }
 
     if (row.request_status === 'Completed') {
-      // Completing the repair must not hide an additional request that still needs a payment choice.
       if (includeAwaitingPayment) pushAdditionalPaymentCards();
-      // Remaining balance, not the grand total: the 20% initial fee is already paid,
-      // and so is any additional payment the customer chose to pay right away instead
-      // of "Pay Later" (pay-later extras stay in approvedExtras, so they are added here).
       const finalAmount = round2(Math.max(0, quoteTotal + approvedExtras - paidTotal));
-      // Paid means the remaining balance is settled. Only then does the card belong in
-      // Done; a completed-but-unpaid job stays in On-going labelled "In progress" so
-      // the customer still gets "Proceed to Payment". The app also reads `isPaid`
-      // (payment indicator, badge, deferred-payment note) instead of trusting the tab.
       const isPaid = finalAmount <= 0;
       (isPaid ? groups.done : groups.ongoing).push({
         ...base,
@@ -624,13 +512,9 @@ const getTracking = asyncHandler(async (req, res) => {
       return;
     }
 
-    // Closed tab: a quotation the customer declined, a request the provider declined, or a request
-    // that was cancelled. `closedBy` / `closedAction` let the app word the card ("You declined the
-    // quotation from X", "X declined this request", ...).
     if (['Declined', 'Rejected', 'Cancelled'].includes(row.request_status)) {
       const declinedRecipient = recipients.find((r) => r.status === 'declined');
       const cancelled = row.request_status === 'Cancelled';
-      // There is no provider-side cancel yet, so a cancelled request is treated as the customer's.
       const byCustomer = cancelled || isCustomerQuotationDecline(declinedRecipient?.declined_reason);
       groups.declined.push({
         ...base,
@@ -645,15 +529,13 @@ const getTracking = asyncHandler(async (req, res) => {
       });
       return;
     }
-    // 'Resolved' (fixed via AI) is history, not a tracking card.
   });
 
   res.json(groups);
 });
 
-// -------------------- CUSTOMER ANSWERS (Track screen) --------------------
+//Customer Answers
 
-// POST /api/service-requests/:requestId/schedule-proposals/:proposalId/accept | /reject
 const answerScheduleProposal = (answer) =>
   asyncHandler(async (req, res) => {
     const row = await getOwnedRequest(req);
@@ -666,7 +548,6 @@ const answerScheduleProposal = (answer) =>
       responded_at: new Date().toISOString(),
     });
     if (answer === 'accepted') {
-      // The proposed slot becomes the appointment (SERVICE_REQUEST.date / time).
       const when = new Date(proposal.scheduled_at);
       await Request.update(row.request_number, {
         date: when.toISOString().slice(0, 10),
@@ -686,10 +567,6 @@ const answerScheduleProposal = (answer) =>
     res.json({ ok: true, status: answer });
   });
 
-// POST /api/service-requests/:requestId/payment-requests/:paymentRequestId/approve | /reject
-// reject body: { reason } — REQUIRED. The mobile Track screen collects it in the "Reason for Rejection"
-// modal (shown after the "Warning!" confirmation); it is sent to the provider in the notification and
-// the request's chat thread.
 const answerPaymentRequest = (answer) =>
   asyncHandler(async (req, res) => {
     const row = await getOwnedRequest(req);
@@ -703,11 +580,9 @@ const answerPaymentRequest = (answer) =>
     await Workflow.updatePaymentRequest(pr.payment_request_id, {
       status: answer,
       responded_at: new Date().toISOString(),
-      // Answering the original request settles any price negotiation that was still open.
       ...(pr.negotiation_status === 'requested' ? { negotiation_status: null } : {}),
     });
     if (reason) {
-      // Same pattern as the negotiation: the provider sees the reason with the rest of the conversation.
       await Workflow.addMessage({
         request_id: row.request_id,
         sender_id: req.user.user_id,
@@ -729,9 +604,6 @@ const answerPaymentRequest = (answer) =>
     res.json({ ok: true, status: answer });
   });
 
-// POST /api/service-requests/:requestId/payment-requests/:paymentRequestId/pay-later
-// Accept only opens the mobile confirmation modal. This endpoint is the Pay Later confirmation:
-// it approves a pending request (or reuses an approved one) and defers it in a single row update.
 const deferPaymentRequest = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   const pr = await Workflow.findPaymentRequest(req.params.paymentRequestId);
@@ -766,17 +638,11 @@ const deferPaymentRequest = asyncHandler(async (req, res) => {
   res.json({ ok: true, status: 'deferred', deferredAt: now });
 });
 
-// POST /api/service-requests/:requestId/payment-requests/:paymentRequestId/negotiate
-// body: { proposedAmount?, message? } — the customer's counter-offer on an additional payment.
-// It does not answer the request: it stays 'pending' so the customer can still approve or
-// decline it later. The counter-offer is posted in the request's chat thread (so the provider
-// sees it with the rest of the conversation) and the provider is notified.
 const negotiatePaymentRequest = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   const pr = await Workflow.findPaymentRequest(req.params.paymentRequestId);
   if (!pr || pr.request_id !== row.request_id) throw new ApiError(404, 'Payment request not found');
   if (pr.status !== 'pending') throw new ApiError(409, 'This payment request was already answered');
-
   const hasAmount =
     req.body.proposedAmount !== undefined && req.body.proposedAmount !== null && req.body.proposedAmount !== '';
   const proposedAmount = hasAmount ? Number(req.body.proposedAmount) : null;
@@ -786,9 +652,6 @@ const negotiatePaymentRequest = asyncHandler(async (req, res) => {
   const note = String(req.body.message || '').trim();
   if (!hasAmount && !note) throw new ApiError(400, 'Enter an amount or a message for the service provider');
   if (note.length > 500) throw new ApiError(400, 'Messages are limited to 500 characters');
-
-  // Keep the counter-offer so the provider sees it under Active Jobs > Quotation and can
-  // accept or decline it (a message-only negotiation stays in the chat).
   if (hasAmount) {
     await Workflow.updatePaymentRequest(pr.payment_request_id, {
       original_amount: pr.original_amount ?? pr.amount,
@@ -824,10 +687,6 @@ const negotiatePaymentRequest = asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, status: 'pending', proposedAmount });
 });
 
-// POST /api/service-requests/:requestId/quotation/respond  body: { approve, reason? }
-// approve: the request is booked with that provider (ERD: "Accepted by").
-// decline: the quotation is refused and the request is closed (it moves to the customer's Closed tab,
-// closedBy 'customer'). The optional reason keeps older clients compatible; the mobile modal requires it.
 const respondToQuotation = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   const approve = Boolean(req.body.approve);
@@ -837,9 +696,6 @@ const respondToQuotation = asyncHandler(async (req, res) => {
   const recipients = await Request.listRecipients(row.request_id);
   const quoted = recipients.find((r) => r.status === 'quoted');
   if (!quoted) {
-    // A successful approval changes quoted -> accepted. Treat a repeated approval of
-    // that same quotation as success so a retry after a timeout can continue to the
-    // initial-payment step instead of showing a misleading "no quotation" error.
     const accepted = recipients.find(
       (r) => r.status === 'accepted' && r.provider_id === row.provider_id
     );
@@ -848,7 +704,6 @@ const respondToQuotation = asyncHandler(async (req, res) => {
     }
     throw new ApiError(409, 'There is no open quotation for this request');
   }
-
   const customerName = await customerNameOf(row);
   if (approve) {
     await Request.updateRecipient(row.request_id, quoted.provider_id, {
@@ -879,20 +734,9 @@ const respondToQuotation = asyncHandler(async (req, res) => {
   res.json({ ok: true, approved: approve });
 });
 
-// POST /api/service-requests/:requestId/payment  body: { amount, method, stage }
-// With PAYMONGO_SECRET_KEY set this creates a PayMongo Checkout Session and returns
-// its checkoutUrl — the app opens it (GCash / QR Ph / card) and then polls
-// GET .../payment-status. Without keys (local dev) the payment is recorded as paid
-// directly so the flow can still be tested end to end.
-// 'cash' is paid to the provider in person, so it never creates a checkout session —
-// it is recorded as paid right away even when PayMongo keys are configured.
 const PAYMENT_METHODS = ['gcash', 'qrph', 'card', 'cash'];
-
 const paymongo = require('../utils/paymongo');
 const config = require('../config');
-
-// True for URLs that only work on the machine the server runs on (localhost /
-// loopback) — never reachable from a customer's own phone or browser.
 const isLocalUrl = (url) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(String(url || ''));
 
 // Marks a payment paid exactly once and tells the provider.
@@ -918,10 +762,6 @@ const markPaymentPaid = async (payment, paymongoPaymentId = null) => {
   return updated;
 };
 
-// A PayMongo payment stays 'pending' in our table until the webhook (or the Payment screen's
-// status poll) marks it paid. If the customer comes back to Track / pays again before that
-// happens, the request would still look unpaid and "Proceed to Payment" would show again.
-// So every read that decides what is due asks PayMongo about the pending checkouts first.
 const reconcilePendingPayments = async (payments) => {
   if (!config.paymongo.secretKey) return payments;
   return Promise.all(
@@ -963,11 +803,6 @@ const payForRequest = asyncHandler(async (req, res) => {
   const { due } = await computePaymentDue(row, additionalPaymentRequestId);
   if (!(due[stage] > 0)) throw new ApiError(409, 'Nothing is due for this payment');
   if (Math.abs(amount - due[stage]) > 0.01) throw new ApiError(400, `The amount due is ${peso(due[stage])}`);
-
-  // ---- Cash, or no PayMongo key (dev mode): record the payment straight away. ----
-  // Cash is handed to the provider in person, so there is no checkout to confirm.
-  // A final cash payment settles the remaining balance immediately — that is what
-  // moves the request from the customer's On-going tab to Done (see getTracking).
   if (method === 'cash' || !config.paymongo.secretKey) {
     const payment = await Workflow.addPayment({
       request_id: row.request_id,
@@ -992,7 +827,7 @@ const payForRequest = asyncHandler(async (req, res) => {
     });
   }
 
-  // ---- PayMongo Checkout Session ----
+  //PayMongo Checkout Session
   const payment = await Workflow.addPayment({
     request_id: row.request_id,
     payment_request_id: additionalPaymentRequestId,
@@ -1001,15 +836,8 @@ const payForRequest = asyncHandler(async (req, res) => {
     stage,
     status: 'pending',
   });
-  // Tag the return URLs with the calling app so /api/payments/return knows where to send
-  // the customer afterwards: browsers always send an Origin header (web app), React Native
-  // does not (mobile app -> deep link back into it).
+ 
   const client = req.headers.origin ? 'web' : 'mobile';
-  // PayMongo redirects the customer's browser to these URLs after checkout, so they
-  // must be publicly reachable. If BASE_URL is unset (config falls back to
-  // http://localhost:5000) but this request arrived on a public host, rebuild the
-  // base from the request itself — otherwise "Return to Merchant" lands on
-  // localhost on the customer's phone, which can never work.
   const requestOrigin = `${req.protocol}://${req.get('host') || ''}`;
   const publicBase = isLocalUrl(config.baseUrl) && !isLocalUrl(requestOrigin) ? requestOrigin : config.baseUrl;
   const returnUrl = (status) =>
@@ -1035,9 +863,6 @@ const payForRequest = asyncHandler(async (req, res) => {
   }
 });
 
-// GET /api/service-requests/:requestId/payment-status -> { payment: { status, ... } }
-// The Payment screen polls this after the customer returns from the PayMongo page.
-// Checks PayMongo directly, so confirmation works even before the webhook exists.
 const getPaymentStatus = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   const payment = await Workflow.latestPaymentForRequest(row.request_id);
@@ -1062,20 +887,11 @@ const getPaymentStatus = asyncHandler(async (req, res) => {
       amount: Number(current.amount),
       method: current.method,
       stage: current.stage,
-      // The receipt is only attached once the payment is confirmed — it is what
-      // the app's "Payment Processed" modal renders (names, receipt no., ...).
       ...(current.status === 'paid' ? { receipt: await paymentReceipt(row, current) } : {}),
     },
   });
 });
 
-// GET /api/service-requests/:requestId/repair-details
-// The web "View Repair Details" screen: every step of the request's own step list (Shop or Home), each
-// with the updates the provider pushed from Active Jobs > Update Status — time, notes and the attached
-// photos / videos (signed URLs). Only the customer who owns the request can read it.
-//   -> { requestNumber, providerName, serviceLocationType, statusLabel, isPaid,
-//        steps: [{ key, label, done, updatedAt, updates: [{ id, updatedAt, notes,
-//                 attachments: [{ id, url, type: 'image' | 'video', name }] }] }] }
 const progressKey = (u) => u.update_id ?? u.progress_update_id ?? u.progress_id ?? u.id ?? u.created_at;
 
 const getRepairDetails = asyncHandler(async (req, res) => {
@@ -1127,21 +943,13 @@ const getRepairDetails = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/service-requests/:requestId/payment-due
-// -> { total, paid, due: { initial, additional, final } }
-// The web Payment screen reads the amount from here instead of trusting router
-// state, so it cannot be changed from the browser. `initial` is the 20% fee due
-// after approving a quotation (matches the note on MyRequestDetails.jsx).
 const getPaymentDue = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   const result = await computePaymentDue(row, req.query?.paymentRequestId || null);
   res.json({ ...result, initialFeePercent: Math.round(INITIAL_FEE_RATE * 10000) / 100 });
 });
 
-// GET /api/service-requests/history?type=all|repair|transactions -> { items: [...] }
-// The web History screen: finished/closed requests plus every paid payment.
-//   repair:      { id, type: 'repair', title, providerName, date, status }
-//   transaction: { id, type: 'transaction', title, providerName, date, status: 'Paid', amount }
+
 const getCustomerHistory = asyncHandler(async (req, res) => {
   const type = String(req.query.type || 'all').toLowerCase();
   const rows = await Request.listForCustomer(req.user.user_id);
@@ -1161,7 +969,7 @@ const getCustomerHistory = asyncHandler(async (req, res) => {
     final: 'Final payment',
   };
 
-  // Web History: ONE row per finished request (repair + payments + rating all open in the details screen).
+  // Web History
   if (type === 'requests') {
     const requestItems = [];
     rows.forEach((row, i) => {
@@ -1226,8 +1034,6 @@ const getCustomerHistory = asyncHandler(async (req, res) => {
   res.json({ items: filtered });
 });
 
-// POST /api/payments/webhook — called by PayMongo, not by the apps. Verifies the
-// signature when PAYMONGO_WEBHOOK_SECRET is set.
 const paymongoWebhook = asyncHandler(async (req, res) => {
   const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body);
   if (!paymongo.verifyWebhookSignature(raw, req.headers['paymongo-signature'])) {
@@ -1248,40 +1054,23 @@ const paymongoWebhook = asyncHandler(async (req, res) => {
   res.json({ received: true });
 });
 
-// GET /api/payments/return — the browser lands here after PayMongo checkout
-// (the "Return to Merchant" button). Web checkouts (client=web) are redirected
-// straight back to the web app's Track screen; mobile checkouts get a page that
-// re-opens the app on its Track screen through the servease://payment-return
-// deep link (mapped in App.js).
-
-// Which Track tab a successful payment should open. Once the 20% initial fee is
-// paid the quotation is settled and the job is underway, so it lands on On-going;
-// a mid-job extra returns to the same On-going tab the customer paid from; the
-// final payment means the job is done and paid for, so it lands on Done.
 const TRACK_TAB_BY_STAGE = { initial: 'ongoing', additional: 'ongoing', final: 'done' };
 
 const paymentReturn = (req, res) => {
   const ok = req.query.status === 'success';
   const status = ok ? 'success' : 'cancelled';
   const ref = String(req.query.ref || '');
-  // Prefer the origin the checkout was started from (embedded by payForRequest) —
-  // config.clientOrigin falls back to http://localhost:5173 when CLIENT_ORIGIN is
-  // not set on the deployed server, which would strand web customers on localhost.
   const originParam = /^https?:\/\//i.test(String(req.query.origin || '')) ? String(req.query.origin) : '';
   const webOrigin = (originParam || config.clientOrigin.split(',')[0].trim()).replace(/\/+$/, '');
   const webTab = ok ? TRACK_TAB_BY_STAGE[req.query.stage] || 'done' : '';
   const webTrackUrl = `${webOrigin}/customer/requests?payment=${status}${webTab ? `&tab=${webTab}` : ''}`;
-
   if (req.query.client === 'web') {
     return res.redirect(webTrackUrl);
   }
-
   const tab = ok ? TRACK_TAB_BY_STAGE[req.query.stage] || 'done' : null;
   const suffix =
     `status=${status}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}` + (tab ? `&tab=${tab}` : '');
   const deepLink = `servease://payment-return?${suffix}`;
-  // Android Chrome ignores JS-fired custom schemes without a user gesture; the
-  // intent:// form (with the app's package name) is the reliable one there.
   const intentUrl = `intent://payment-return?${suffix}#Intent;scheme=servease;package=com.serveasemobile;end`;
 
   res.send(
@@ -1301,7 +1090,6 @@ const paymentReturn = (req, res) => {
   );
 };
 
-// POST /api/service-requests/:requestId/rating  body: { rating (1-5), review }
 const rateRequest = asyncHandler(async (req, res) => {
   const row = await getOwnedRequest(req);
   if (row.request_status !== 'Completed') throw new ApiError(409, 'You can rate once the job is completed');
@@ -1316,9 +1104,6 @@ const rateRequest = asyncHandler(async (req, res) => {
   const recipients = await Request.listRecipients(row.request_id);
   const providerId = pickProviderId(row, recipients);
   if (!providerId) throw new ApiError(409, 'This request has no provider to rate');
-
-  // AI sentiment (Gemini, or the keyword fallback without an AI key) is stored
-  // with the rating so the provider profile can summarize customer satisfaction.
   const sentiment = await analyzeSentiment({ rating, review });
   const saved = await Workflow.addRating({
     request_id: row.request_id,
@@ -1338,13 +1123,7 @@ const rateRequest = asyncHandler(async (req, res) => {
   res.status(201).json({ rating: { id: saved.rating_id || null, rating, review, sentiment } });
 });
 
-// ============================ PROVIDER ACTIONS ============================
-// Everything here makes the customer's Track screen / dashboard / notifications
-// move — this is the provider half of the conversation.
-
-// POST /api/provider/service-requests/:requestId/accept
-// The provider commits to the request; a quotation is still expected afterwards
-// (the mobile ViewServiceRequest screen collects it right after).
+//Service Provider's actions
 const acceptRequest = asyncHandler(async (req, res) => {
   const { row, recipient } = await getProviderRequest(req);
   if (recipient.status !== 'sent') throw new ApiError(409, 'You already responded to this request');
@@ -1362,7 +1141,6 @@ const acceptRequest = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
-// POST /api/provider/service-requests/:requestId/decline  body: { reason }
 const declineRequest = asyncHandler(async (req, res) => {
   const { row, recipient } = await getProviderRequest(req);
   if (!['sent', 'accepted'].includes(recipient.status)) {
@@ -1387,8 +1165,6 @@ const declineRequest = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
-// POST /api/provider/service-requests/:requestId/quotation  body: { laborCost, partsCost, remarks }
-// (Same data as the web app's /quote; this path is what the mobile app calls.)
 const sendQuotation = asyncHandler(async (req, res) => {
   const { row, recipient } = await getProviderRequest(req);
   if (!['sent', 'accepted'].includes(recipient.status)) {
@@ -1428,7 +1204,6 @@ const sendQuotation = asyncHandler(async (req, res) => {
   });
 });
 
-// POST /api/provider/service-requests/:requestId/schedule-proposals  body: { scheduledAt, reason }
 const proposeSchedule = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const scheduledAt = new Date(req.body.scheduledAt);
@@ -1449,7 +1224,6 @@ const proposeSchedule = asyncHandler(async (req, res) => {
   res.status(201).json({ proposal: { id: proposal.proposal_id, scheduledAt: proposal.scheduled_at, status: 'pending' } });
 });
 
-// POST /api/provider/service-requests/:requestId/payment-requests  body: { amount, reason }
 const requestAdditionalPayment = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const amount = Number(req.body.amount);
@@ -1471,7 +1245,6 @@ const requestAdditionalPayment = asyncHandler(async (req, res) => {
   res.status(201).json({ paymentRequest: { id: pr.payment_request_id, amount, status: 'pending' } });
 });
 
-// POST /api/provider/service-requests/:requestId/progress  body: { step, notes? }
 const updateJobProgress = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const step = String(req.body.step || '').trim();
@@ -1488,8 +1261,7 @@ const updateJobProgress = asyncHandler(async (req, res) => {
   if (row.request_status === 'Approved') {
     await Request.update(row.request_number, { request_status: 'In Progress' });
   }
-  // The last step finishes the job (same effect as POST .../complete) so the customer gets
-  // "Proceed to Payment" whichever endpoint the provider app used.
+  // The last step.
   if (step === 'Completed' && row.request_status !== 'Completed') {
     await Request.update(row.request_number, { request_status: 'Completed' });
   }
@@ -1505,7 +1277,6 @@ const updateJobProgress = asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, step });
 });
 
-// POST /api/provider/service-requests/:requestId/complete
 const completeJob = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   if (row.request_status === 'Completed') throw new ApiError(409, 'This job is already completed');
@@ -1524,7 +1295,7 @@ const completeJob = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
-// ===================== PROVIDER DASHBOARD / JOBS / EARNINGS =====================
+//Service Provider dashboard
 
 // Requests this provider is involved in, newest first, with their recipient rows.
 const providerRequests = async (providerId, statuses) => {
@@ -1551,8 +1322,6 @@ const toJobDto = (row, customer, updates, payments, quotation, paymentRequests) 
   const finalAmount = Math.round(Math.max(0, quoteTotal + approvedExtras - paidTotal) * 100) / 100;
   const repairCompleted = row.request_status === 'Completed';
   const isPaid = repairCompleted && finalAmount <= 0;
-  // Finishing the repair and settling its balance are different milestones. Match customer Track:
-  // completed-but-unpaid work stays Active; only a zero remaining balance moves it to Completed.
   const status = repairCompleted && isPaid ? 'Done' : row.request_status === 'Pending' ? 'Pending' : 'Active';
   const statusLabel = status === 'Done' ? 'Completed' : repairCompleted ? 'Pending Payment' : status;
   return {
@@ -1568,19 +1337,16 @@ const toJobDto = (row, customer, updates, payments, quotation, paymentRequests) 
     aiSuggestion: row.ai_diagnosis?.status === 'done' ? row.ai_diagnosis.probableCause : null,
     aiConfidence: row.ai_diagnosis?.status === 'done' ? row.ai_diagnosis.confidencePercent ?? null : null,
     stages,
-    // Stored value + the label the UI shows (Home-based "On the way" -> "Service Provider is on the way").
     stageOptions: stages.map((step) => ({ value: step, label: STEP_LABELS[step] || step })),
     serviceLocationType: locationTypeOf(row),
     started: lastIndex >= 0,
     currentStepIndex: Math.max(lastIndex, 0),
     currentStepLabel: lastIndex >= 0 ? stages[lastIndex] : 'Not started',
     progressPaymentPaid: paidTotal > 0,
-    // Sum of what the customer has actually paid so far (the web Active Jobs card shows it).
     paidTotal,
   };
 };
 
-// GET /api/provider/dashboard
 const getProviderDashboard = asyncHandler(async (req, res) => {
   const providerId = req.user.user_id;
   const involved = await providerRequests(providerId, ['sent', 'accepted', 'quoted']);
@@ -1627,7 +1393,6 @@ const getProviderDashboard = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/provider/jobs
 const listJobs = asyncHandler(async (req, res) => {
   const involved = await providerRequests(req.user.user_id, ['accepted', 'quoted']);
   const requestIds = involved.map(({ row }) => row.request_id);
@@ -1658,7 +1423,6 @@ const listJobs = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/provider/jobs/:jobId
 const getJob = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const updates = await Workflow.listProgressUpdates([row.request_id]);
@@ -1669,10 +1433,6 @@ const getJob = asyncHandler(async (req, res) => {
   });
 });
 
-// PATCH /api/provider/jobs/:jobId/status  { stage, notes, attachments[]? } (multipart when files are attached)
-// attachments = up to 5 photos / videos (the old single `photo` field still works). They are stored in the
-// private request-photos bucket; progress_updates.attachments keeps [{ path, type, name }] and the
-// customer sees them signed in GET /api/service-requests/:id/repair-details.
 const updateJobStatus = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const stage = String(req.body.stage || '').trim();
@@ -1695,7 +1455,6 @@ const updateJobStatus = asyncHandler(async (req, res) => {
     provider_id: req.user.user_id,
     step: stage,
     notes: String(req.body.notes || '').trim() || null,
-    // Older readers still look at photo_path: keep the first photo there.
     photo_path: attachments.find((a) => a.type === 'image')?.path || null,
     attachments,
   });
@@ -1714,7 +1473,6 @@ const updateJobStatus = asyncHandler(async (req, res) => {
   res.json({ ok: true, stage, attachments: attachments.length });
 });
 
-// POST /api/provider/jobs/:jobId/additional-parts  { additionalCost, notes }
 const notifyAdditionalParts = asyncHandler(async (req, res) => {
   const { row } = await getProviderRequest(req);
   const amount = Number(req.body.additionalCost);
@@ -1736,9 +1494,6 @@ const notifyAdditionalParts = asyncHandler(async (req, res) => {
   res.status(201).json({ paymentRequest: { id: pr.payment_request_id, amount, status: 'pending' } });
 });
 
-// GET /api/provider/jobs/quotations
-// The web keeps the original negotiation-only response. The mobile Jobs screen opts into all
-// unsettled additional-parts requests so a sent/approved request stays visible through payment.
 const listJobQuotations = asyncHandler(async (req, res) => {
   const providerId = req.user.user_id;
   const includePaymentRequests = ['1', 'true'].includes(String(req.query?.includePaymentRequests || '').toLowerCase());
@@ -1793,12 +1548,6 @@ const listJobQuotations = asyncHandler(async (req, res) => {
   });
 });
 
-// POST /api/provider/jobs/:jobId/payment-requests/:paymentRequestId/negotiation/accept
-// POST /api/provider/jobs/:jobId/payment-requests/:paymentRequestId/negotiation/reject   { reason }
-// accept: the additional payment becomes the customer's suggested amount and is approved (the customer
-//         pays that amount in the "additional" payment stage).
-// reject: the reason is sent to the customer; the original request stays pending so the customer can
-//         still approve it, decline it, or negotiate again.
 const answerJobNegotiation = (answer) =>
   asyncHandler(async (req, res) => {
     const { row } = await getProviderRequest(req);
@@ -1858,7 +1607,6 @@ const answerJobNegotiation = (answer) =>
     return res.json({ ok: true, status: 'rejected' });
   });
 
-// GET /api/provider/earnings
 const getEarnings = asyncHandler(async (req, res) => {
   const providerId = req.user.user_id;
   const involved = await providerRequests(providerId, ['accepted', 'quoted']);
@@ -1912,11 +1660,7 @@ const getEarnings = asyncHandler(async (req, res) => {
   });
 });
 
-// ===================== HISTORY DETAILS (customer + provider) =====================
-// GET /api/service-requests/:requestId/history   (customer)  -> getCustomerHistoryDetails
-// GET /api/provider/history                      (provider)  -> getProviderHistory
-// GET /api/provider/history/:requestId           (provider)  -> getProviderHistoryDetails
-// Everything on the mobile History screens comes from these. Nothing is hard-coded in the app.
+//History details
 const CLOSED_REQUEST_STATUSES = ['Declined', 'Rejected', 'Cancelled'];
 const PAYMENT_STAGE_LABELS = { initial: 'Initial Payment', additional: 'Additional Payment', final: 'Final Payment' };
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -1927,14 +1671,12 @@ const historyStatusLabel = (row, recipient) => {
   return row.request_status;
 };
 
-// Figma wording: customer "Provider arrived" / "Repair completed", provider "Arrived at location" / "Job completed".
 const historyStepLabel = (step, audience) => {
   if (step === 'Arrived') return audience === 'provider' ? 'Arrived at location' : 'Provider arrived';
   if (step === 'Completed') return audience === 'provider' ? 'Job completed' : 'Repair completed';
   return STEP_LABELS[step] || step;
 };
 
-// [{ key, label, date }] - only steps that actually happened (they all carry a date).
 const buildHistoryTimeline = ({ row, recipients, updates, quote, audience, statusLabel }) => {
   const provider = audience === 'provider';
   const steps = [{ key: 'received', label: 'Request received', date: row.created_at }];
@@ -2095,8 +1837,7 @@ const getProviderHistory = asyncHandler(async (req, res) => {
       ...earnings,
     });
   });
-  // Web History / dashboard History card: one row per finished request (the details screen holds the
-  // repair, the payments and the customer's review). Amount = what the provider earned.
+
   const items = history.map((h) => ({
     id: h.id,
     requestNumber: h.requestNumber,
@@ -2164,11 +1905,7 @@ const getProviderHistoryDetails = asyncHandler(async (req, res) => {
   });
 });
 
-// ===================== CONVERSATIONS (customer <-> provider chat) =====================
-// One thread per service request. The conversation id IS the request reference
-// ("SR-0007") — the mobile flow sends each request to a single provider.
-
-// Requests the viewer can chat about + their role in each ('customer' | 'provider').
+// Conversation
 const conversationsFor = async (userId) => {
   const asCustomer = (await Request.listForCustomer(userId)).map((row) => ({ row, viewer: 'customer' }));
   const asProvider = (await providerRequests(userId, ['sent', 'accepted', 'quoted'])).map(({ row }) => ({
@@ -2178,8 +1915,6 @@ const conversationsFor = async (userId) => {
   return [...asCustomer, ...asProvider];
 };
 
-// The other chat participant: for the customer it's the assigned/quoted provider,
-// for the provider it's the customer.
 const otherPartyOf = async (row, viewer) => {
   if (viewer === 'provider') {
     const users = await Request.findUsersByIds([row.customer_id]);
@@ -2187,7 +1922,6 @@ const otherPartyOf = async (row, viewer) => {
     return {
       userId: row.customer_id,
       name: customer?.name || 'Customer',
-      // users.photo_url is a private storage path; sign it so the app can render it.
       photoUrl: await getUserPhotoUrl(customer?.photo_url),
     };
   }
@@ -2201,7 +1935,6 @@ const otherPartyOf = async (row, viewer) => {
   return {
     userId: providerId,
     name: users[providerId]?.name || provider?.company_name || 'Service provider',
-    // profile_photo is a private storage path; sign it so the app can render it.
     photoUrl: provider ? await getProviderFileUrl(provider.profile_photo) : null,
   };
 };
@@ -2214,9 +1947,6 @@ const toMessageDto = (m, providerIdSet) => ({
   createdAt: m.created_at,
 });
 
-// The status the chat's service request indicator shows, matching the customer's Track tabs:
-// Pending (sent / quotation stage) -> Active (approved, in progress, or done but not yet paid) ->
-// Completed (done and paid) | Closed (declined / cancelled).
 const chatStatusFor = (row, payments) => {
   if (['Declined', 'Rejected', 'Cancelled'].includes(row.request_status)) return 'Closed';
   if (row.request_status === 'Completed') {
@@ -2227,7 +1957,6 @@ const chatStatusFor = (row, payments) => {
   return 'Pending';
 };
 
-// GET /api/conversations
 const listConversations = asyncHandler(async (req, res) => {
   const entries = await conversationsFor(req.user.user_id);
   const requestIds = entries.map(({ row }) => row.request_id);
@@ -2240,25 +1969,21 @@ const listConversations = asyncHandler(async (req, res) => {
   const latestByRequest = {};
   messages.forEach((m) => {
     const deletedAt = deletedAtByRequest[m.request_id];
-    // A deletion applies only to history that existed at that moment. A later
-    // message starts a fresh visible history without restoring the old messages.
     if (!deletedAt || new Date(m.created_at) > new Date(deletedAt)) {
-      latestByRequest[m.request_id] = m; // ordered by created_at - last one wins
+      latestByRequest[m.request_id] = m;
     }
   });
 
   const conversations = [];
   for (const { row, viewer } of entries) {
     const latest = latestByRequest[row.request_id];
-    // Also hide a deleted thread that had no messages. Undeleted empty threads
-    // retain their existing behavior and can still be opened to start a chat.
     if (deletedAtByRequest[row.request_id] && !latest) continue;
     const other = await otherPartyOf(row, viewer);
-    if (!other) continue; // request not sent to any provider yet - no one to chat with
+    if (!other) continue;
     const unread = viewer === 'provider' ? latest && !latest.seen_by_provider : latest && !latest.seen_by_customer;
     conversations.push({
       id: refOf(row),
-      participantId: other.userId, // the web MessagingWidget matches openChat() calls by this
+      participantId: other.userId,
       name: other.name,
       avatarUrl: other.photoUrl,
       lastMessage: latest ? latest.body : '',
@@ -2274,17 +1999,15 @@ const listConversations = asyncHandler(async (req, res) => {
       lastMessageAt: latest?.created_at || null,
       hasUnread: Boolean(unread && latest.sender_id !== req.user.user_id),
       jobTitle: row.category,
-      // Service request indicator on each thread: "Request #SR-0007 · Active".
       requestNumber: refOf(row),
       requestStatus: chatStatusFor(row, payments),
-      isOnline: false, // no presence system yet
+      isOnline: false,
     });
   }
   conversations.sort((a, b) => (a.id < b.id ? 1 : -1));
   res.json({ conversations });
 });
 
-// Loads the thread and proves the viewer is a participant. :id is "SR-0007".
 const getConversation = async (req) => {
   const row = await Request.findByRequestNo(parseIdOr400(req.params.id));
   if (!row) throw new ApiError(404, 'Conversation not found');
@@ -2294,7 +2017,6 @@ const getConversation = async (req) => {
   throw new ApiError(404, 'Conversation not found');
 };
 
-// GET /api/conversations/:id/messages  (also marks the thread read for the viewer)
 const listMessages = asyncHandler(async (req, res) => {
   const { row, viewer } = await getConversation(req);
   const [messages, deletion] = await Promise.all([
@@ -2310,21 +2032,17 @@ const listMessages = asyncHandler(async (req, res) => {
   const providerIdSet = new Set(recipients.map((r) => r.provider_id));
   const payments = await Workflow.listPayments([row.request_id]);
   res.json({
-    // The thread's service request, so the chat header can show the indicator wherever it was opened from.
     conversation: { id: refOf(row), requestNumber: refOf(row), status: chatStatusFor(row, payments), jobTitle: row.category },
     messages: visibleMessages.map((m) => toMessageDto(m, providerIdSet)),
   });
 });
 
-// DELETE /api/conversations/:id - delete this history for the signed-in user only.
-// Never delete shared message rows: the other participant must retain their chat.
 const deleteConversation = asyncHandler(async (req, res) => {
   const { row } = await getConversation(req);
   await Workflow.deleteConversationForUser(row.request_id, req.user.user_id);
   res.json({ ok: true });
 });
 
-// POST /api/conversations/:id/messages  { text }
 const sendMessage = asyncHandler(async (req, res) => {
   const { row, viewer } = await getConversation(req);
   const text = String(req.body.text || '').trim();
@@ -2339,7 +2057,6 @@ const sendMessage = asyncHandler(async (req, res) => {
     seen_by_provider: viewer === 'provider',
   });
 
-  // Ping the other side (their Messages list shows the unread dot on next load).
   const other = await otherPartyOf(row, viewer);
   if (other) {
     const me = await Request.findUsersByIds([req.user.user_id]);
@@ -2364,8 +2081,6 @@ const notificationAudience = (value) => {
   return null;
 };
 
-// POST /api/devices  { fcmToken, platform, audience } — after login/mode changes
-// and whenever Firebase rotates the token. Older clients inherit the server's active mode.
 const registerDevice = asyncHandler(async (req, res) => {
   const body = req.body || {};
   const fcmToken = String(body.fcmToken || '').trim();
@@ -2381,17 +2096,13 @@ const registerDevice = asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, audience });
 });
 
-// DELETE /api/devices  { fcmToken } — on logout, so this phone stops getting the
-// signed-out account's pushes.
 const unregisterDevice = asyncHandler(async (req, res) => {
   const fcmToken = String(req.body.fcmToken || '').trim();
   if (fcmToken) await Workflow.deleteDeviceToken(fcmToken);
   res.json({ ok: true });
 });
 
-// ===================== PROVIDER AVAILABILITY (dashboard calendar) =====================
-// Stored 24-hour 'HH:00'. The web app reads the 12-hour-labelled map; the mobile
-// app reads `slots` ('YYYY-MM-DDTHH:00' strings).
+//Provider Availability
 
 const to24h = (slot) => {
   const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(slot || '').trim());
@@ -2416,12 +2127,10 @@ const availabilityPayload = (rows) => {
   return { availability, slots };
 };
 
-// GET /api/providers/availability -> { availability: {...}, slots: [...] }
 const getAvailability = asyncHandler(async (req, res) => {
   res.json(availabilityPayload(await Workflow.listUnavailableSlots(req.user.user_id)));
 });
 
-// PUT /api/providers/availability  { date, slot, status: 'unavailable' | 'available' }
 const setAvailability = asyncHandler(async (req, res) => {
   const date = String(req.body.date || '').slice(0, 10);
   const slot = to24h(req.body.slot);
@@ -2432,10 +2141,7 @@ const setAvailability = asyncHandler(async (req, res) => {
   res.json(availabilityPayload(await Workflow.listUnavailableSlots(req.user.user_id)));
 });
 
-// ===================== BROWSE PROVIDERS (customer Find screen) =====================
-
-// Fallback "right now" for older clients: today's date and current hour slot in
-// server-local time. Current mobile clients send their device-local date/slot instead.
+//Find Service Providers
 const currentCalendarSlot = () => {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -2445,17 +2151,9 @@ const currentCalendarSlot = () => {
   };
 };
 
-// Blocking every universal appointment slot marks the whole day unavailable.
-// Profile working hours are independent and never alter this calendar grid.
-
-// Ids of the providers unavailable in the customer's current calendar context: they
-// marked the current date/hour slot unavailable, OR they blocked the whole of that day
-// on the calendar (the dashboards' "Unavailable (all day)" state).
 const calendarSlotFromQuery = (query = {}) => {
   const date = String(query.date || '').slice(0, 10);
   const slot = to24h(query.slot);
-  // Older clients do not send a calendar context. Keep their existing behavior,
-  // but use the customer's local calendar whenever a valid date/slot pair arrives.
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && slot ? { date, slot } : currentCalendarSlot();
 };
 
@@ -2474,8 +2172,6 @@ const unavailableProviderIds = async (providerIds, calendar = currentCalendarSlo
   return unavailable;
 };
 
-// Reviewer privacy: only the first letter (and the last two of longer words)
-// stay readable — 'Marco Otea' -> 'M***o O*a'.
 const maskNamePart = (part) => {
   if (part.length <= 1) return part;
   if (part.length <= 4) return part[0] + '*'.repeat(part.length - 1);
@@ -2484,11 +2180,6 @@ const maskNamePart = (part) => {
 const maskReviewerName = (name) =>
   String(name || 'Customer').trim().split(/\s+/).map(maskNamePart).join(' ');
 
-// GET /api/service-providers?category&search&available&sort -> { providers: [...] }
-// Verified providers only. Category labels/keys map to one exact specialization so
-// generic words such as "device" cannot make IT providers appear under Phone Device.
-// available=true keeps only providers free right now; sort=rating (the default
-// order) puts the highest rated first.
 const normalizeBrowseCategory = (value) =>
   String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -2505,8 +2196,6 @@ const BROWSE_CATEGORY_SPECIALIZATIONS = {
   'phone repair': 'phone repair',
 };
 
-// Stable keys from GET /api/categories. A provider can have several specialization rows for
-// one category, so map their primary specializations back to a deduplicated category list.
 const PROVIDER_CATEGORY_OPTIONS = [
   { key: 'home-repair', label: 'Home Repair', specialization: 'home repair services' },
   { key: 'automotive', label: 'Automotive', specialization: 'automotive services' },
@@ -2566,12 +2255,9 @@ const browseProviders = asyncHandler(async (req, res) => {
       rating: rating ? Math.round(rating.rating * 10) / 10 : null,
       reviewCount: rating?.reviewCount || 0,
       experienceYears: p.years_of_experience ?? null,
-      // Fall back to the provider's user-account address when no company address
-      // was saved — same convention as recommendedForDraft / nearby providers.
       locationName: p.company_address || users[p.user_id]?.address || '',
       availabilitySchedule: p.availability || '',
       offersHomeServices: Boolean(p.offers_home_service),
-      // How far (km) this provider travels for home service; null = not offered / not set.
       homeServiceRadiusKm: p.offers_home_service ? p.home_service_radius_km ?? null : null,
       photoUrl: await getProviderFileUrl(p.profile_photo),
     });
@@ -2581,8 +2267,6 @@ const browseProviders = asyncHandler(async (req, res) => {
   res.json({ providers: result });
 });
 
-// GET /api/service-providers/:id -> { provider: {...} }
-// The Find screen's "View Profile" target: profile, rating distribution and masked reviews.
 const getProviderDetails = asyncHandler(async (req, res) => {
   const p = await Request.findVerifiedProviderById(String(req.params.id || '').trim());
   if (!p) throw new ApiError(404, 'Service provider not found');
@@ -2597,9 +2281,6 @@ const getProviderDetails = asyncHandler(async (req, res) => {
   const reviewCount = summary.total;
   const rating = reviewCount ? summary.average : null;
   const positiveFeedbackPercent = summary.positive_feedback_percent;
-
-  // AI sentiment breakdown of the reviews that have a label (migration 006).
-  // Percentages over the analyzed reviews only, so unlabeled ones don't skew it.
   const sentimentCounts = { positive: 0, neutral: 0, negative: 0 };
   reviews.forEach((r) => {
     if (Object.prototype.hasOwnProperty.call(sentimentCounts, r.sentiment)) sentimentCounts[r.sentiment] += 1;

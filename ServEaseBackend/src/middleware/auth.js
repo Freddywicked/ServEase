@@ -3,12 +3,8 @@ const asyncHandler = require('../utils/async_handler');
 const { verifyToken } = require('../utils/jwt');
 const User = require('../models/user_model');
 
-// Must match the value you store in service_providers.verification_status
-// once an admin approves a provider (BR-04 / BR-05).
 const VERIFIED = 'verified';
 
-// Checks the Bearer token and loads the user, so role changes and deleted accounts apply immediately.
-// Every registered user is a customer (BR-02), so this is also your "customer only" guard.
 const authenticate = asyncHandler(async (req, res, next) => {
   const [scheme, token] = (req.headers.authorization || '').split(' ');
   if (scheme !== 'Bearer' || !token) throw new ApiError(401, 'Authentication required');

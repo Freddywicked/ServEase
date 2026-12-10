@@ -4,14 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { notifyAdditionalParts } from '../api/providerWork_api';
 import LinearGradient from 'react-native-linear-gradient';
 
-// Fonts from the Figma (same convention as IncomingServiceRequest.js).
 const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
 const FONT_QUICKSAND_MEDIUM = { fontFamily: 'Quicksand-Medium' };
-
-
-// Notify Additional Parts (Service Provider). Sends the extra cost + note to
-// POST /provider/jobs/:id/additional-parts; the customer then answers it from Track
-// (Active > Quotations: Approve / Negotiate / Decline).
 const JobAdditionalParts = ({ navigation, route }) => {
     const jobId = route?.params?.jobId;
 
@@ -21,7 +15,7 @@ const JobAdditionalParts = ({ navigation, route }) => {
 
     const handleBack = () => navigation.goBack();
 
-    // Keep digits and a single decimal point (the keypad can still paste anything).
+    // Keep digits and a single decimal point.
     const handleCostChange = (text) => {
         const cleaned = text.replace(/[^0-9.]/g, '');
         const [whole, ...rest] = cleaned.split('.');

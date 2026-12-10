@@ -1,13 +1,3 @@
--- ============================================================================
--- ServEase — FCM device tokens (migration 004)
--- Run ONCE in the Supabase SQL editor AFTER 003_paymongo_columns.sql.
--- Idempotent.
---
--- One row per device: the mobile app registers its Firebase Cloud Messaging
--- token after login (POST /api/devices) and removes it on logout. The backend
--- sends a push for every NOTIFICATION row (see utils/push.js).
--- ============================================================================
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.device_tokens (

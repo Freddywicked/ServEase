@@ -21,9 +21,6 @@ import { categoriesForProvider, preselectedCategoryForProvider, providerCategori
 import calendarIcon from '../assets/icon_calendar.png';
 import photoIcon from '../assets/icon_photo.png';
 
-// Step progress bar for the 4-step "Creating Service Request" flow.
-// Keep this identical on every step screen and render it directly BELOW the <h1>.
-// `activeStep` is 1-indexed.
 function StepProgress({ activeStep, totalSteps = 4 }) {
   return (
     <div
@@ -46,11 +43,6 @@ function StepProgress({ activeStep, totalSteps = 4 }) {
 }
 
 
-// Everything the form offers — the categories, the service location types, the appointment
-// time slots, the search-radius range and where the map opens — comes from the backend
-// (GET /api/service-requests/options, see getServiceRequestOptions in api/client). Nothing about
-// them is hard-coded here. A list entry is { value, label } (`value` is what is sent back to the
-// backend, `label` is what the customer sees); a plain string is accepted too and used for both.
 const toOption = (item) =>
   typeof item === 'string'
     ? { value: item, label: item }
@@ -58,9 +50,6 @@ const toOption = (item) =>
         value: item.value ?? item.name ?? item.id,
         label: item.label ?? item.name ?? String(item.value ?? item.id ?? ''),
       };
-
-// Photo / video limits come from the backend (`uploadLimits` in GET /service-requests/options).
-// These values are only a fallback for when the backend does not send them yet.
 const FALLBACK_UPLOAD_LIMITS = { maxImages: 4, maxVideos: 1, maxImageMb: 5, maxVideoMb: 50 };
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -127,10 +116,6 @@ const normalizeSlot = (slot) =>
         available: slot.available !== false && !slot.booked,
       };
 
-// Appointment date/time picker modal. The time slots come from the backend; when the customer picks a
-// day, `loadSlots(date)` asks the backend which of that day's slots are still free (a slot that is
-// already booked is shown disabled). Selecting a date and a time and pressing Confirm hands the chosen
-// appointment back to the parent form.
 function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -144,7 +129,6 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
   // Every slot of the booking hours (9 AM - 4 PM, hourly). Always complete, never outside the window.
   const baseSlots = useMemo(
     () => buildSlots(hours),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [hours.startMinutes, hours.endMinutes, hours.stepMinutes]
   );
   const [slots, setSlots] = useState(baseSlots);
@@ -165,7 +149,6 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
         if (cancelled) return;
         // Accept both the current response object and the older plain-array response.
         const list = Array.isArray(result) ? result : result?.slots ?? result?.timeSlots ?? [];
-        // The backend says which slots are taken; every other slot of the day stays available.
         const taken = new Map(list.map(normalizeSlot).map((x) => [slotToMinutes(x.time), x.available]));
         const nextSlots = baseSlots.map((slot) => ({ ...slot, available: taken.get(slot.minutes) ?? true }));
         setSlots(nextSlots);
@@ -188,10 +171,8 @@ function AppointmentModal({ initialDate, hours, loadSlots, onClose, onConfirm })
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey]);
 
-  // Today's slots that have already started can't be chosen.
   const isPastSlot = (time) => isPastSlotToday(time, selectedKey === toDateKey(new Date()));
 
   const goToMonth = (offset) => {
@@ -357,8 +338,6 @@ function MediaThumb({ item, onRemove }) {
   );
 }
 
-// Service Location Type dropdown (Home-based / Shop-based). The menu floats over the content
-// below it (the map), like the Figma open state, and closes on outside click or Escape.
 function LocationTypeSelect({ options, value, onChange }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -430,10 +409,6 @@ function LocationTypeSelect({ options, value, onChange }) {
   );
 }
 
-// Keyless fallback used when the Maps JavaScript API can't load (no/invalid key): a regular Google
-// map (same look as the mobile app: roads, landmarks, labels) with the search radius drawn on top.
-// The zoom level is picked so the circle fits the box, and the circle's pixel size is computed
-// from that zoom so it matches the real distance. It is not draggable; use "Update location".
 const METERS_PER_PIXEL_AT_ZOOM_0 = 156543.03392;
 
 function EmbedMap({ coords, fallbackCenter, radiusKm }) {
@@ -485,10 +460,6 @@ function EmbedMap({ coords, fallbackCenter, radiusKm }) {
   );
 }
 
-// Google map showing the customer's location pin and a circle for the search radius.
-// The pin can be dragged (or the map clicked) to correct the location — also the way to set it
-// when device geolocation is denied. Falls back to a plain placeholder if the map can't load
-// (missing/invalid VITE_GOOGLE_MAPS_API_KEY, offline, etc.).
 function LocationMap({ coords, fallbackCenter, status, radiusKm, onPick }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -682,8 +653,6 @@ export default function CreateServiceRequest() {
     };
   }, [optionsReload, selectedProvider]);
 
-  // Device geolocation (the customer can then fine-tune it on the map). The coordinates and the
-  // search radius are sent with the request when the customer presses Next.
   const [coords, setCoords] = useState(null);
   const [locationStatus, setLocationStatus] = useState('loading'); // 'loading' | 'ready' | 'denied' | 'unsupported'
 
@@ -707,8 +676,6 @@ export default function CreateServiceRequest() {
     requestLocation();
   }, []);
 
-  // Human-readable address under the map (OpenStreetMap Nominatim reverse geocoding, no key needed).
-  // TODO: swap for the backend's GET /location/reverse-geocode if you want the same address text as mobile.
   const [address, setAddress] = useState('');
   useEffect(() => {
     if (!coords) return undefined;
@@ -728,8 +695,6 @@ export default function CreateServiceRequest() {
 
   const limits = options?.uploadLimits ?? FALLBACK_UPLOAD_LIMITS;
 
-  // Adds the chosen files: up to `maxImages` photos (each up to `maxImageMb`) and one video
-  // (up to `maxVideoMb`). Anything over a limit is skipped with a message.
   const handleMediaChange = (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = ''; // so picking the same file again still fires onChange
@@ -791,7 +756,6 @@ export default function CreateServiceRequest() {
     []
   );
 
-  // Which appointment times are still free on a day (asks the backend; see getAppointmentSlots).
   const loadSlots = (date) =>
     getAppointmentSlots({
       date: toDateKey(date),
@@ -811,8 +775,6 @@ export default function CreateServiceRequest() {
     setLocationStatus('ready');
   };
 
-  // Creates the draft request on the backend (POST /api/service-requests), remembers its id for the
-  // next steps of the flow (AI diagnosis -> choose provider -> submit), then continues.
   const categoryOptions = categoriesForProvider(options?.categories ?? [], selectedProvider);
   const selectedProviderCategoryCount = providerCategories(selectedProvider).length;
 

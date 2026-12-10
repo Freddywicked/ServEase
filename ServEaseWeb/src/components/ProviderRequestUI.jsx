@@ -1,7 +1,3 @@
-// Shared building blocks for the service provider's request screens:
-//   IncomingServiceRequest.jsx, ServiceRequestDetails.jsx and ActiveJobs.jsx.
-// Everything here is presentation only: all data and every action is passed in by the screens,
-// which get it from the backend (api/client.js).
 import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 
@@ -12,9 +8,6 @@ export const GRADIENT = 'bg-gradient-to-r from-[#0255AF] to-[#04A5A5]';
 const FIELD =
   'box-border rounded-[6px] border border-[#B1A8A8] bg-[#FFFDFD] text-[#292727] outline-none placeholder:text-[#B7B7B7]';
 
-// ---------------------------------------------------------------------------------------------
-// Search bar + dropdown (Figma: 699x49 search, 173x49 dropdowns, 14px radius, #7E7A7A border)
-// ---------------------------------------------------------------------------------------------
 
 export function SearchField({ value, onChange, placeholder }) {
   return (
@@ -54,8 +47,6 @@ function Chevron({ open }) {
   );
 }
 
-// options: [{ value, label }]. `placeholder` is what the closed button shows while `emptyValue`
-// is selected (Figma shows "Categories" until a category is picked).
 export function FilterDropdown({
   options,
   value,
@@ -129,9 +120,6 @@ export function FilterDropdown({
   );
 }
 
-// ---------------------------------------------------------------------------------------------
-// Modals (Figma: white 10px-radius card, #818080 border, rgba(0,0,0,.35) backdrop, 15px X)
-// ---------------------------------------------------------------------------------------------
 
 export function ModalShell({ title, onClose, widthClass = 'max-w-[500px]', closeLabel = 'Close', children }) {
   useEffect(() => {
@@ -178,7 +166,6 @@ function ModalError({ message }) {
 
 const SUBMIT_BUTTON = `box-border flex h-[40px] w-full max-w-[265px] items-center justify-center rounded-[10px] border border-[#B1A8A8] ${GRADIENT} font-bold text-white`;
 
-// "Service Request Approved" popup: the provider sends the pre-repair quotation (500 x 375).
 export function QuotationModal({ onClose, onSubmit, isSaving, error }) {
   const [labor, setLabor] = useState('');
   const [parts, setParts] = useState('');
@@ -255,8 +242,6 @@ export function QuotationModal({ onClose, onSubmit, isSaving, error }) {
   );
 }
 
-// "Reason for Rejection" popup (500 x 350). Used for declining a request and for rejecting a
-// customer's price negotiation.
 export function ReasonModal({
   onClose,
   onSubmit,
@@ -303,7 +288,6 @@ export function ReasonModal({
   );
 }
 
-// Small confirmation popup (345 x 230), e.g. "Price Negotiated".
 export function NoticeModal({ title, message, buttonLabel = 'Confirm', onConfirm }) {
   return (
     <ModalShell title={title} onClose={onConfirm} widthClass="max-w-[345px]">

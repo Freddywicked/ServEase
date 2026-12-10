@@ -1,14 +1,5 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-
-/* Shared step indicator for the Create Service Request flow
- * (Figma: 4 segments, 9px tall, 10px radius, 4px gaps).
- * Every step screen renders this instead of its own copy, so the bar can
- * never differ between screens.
- *
- *   <ProgressBar currentStep={2} />   // 2 of 4 segments filled
- */
-
 const TOTAL_STEPS = 4;
 
 const ProgressBar = ({ currentStep, totalSteps = TOTAL_STEPS }) => (

@@ -5,20 +5,6 @@ import { BUTTON_PRIMARY, HistoryDetailsView } from '../components/HistoryShared'
 import { PaymentReceiptModal, STAGE_COPY, buildReceipt } from '../customer/Payment';
 import { getProviderHistoryDetails } from '../api/client';
 
-/* =====================================================================================
-   PROVIDER HISTORY DETAILS — live data
-   Route: /serviceprovider/history/:requestId   (opened from a row in ServiceProviderHistory.jsx)
-   -------------------------------------------------------------------------------------
-   GET /api/provider/history/:requestId   (getProviderHistoryDetails, workflow_controllers.js)
-   -> { requestNumber, description, attachments: [{ url, type }],
-        customer: { name, address, photo },
-        timeline: [{ label, date }],
-        payments: [{ label, amount }], netEarnings,
-        receipt (final payment) | null,
-        review: { rating, comment } | null }
-   While `review` is null (the customer has not rated yet) the "Customer Review" section is blank.
-   ===================================================================================== */
-
 export default function ProviderHistoryDetails() {
   const { requestId } = useParams();
   const [details, setDetails] = useState(null);

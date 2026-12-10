@@ -23,18 +23,9 @@ import UserAvatar from './UserAvatar';
 
 const EXPANDED_WIDTH = 229;
 const COLLAPSED_WIDTH = 84;
-
-// Fallback shown when no logged-in customer data is available yet.
 const DEFAULT_INITIALS = 'CG';
-
-// Where "Apply as Service Provider" goes (the provider application screen).
 const APPLY_PROVIDER_PATH = '/serviceprovider/service-category';
-// Where "Switch Account" goes once the customer also has a service provider account.
 const PROVIDER_HOME_PATH = '/serviceprovider/dashboard';
-
-// Screens of the "create service request" flow. Creating a request starts from the Dashboard,
-// so these routes highlight the Dashboard tab (not Track Requests). Add any other step routes
-// of the flow here (e.g. the AI diagnosis / AI result screens) if they live under other paths.
 const CREATE_REQUEST_PATHS = [
   '/customer/requests/new',
   '/customer/recommended-providers',
@@ -43,13 +34,7 @@ const CREATE_REQUEST_PATHS = [
 
 const isCreateRequestFlow = (pathname) =>
   CREATE_REQUEST_PATHS.some((path) => pathname.startsWith(path));
-
-// History is no longer a tab: it opens from "View All" on the Dashboard's History card, so the
-// Dashboard tab stays highlighted while the History screen is open.
 const HISTORY_PATH = '/customer/history';
-
-// Track Requests stays highlighted for everything under /customer/requests, including the
-// quotation page and the payment screen (/customer/requests/:requestId/payment).
 const isNavItemActive = (item, pathname) => {
   const inCreateFlow = isCreateRequestFlow(pathname);
   if (item.to === '/customer/dashboard') {
@@ -58,9 +43,6 @@ const isNavItemActive = (item, pathname) => {
   if (item.to === '/customer/requests') return pathname.startsWith(item.to) && !inCreateFlow;
   return pathname.startsWith(item.to);
 };
-
-// Matches the Figma sidebar: Dashboard, Find Service Providers, Track Requests.
-// Messages is not a tab: it is the floating message button (MessagingWidget) at the bottom-right.
 const NAV_ITEMS = [
   {
     label: 'Dashboard',
@@ -92,13 +74,9 @@ export default function CustomerSidebar({ children, initials }) {
   const menuRef = useRef(null);
   const { user, provider, setUser } = useAuth();
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
-  // Figma shows the first letter of the customer's name (e.g. "J" for Juan).
   const avatarInitials = initials || (firstName ? firstName[0].toUpperCase() : DEFAULT_INITIALS);
   const width = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
 
-  // Collapsed state lives in useSidebarCollapsed, so it survives tab changes (remounts).
-
-  // Close the account dropdown when clicking outside of it or pressing Escape.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onMouseDown = (e) => {
@@ -131,7 +109,6 @@ export default function CustomerSidebar({ children, initials }) {
     setSwitchingAccount(true);
     setSwitchError('');
     try {
-      // Save the role before navigating so the next login restores provider mode.
       const { user: updatedUser } = await setActiveMode('service_provider');
       setUser(updatedUser);
       setMenuOpen(false);
@@ -152,7 +129,7 @@ export default function CustomerSidebar({ children, initials }) {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
-      {/* Top header (same size as the admin header) */}
+      {}
       <header className="box-border flex h-[76px] flex-none items-center justify-between border-b border-black/15 bg-white">
         <div
           className="box-border flex h-full flex-none items-center justify-start overflow-hidden pl-5"
@@ -165,7 +142,7 @@ export default function CustomerSidebar({ children, initials }) {
           />
         </div>
 
-        {/* Upper right: notification bell, user avatar, name + role, dropdown */}
+        {}
         <div className="mr-4 flex flex-none items-center gap-4 sm:mr-[46px] sm:gap-[33px]">
           <Notifications viewer="customer" />
 
@@ -177,7 +154,7 @@ export default function CustomerSidebar({ children, initials }) {
               aria-expanded={menuOpen}
               className="flex cursor-pointer items-center gap-3 border-none bg-transparent p-0"
             >
-              {/* Profile photo from the backend (user.photoUrl); falls back to the initial */}
+              {}
               <UserAvatar
                 name={user?.name}
                 src={user?.photoUrl}
@@ -261,7 +238,7 @@ export default function CustomerSidebar({ children, initials }) {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Sidebar (same padding and item sizes as the admin sidebar) */}
+        {}
         <nav
           className="box-border flex flex-none flex-col border-r border-black/15 bg-white px-[15px] pb-5 pt-4 transition-[width] duration-200"
           style={{ width }}
@@ -319,7 +296,7 @@ export default function CustomerSidebar({ children, initials }) {
         <main className="min-w-0 flex-1 overflow-y-auto bg-white">{children}</main>
       </div>
 
-      {/* Floating messages button + chat popups (bottom-right of every customer screen) */}
+      {}
       <MessagingWidget viewer="customer" />
     </div>
   );

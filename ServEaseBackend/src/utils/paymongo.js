@@ -1,13 +1,3 @@
-// src/utils/paymongo.js
-// PayMongo integration (Checkout Sessions API v1).
-//
-// Flow: POST /service-requests/:id/payment creates a checkout session and returns
-// its checkout_url -> the app opens it in the browser (GCash / QR Ph / card) ->
-// PayMongo redirects back and the app polls GET .../payment-status, which checks
-// the session with PayMongo directly. A webhook (POST /api/payments/webhook) is
-// the belt-and-braces confirmation — register it in the PayMongo dashboard with
-// the checkout_session.payment.paid + payment.paid + payment.failed events.
-//
 // Docs: https://docs.paymongo.com/reference/create_checkout_sessions
 const crypto = require('crypto');
 const config = require('../config');
@@ -46,12 +36,7 @@ const call = async (path, { method = 'GET', body } = {}) => {
   }
 };
 
-// method -> PayMongo payment_method_types. Checkout Sessions show every type the
-// merchant has activated; we send just the one the customer picked.
 const METHOD_TYPES = { gcash: ['gcash'], qrph: ['qrph'], card: ['card'] };
-
-// amount is in PESOS here; PayMongo wants centavos. Returns the session resource
-// ({ id: 'cs_...', attributes: { checkout_url, ... } }).
 const createCheckoutSession = ({ amount, method, description, referenceNumber, successUrl, cancelUrl }) =>
   call('/checkout_sessions', {
     method: 'POST',
@@ -80,9 +65,6 @@ const createCheckoutSession = ({ amount, method, description, referenceNumber, s
   });
 
 const getCheckoutSession = (sessionId) => call(`/checkout_sessions/${sessionId}`);
-
-// A session is paid when any of its payments landed (or the intent succeeded).
-// Checked defensively — the attribute layout differs slightly between events.
 const sessionIsPaid = (session) => {
   const attrs = session?.attributes || {};
   if (Array.isArray(attrs.payments) && attrs.payments.some((p) => p?.attributes?.status === 'paid')) return true;
@@ -90,10 +72,8 @@ const sessionIsPaid = (session) => {
   return false;
 };
 
-// Paymongo-Signature: "t=<timestamp>,te=<test sig>,li=<live sig>". The signature
-// is HMAC-SHA256 of "<t>.<raw request body>" with the webhook's secret key.
 const verifyWebhookSignature = (rawBody, signatureHeader) => {
-  if (!config.paymongo.webhookSecret) return true; // not configured yet — accept (log loudly below)
+  if (!config.paymongo.webhookSecret) return true;
   const parts = Object.fromEntries(
     String(signatureHeader || '')
       .split(',')

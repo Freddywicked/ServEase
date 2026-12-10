@@ -1,9 +1,3 @@
--- ============================================================================
--- ServEase — signup and phone-verification OTP storage (migration 010)
--- Run after 009_user_profile_photo.sql. Safe to re-run.
--- The backend uses the Supabase secret key; RLS blocks public table access.
--- ============================================================================
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.signup_otps (

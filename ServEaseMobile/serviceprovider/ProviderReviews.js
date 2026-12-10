@@ -1,8 +1,3 @@
-// ProviderReviews.js
-// Ratings & Reviews screen for the logged-in service provider.
-// All data (summary, bars, reviews) comes from the backend via api/reviews_api.js.
-// The bottom navbar is rendered by ServiceProviderNavBar (outside the screens),
-// so it is NOT drawn here; we only leave room for it at the bottom.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, ScrollView, ActivityIndicator,
@@ -11,15 +6,13 @@ import {
 import RatingSummary from '../components/RatingSummary';
 import { getMyReviewSummary, getMyReviews } from '../api/reviews_api';
 
-// TODO: set these to the font names you linked.
 const FONTS = {
   robotoBold: 'Roboto-Bold',
   robotoMedium: 'Roboto-Medium',
   robotoRegular: 'Roboto-Regular',
-  sfPro: 'SFPro-Regular', // falls back to system font if not linked
+  sfPro: 'SFPro-Regular',
 };
 
-// Filter chips are static UI options (not data).
 const FILTERS = [
   { key: 'all', label: 'All', rating: null },
   { key: '5', label: '5 ★', rating: 5 },
@@ -179,8 +172,6 @@ const styles = StyleSheet.create({
     width: 11, height: 11, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: '#000',
     transform: [{ rotate: '45deg' }], marginLeft: 4,
   },
-  // Screen/header title: same font as ServiceProviderEditProfile.js headerTitle
-  // (system font, 26 / bold / #1B2A8C). No fontFamily so fontWeight '700' applies on Android.
   title: { fontSize: 26, fontWeight: '700', color: '#1B2A8C', marginTop: 16, marginLeft: 4 },
   summaryCard: {
     marginTop: 22, backgroundColor: '#FDFFFF', borderWidth: 1, borderColor: 'rgba(179,179,179,0.46)',

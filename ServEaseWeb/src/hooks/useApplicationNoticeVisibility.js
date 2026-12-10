@@ -6,9 +6,6 @@ const FINAL_STATUSES = new Set(['verified', 'rejected']);
 export const applicationNoticeStorageKey = (userId, status) =>
   `${STORAGE_PREFIX}:${userId}:${status}`;
 
-// Pending remains visible throughout review. A final decision is acknowledged locally
-// after its first display; starting another application resets both acknowledgements.
-// Exported separately from the hook so the storage behavior can be regression-tested.
 export const acknowledgeApplicationNotice = (userId, status) => {
   if (!userId || !status) return false;
   if (status === 'pending') {
@@ -27,7 +24,6 @@ export const acknowledgeApplicationNotice = (userId, status) => {
     if (localStorage.getItem(storageKey) === 'true') return false;
     localStorage.setItem(storageKey, 'true');
   } catch {
-    // Storage failure must not hide an important application decision.
   }
   return true;
 };
@@ -38,8 +34,6 @@ const useApplicationNoticeVisibility = (userId, status) => {
 
   useEffect(() => {
     const key = `${userId ?? ''}:${status ?? ''}`;
-    // React StrictMode replays effects in development. Do not acknowledge the same
-    // notice twice and accidentally hide it during that replay.
     if (handledKey.current === key) return;
     handledKey.current = key;
     setVisible(acknowledgeApplicationNotice(userId, status));

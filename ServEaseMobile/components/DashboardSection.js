@@ -1,17 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 
-/* ============================================================================
- * Shared building blocks for CustomerDashboard and ServiceProviderDashboard.
- * Measurements come straight from the Figma export (402 x 874 frame):
- *   section container  352 wide, 1px #C9C2C2 border, 14px radius
- *   item card          43 tall, 1px #C9C2C2 border, 14px radius, 6px gap
- *   title 12/700 #414141 · "View All" 9/700 #18315B
- *   item title 10/700 #3D3D3D · item summary 9/400 #484040
- * ========================================================================== */
-
-// Container with a title on the left and a "View All" text button on the right (omitted when
-// no `onActionPress` is given — the Notifications container has none).
 export const DashboardSection = ({ title, actionLabel = 'View All', onActionPress, style, children }) => (
     <View style={[styles.section, style]}>
         <View style={styles.headerRow}>

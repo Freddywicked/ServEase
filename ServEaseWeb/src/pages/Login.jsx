@@ -246,15 +246,12 @@ export default function Login() {
     }
   };
 
-  // tokenResponse.access_token is Google's access token (implicit popup flow) — the
-  // backend verifies it (POST /api/auth/google) and returns our own session token.
   const handleGoogleSuccess = async (tokenResponse) => {
     setError('');
     try {
       const { user, provider, needsPhone } = await loginWithGoogle(tokenResponse.access_token);
       setUser(user);
       setProvider(provider || null);
-      // Brand-new Google accounts still need a verified phone number (BR-01).
       if (needsPhone) {
         navigate('/complete-profile');
         return;

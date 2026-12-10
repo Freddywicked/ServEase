@@ -8,14 +8,11 @@ import { getProviderHistory } from '../api/history_api';
 import { formatShortDate } from '../utils/formatters';
 import { statusLabel } from '../utils/historyHelpers';
 
-// Figma specifies Roboto (header) and Quicksand (search placeholder). Fill these in with the loaded font names.
 const FONTS = {
     header: undefined, // Roboto Bold
     search: undefined, // Quicksand Medium
 };
 
-// Everything about a history row that the search box can match (customer, category, id, status, date,
-// earnings...). Whatever the backend sends is searchable; nothing is hard-coded.
 const buildSearchText = (item) => {
     const parts = [];
     Object.values(item || {}).forEach((value) => {
@@ -26,8 +23,6 @@ const buildSearchText = (item) => {
     return parts.join(' ').toLowerCase();
 };
 
-// Opened from "View All" in the History container of ServiceProviderDashboard.
-// One merged history: every repair together with its transaction.
 const ServiceProviderHistory = ({ navigation }) => {
     const [query, setQuery] = useState('');
     const [items, setItems] = useState([]);
@@ -158,9 +153,6 @@ const styles = StyleSheet.create({
     backButton: { alignSelf: 'flex-start', marginBottom: 8 },
     backIcon: { width: 24, height: 24, resizeMode: 'contain' },
     header: { fontFamily: FONTS.header, fontSize: 24, lineHeight: 28, fontWeight: '700', color: '#021E79', marginBottom: 20 },
-
-    // Search bar. Figma: white, 1px #E4ECF4 border, radius 10, 40 tall, soft shadow,
-    // grey (#9A9A9A) search icon on the left, Quicksand 500 placeholder #727272.
     searchBar: {
         flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 14, marginBottom: 24,
         borderWidth: 1, borderColor: '#E4ECF4', borderRadius: 10, backgroundColor: '#FFFFFF',

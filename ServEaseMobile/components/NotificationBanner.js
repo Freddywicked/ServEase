@@ -1,4 +1,3 @@
-// components/NotificationBanner.js
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -19,9 +18,6 @@ const LOGO = require('../assets/servease_icon.png');
 const AUTO_DISMISS_MS = 5000;
 const HIDDEN_OFFSET = -160;
 
-/* ------------------------------------------------------------------ */
-/* Presentational card (reusable, e.g. for the NotificationsModal list) */
-/* ------------------------------------------------------------------ */
 export function NotificationCard({ title, message, timeLabel, onPress, style }) {
   return (
     <Pressable
@@ -48,9 +44,6 @@ export function NotificationCard({ title, message, timeLabel, onPress, style }) 
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* App-level banner                                                    */
-/* ------------------------------------------------------------------ */
 export default function NotificationBanner({ navigationRef }) {
   const insets = useSafeAreaInsets();
   const current = useNotificationBannerStore((s) => s.current);
@@ -184,9 +177,6 @@ export default function NotificationBanner({ navigationRef }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Styles (from the Figma CSS + screenshot)                            */
-/* ------------------------------------------------------------------ */
 const TEXT_SHADOW = {
   textShadowColor: 'rgba(0, 0, 0, 0.25)',
   textShadowOffset: { width: 0, height: 4 },

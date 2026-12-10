@@ -6,10 +6,6 @@ import { me, requestPhoneOtp, verifyPhoneOtp } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import { homeRouteFor } from '../utils/providerAccount';
 
-// Shown right after a FIRST-TIME Google sign-in: Google provides no phone number,
-// but ServEase requires one verified number per account (BR-01). The user enters
-// their PH mobile number, receives an SMS OTP, and verifying it attaches the
-// number to their account (backend: POST /api/auth/phone/request-otp + /phone/verify).
 const PHONE_RE = /^(09|\+639)\d{9}$/;
 
 const styles = {

@@ -1,19 +1,3 @@
-// src/utils/ai_diagnosis.js
-// Produces the AI diagnosis shown on AIResult.js and to the provider.
-//
-//   diagnose({ category, description }) -> {
-//     probableCause: string,
-//     confidencePercent: number (0-100),
-//     relatedChecks: string[],
-//     troubleshootingSuggestions: [{ title, description }],
-//   }
-//
-// - If AI_API_KEY is set in the backend .env, the diagnosis comes from Gemini
-//   (AI_API_URL holds the full generateContent URL, model included).
-// - Otherwise, or if the AI call fails, a simple keyword-based fallback is used so the
-//   flow always works. Swap this file for another AI service whenever you like; the
-//   controller only depends on the return shape above.
-
 const config = require('../config');
 
 // The mobile app allows 30s for POST /service-requests/diagnose; keep some margin.
@@ -42,7 +26,7 @@ function normalize(raw) {
   };
 }
 
-// ---------- fallback (no AI key / AI error) ----------
+//fallback (no AI key / AI error)
 const RULES = [
   { test: /liquid|water|spill|wet|moist/i, cause: 'Liquid damage', confidence: 78, checks: ['Moisture Check', 'Motherboard Check', 'Power Jack'] },
   { test: /screen|display|crack|lcd|touch/i, cause: 'Damaged display', confidence: 80, checks: ['Display Connector', 'Touch Digitizer', 'Backlight'] },
@@ -67,7 +51,7 @@ function fallbackDiagnosis({ category, description }) {
   };
 }
 
-// ---------- Gemini ----------
+//Gemini
 async function geminiDiagnosis({ category, description }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

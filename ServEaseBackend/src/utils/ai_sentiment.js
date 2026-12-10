@@ -1,23 +1,9 @@
-// src/utils/ai_sentiment.js
-// AI sentiment analysis for customer reviews — fills the ratings table's
-// `sentiment` column (migration 006). Mirrors utils/ai_diagnosis.js:
-//
-//   analyzeSentiment({ rating, review }) -> 'positive' | 'neutral' | 'negative'
-//
-// - If AI_API_KEY is set in the backend .env, Gemini classifies the review
-//   (AI_API_URL holds the full generateContent URL, model included).
-// - Otherwise, or if the AI call fails, a keyword + star-rating fallback is
-//   used, so saving a rating never depends on the AI service being up.
-
 const config = require('../config');
-
-// Shorter than the diagnosis timeout: this runs inside POST .../rating, which
-// the mobile app gives up on after 15s — leave margin for the insert + notify.
 const TIMEOUT_MS = 10000;
 
 const LABELS = ['positive', 'neutral', 'negative'];
 
-// ---------- fallback (no AI key / AI error) ----------
+//fallback (no AI key / AI error)
 const POSITIVE_WORDS =
   /excellent|great|good|amazing|awesome|satisf|profession|on time|punctual|fast|quick|clean|neat|tidy|friendly|approachable|accommodat|recommend|helpful|afford|fair|smooth|thank/i;
 const NEGATIVE_WORDS =
@@ -38,7 +24,7 @@ function fallbackSentiment({ rating, review }) {
   return 'neutral';
 }
 
-// ---------- Gemini ----------
+//Gemini
 async function geminiSentiment({ rating, review }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

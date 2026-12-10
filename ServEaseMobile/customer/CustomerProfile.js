@@ -7,20 +7,12 @@ import { setActiveMode } from '../api/client';
 export const SWITCH_TO_PROVIDER_LABEL = 'Switch as Service Provider';
 
 const CustomerProfile = ({ navigation }) => {
-    // `user` and `provider` come from auth_context, populated on login and kept in sync
-    // via refreshUser(). CustomerEditProfile calls refreshUser() after saving, so any
-    // change made there shows up here automatically. Nothing on this screen is hard-coded.
     const { user, provider, refreshUser, signOut } = useAuth();
 
     const name = user?.name || '';
     const email = user?.email || '';
     const address = user?.address || '';
     const contactText = [user?.email, user?.phone_number].filter(Boolean).join(' | ');
-
-    // Service provider application states (the only way to become a provider):
-    //   no application / rejected -> "Apply as Service Provider"
-    //   pending                   -> "Application Under Review" (not tappable, so they can't re-apply)
-    //   verified                  -> "Switch as Service Provider"
     const hasProviderAccount = provider?.verification_status === VERIFIED_STATUS;
     const isApplicationPending = provider?.verification_status === 'pending';
 
@@ -29,18 +21,15 @@ const CustomerProfile = ({ navigation }) => {
     };
 
     const handleApplyAsServiceProvider = () => {
-        // ServiceProviderServiceCategory -> ServiceProviderVerificationRequirements
         navigation.navigate('ServiceProviderServiceCategory');
     };
 
     const handleReportProblem = () => {
-        // ReportProblemCustomer -> ReportSystemErrorCustomer | ReportUserCustomer (both submit to POST /reports)
         navigation.navigate('ReportProblemCustomer');
     };
 
     const handleSwitchAccount = async () => {
         try {
-            // Save the selected role before navigating so a cold app restart restores it.
             await setActiveMode('service_provider');
             await refreshUser();
             navigation.reset({
@@ -59,7 +48,6 @@ const CustomerProfile = ({ navigation }) => {
                 text: 'Log out',
                 style: 'destructive',
                 onPress: async () => {
-                    // signOut() clears the persisted token and resets user/provider to null.
                     await signOut();
                     navigation.reset({
                         index: 0,

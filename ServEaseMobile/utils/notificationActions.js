@@ -1,11 +1,6 @@
-// utils/notificationActions.js
 import { request } from '../api/client';
 import { useNotificationBannerStore } from './notificationBannerStore';
 
-/* ------------------------------------------------------------------ */
-/* Routing (screen names are from App.js)                              */
-/* ------------------------------------------------------------------ */
-// Screens before login; a notification tapped on cold start waits until the user is past these.
 const AUTH_ROUTES = new Set([
   'SplashScreen', 'SignupScreen', 'SendOTP', 'OTPVerification', 'LoginScreen',
   'CompleteProfile', 'ForgotPassword', 'OTPForgotPassword', 'NewPassword',
@@ -72,16 +67,11 @@ const buildRoute = (type, requestId, isProvider) => {
   }
 };
 
-/* ------------------------------------------------------------------ */
-/* Normalizing + time label                                            */
-/* ------------------------------------------------------------------ */
 export function normalizeRemoteMessage(remoteMessage) {
   const data = remoteMessage?.data || {};
   const notification = remoteMessage?.notification || {};
   return {
     id: data.notificationId ? String(data.notificationId) : null,
-    // FCM IDs identify deliveries, not database rows. The same notification may
-    // legitimately be sent again, and each delivery must be allowed to display.
     deliveryId: remoteMessage?.messageId ? String(remoteMessage.messageId) : null,
     title: notification.title || data.title || 'ServEase',
     message: notification.body || data.body || '',
@@ -103,25 +93,17 @@ export function formatTimeAgo(timestamp) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Mark as read: POST /api/notifications/:id/read                      */
-/* ------------------------------------------------------------------ */
-// Uses the same fetch helper, JWT handling and API base URL as the rest of the app.
 export async function markNotificationRead(id) {
   if (!id) return;
   try {
     await request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
   } catch (error) {
-    // Non-fatal: the notifications table + polling stay the source of truth.
     console.warn('[push] markNotificationRead failed:', error?.message);
   } finally {
     useNotificationBannerStore.getState().refreshNotifications();
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Opening a notification                                              */
-/* ------------------------------------------------------------------ */
 let pendingNotification = null;
 
 const currentRouteName = (navigationRef) =>

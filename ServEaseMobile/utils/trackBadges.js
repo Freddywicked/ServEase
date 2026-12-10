@@ -1,21 +1,3 @@
-// utils/trackBadges.js
-// Red "new" indicators for the customer's Track screen: one on each Track.js status tab
-// (Pending / Active / Completed / Closed) and one on the Track icon of CustomerNavBar.
-//
-// How it works
-//  - The backend does not store "seen" state for tracking cards, so it is kept on the device,
-//    per account (AsyncStorage). A card is identified by a signature: its id plus the bits that
-//    change when the provider does something (status label, finished steps, paid, amount).
-//    So a NEW card, or an existing one the provider UPDATED, counts as new again.
-//  - Two independent "seen" sets, so each indicator clears on its own tap:
-//      tab -> cleared when that status tab on Track.js is tapped
-//      nav -> cleared when the Track tab on the navigation bar is tapped (or Track is open)
-//    Nav badge = cards that are neither tab-seen nor nav-seen.
-//  - The first time an account is seen on this device, everything that already exists is treated
-//    as seen, so installing / logging in does not light up every old request.
-//  - Counts are always derived from the loaded tracking data. Nothing is hard-coded.
-//
-// Requires the screens using it to be inside the AuthProvider (useAuth).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -118,7 +100,6 @@ const syncGroups = async (owner, groups) => {
         });
         store.baselined = true;
     }
-    // Forget signatures of cards that no longer exist so the stored sets don't grow forever.
     const live = new Set(keys);
     [store.seen.tab, store.seen.nav].forEach((set) => set.forEach((key) => !live.has(key) && set.delete(key)));
     persist();
@@ -158,14 +139,10 @@ export const useTrackBadges = () => {
         return () => listeners.delete(listener);
     }, [owner]);
 
-    // Call with the response of getTrackedRequests() after every successful load.
     const sync = useCallback((groups) => syncGroups(owner, groups), [owner]);
     return { counts, sync, markTabSeen, markNavSeen };
 };
 
-// Keeps the badges live while the nav bar is visible (same idea as useChatUnreadPolling):
-// loads the tracking data now, every POLL_MS while the app is in the foreground, and whenever
-// `refreshKey` (the current route) changes.
 export const useTrackBadgePolling = (enabled, refreshKey) => {
     const owner = useOwnerKey();
     const busy = useRef(false);
@@ -176,7 +153,6 @@ export const useTrackBadgePolling = (enabled, refreshKey) => {
         try {
             await syncGroups(owner, await getTrackedRequests());
         } catch {
-            // Offline or a server hiccup: keep the last known counts.
         } finally {
             busy.current = false;
         }

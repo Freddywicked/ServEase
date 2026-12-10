@@ -1,11 +1,6 @@
-// components/RatingSummary.js
-// Shared rating block (big score + review count + 5..1 bars).
-// Used by ServiceProviderProfile (compact) and ProviderReviews (full size).
-// Every number comes from props, which come from the backend.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
-// TODO: set these to the font names you linked for Roboto / Quicksand.
 const FONTS = {
   robotoBold: 'Roboto-Bold',
   robotoMedium: 'Roboto-Medium',
