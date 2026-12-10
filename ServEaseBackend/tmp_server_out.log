@@ -1,0 +1,10 @@
+ServEase API running at https://servease-vvgp.onrender.com/
+  Android emulator : http://10.0.2.2:5000/api
+  Phone on Wi-Fi   : http://192.168.100.248:5000/api
+  Phone on Wi-Fi   : http://192.168.56.1:5000/api
+  Phone on Wi-Fi   : http://192.168.240.1:5000/api
+  Phone on Wi-Fi   : http://192.168.89.1:5000/api
+  Health check     : add /health to any of the above
+[in] POST /api/auth/forgot-password from 127.0.0.1
+[dev] Password reset code for mark2002cerillo@gmail.com: 993363
+[0mPOST /api/auth/forgot-password [32m200[0m 1699.631 ms - 88[0m
