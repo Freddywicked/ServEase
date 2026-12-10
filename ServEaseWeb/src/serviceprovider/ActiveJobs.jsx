@@ -760,6 +760,9 @@ export default function ActiveJobs() {
     [quotations, category, matchesSearch]
   );
 
+  const showSubTabs = statusFilter === 'active';
+  const showQuotations = showSubTabs && tab === 'quotation';
+
   const activeJob = modal && (modal.type === 'update' || modal.type === 'notify')
     ? jobs.find((j) => j.id === modal.jobId)
     : null;
@@ -837,38 +840,40 @@ export default function ActiveJobs() {
           </div>
         </div>
 
-        {/* On-going | Quotation */}
-        <div className="mt-[18px] flex" role="tablist">
-          {TABS.map((item) => {
-            const isActive = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setTab(item.key)}
-                className="flex flex-1 cursor-pointer flex-col items-stretch border-0 bg-transparent p-0"
-              >
-                <span
-                  className={`flex h-[32px] items-center justify-center gap-2 font-[Quicksand] text-[20px] leading-[32px] text-[#292727] ${
-                    isActive ? 'font-bold' : 'font-medium'
-                  }`}
+        {/* Active > On-going | Quotation */}
+        {showSubTabs && (
+          <div className="mt-[18px] flex" role="tablist">
+            {TABS.map((item) => {
+              const isActive = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTab(item.key)}
+                  className="flex flex-1 cursor-pointer flex-col items-stretch border-0 bg-transparent p-0"
                 >
-                  {item.label}
-                  {item.key === 'quotation' && quotations.length > 0 && (
-                    <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#BB8157] px-[6px] text-[12px] font-bold leading-none text-white">
-                      {quotations.length}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`mt-[10px] block h-[3px] w-full rounded-[10px] ${isActive ? 'bg-[#18315B]' : 'bg-[#D9D9D9]'}`}
-                />
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={`flex h-[32px] items-center justify-center gap-2 font-[Quicksand] text-[20px] leading-[32px] text-[#292727] ${
+                      isActive ? 'font-bold' : 'font-medium'
+                    }`}
+                  >
+                    {item.label}
+                    {item.key === 'quotation' && quotations.length > 0 && (
+                      <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#BB8157] px-[6px] text-[12px] font-bold leading-none text-white">
+                        {quotations.length}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`mt-[10px] block h-[3px] w-full rounded-[10px] ${isActive ? 'bg-[#18315B]' : 'bg-[#D9D9D9]'}`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {notice && (
           <p role="status" className="m-0 mt-4 font-[Roboto] text-[14px] font-medium text-[#167713]">
@@ -891,7 +896,7 @@ export default function ActiveJobs() {
             </p>
           )}
 
-          {loadState === 'done' && tab === 'ongoing' && (
+          {loadState === 'done' && !showQuotations && (
             <>
               {visibleJobs.map((job) => (
                 <JobCard
@@ -907,7 +912,7 @@ export default function ActiveJobs() {
             </>
           )}
 
-          {loadState === 'done' && tab === 'quotation' && (
+          {loadState === 'done' && showQuotations && (
             <>
               {visibleQuotations.map((quotation) => (
                 <NegotiationCard
