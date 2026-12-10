@@ -398,6 +398,8 @@ const getTracking = asyncHandler(async (req, res) => {
       // IT-Related Devices | Phone Device).
       category: row.category,
       serviceCategory: row.category,
+      // Keep the submitted problem on every tracking card, regardless of location type.
+      description: row.description || '',
     };
     const cardId = (suffix) => `${refOf(row)}-${suffix}`;
     const my = (list) => list.filter((x) => x.request_id === row.request_id);
@@ -936,6 +938,7 @@ const getRepairDetails = asyncHandler(async (req, res) => {
   res.json({
     requestNumber: refOf(row),
     providerName: users[providerId]?.name || 'Service provider',
+    description: row.description || '',
     serviceLocationType: locationTypeOf(row),
     statusLabel: isPaid ? 'Completed' : 'In progress',
     isPaid,
@@ -1330,6 +1333,8 @@ const toJobDto = (row, customer, updates, payments, quotation, paymentRequests) 
     customerName: customer?.name || 'Customer',
     createdAt: row.created_at,
     category: row.category ?? null, // Categories dropdown on Active Jobs
+    // The original concern must survive the Incoming -> Active Jobs handoff.
+    description: row.description || '',
     status,
     statusLabel,
     isPaid,

@@ -151,7 +151,7 @@ const Jobs = ({ navigation }) => {
         return job.status === 'Done';
     });
     const visibleJobs = statusFiltered.filter((job) =>
-        matches(job.requestNumber, job.customerName, job.currentStepLabel, job.statusLabel),
+        matches(job.requestNumber, job.customerName, job.description, job.currentStepLabel, job.statusLabel),
     );
     const visibleQuotations = quotations.filter((q) => matches(q.requestNumber, q.customerName, q.customerMessage));
 
@@ -194,6 +194,13 @@ const Jobs = ({ navigation }) => {
                 {job.customerName}
                 {job.createdAt ? ` | ${formatShortDate(job.createdAt)}` : ''}
             </Text>
+
+            {!!job.description && (
+                <>
+                    <Text style={styles.concernLabel}>Customer Concern</Text>
+                    <Text style={styles.concernText}>{job.description}</Text>
+                </>
+            )}
 
             {job.aiSuggestion ? (
                 <View style={styles.aiBanner}>
@@ -532,6 +539,8 @@ const styles = StyleSheet.create({
     statusBadgeNegotiation: { backgroundColor: '#BB8157' },
     statusBadgeText: { ...FONT_QUICKSAND_MEDIUM, fontSize: 11, lineHeight: 16, color: '#FFFFFF', includeFontPadding: false },
     cardSubtitle: { fontSize: 12, lineHeight: 20, color: '#5B5959', marginBottom: 7 },
+    concernLabel: { fontSize: 12, lineHeight: 18, color: '#5B5959', marginTop: 5 },
+    concernText: { fontSize: 13, lineHeight: 20, color: '#292727', marginTop: 3, marginBottom: 4 },
 
     aiBanner: {
         flexDirection: 'row',

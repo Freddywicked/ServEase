@@ -64,6 +64,21 @@ function AiBar({ request, compact }) {
   );
 }
 
+export function CustomerConcern({ request, compact = false }) {
+  const concern = request.concern || request.description;
+  if (!concern) return null;
+  return (
+    <div className={compact ? 'mt-[10px]' : 'mt-[13px]'}>
+      <p className={`m-0 ${compact ? 'text-[11px] leading-[16px]' : 'text-[13px] leading-[18px]'} text-[#5B5959]`}>
+        Customer Concern
+      </p>
+      <p className={`m-0 mt-1 whitespace-pre-line ${compact ? 'text-[12px] leading-[18px]' : 'text-[14px] leading-[22px]'} text-[#292727]`}>
+        {concern}
+      </p>
+    </div>
+  );
+}
+
 const CARD_BASE = `relative box-border w-full rounded-[10px] border border-[#818080] bg-white ${SF_PRO}`;
 
 // status: new — Figma "Service Requests" card (View + Accept)
@@ -80,6 +95,10 @@ function NewRequestCard({ request, onAccept }) {
             <DistanceRow km={request.distanceKm} textClass="text-[10px] leading-[17px]" />
           </div>
         )}
+      </div>
+
+      <div className="px-4">
+        <CustomerConcern request={request} />
       </div>
 
       {request.aiDiagnosis && (
@@ -126,6 +145,10 @@ function PendingRequestCard({ request }) {
         <p className="m-0 text-[10px] font-normal leading-[17px] text-[#5B5959]">
           {request.customerName} | {formatShortDate(request.createdAt)}
         </p>
+      </div>
+
+      <div className="px-[17px]">
+        <CustomerConcern request={request} compact />
       </div>
 
       {request.aiDiagnosis && (
@@ -184,6 +207,7 @@ function ClosedRequestCard({ request }) {
       <hr className="mx-[23px] mb-0 mt-[16px] border-0 border-t border-black/40" />
 
       <div className="px-[22px]">
+        <CustomerConcern request={request} compact />
         {request.aiDiagnosis ? (
           <>
             <p className="m-0 mt-[10px] text-[13px] font-normal leading-[16px] text-[#484040]">Probable Cause</p>
@@ -286,7 +310,7 @@ export default function IncomingServiceRequest() {
       if (!matchStatus(r)) return false;
       if (category !== 'all' && !sameText(r.category, category)) return false;
       if (!q) return true;
-      return [r.id, r.customerName, r.aiDiagnosis, r.category]
+      return [r.id, r.customerName, r.concern, r.description, r.aiDiagnosis, r.category]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(q));
     });

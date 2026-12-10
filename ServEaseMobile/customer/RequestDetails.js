@@ -36,18 +36,7 @@ const DetailRow = ({ label, value }) => {
     );
 };
 
-// Closed requests use this same route as quotation review, but never expose response actions.
-const ClosedRequestContent = ({ detail }) => {
-    const cancelled = detail.closedAction === 'cancelled' || detail.status === 'Cancelled';
-    const byCustomer = detail.closedBy === 'customer';
-    const provider = detail.providerName || 'The service provider';
-    const summary = byCustomer
-        ? cancelled
-            ? 'You cancelled this request.'
-            : `You declined the quotation from ${provider}.`
-        : cancelled
-            ? `${provider} cancelled this request.`
-            : `${provider} declined this request.`;
+const RequestSummaryContent = ({ detail }) => {
     const appointment = [detail.appointmentDate, detail.appointmentTime].filter(Boolean).join(' at ');
     const location = detail.serviceLocationType === 'home'
         ? 'Home-based'
@@ -58,17 +47,6 @@ const ClosedRequestContent = ({ detail }) => {
 
     return (
         <>
-            <View style={styles.closedTitleRow}>
-                <Text style={styles.requestNumber}>Request #{detail.requestNumber}</Text>
-                <View style={styles.closedBadge}>
-                    <Text style={styles.closedBadgeText}>{detail.closedStatusLabel || (cancelled ? 'Cancelled' : 'Declined')}</Text>
-                </View>
-            </View>
-            <Text style={styles.senderLine}>{summary}</Text>
-
-            <Text style={styles.sectionLabel}>Service Provider</Text>
-            <Text style={styles.detailBody}>{provider}</Text>
-
             <Text style={styles.sectionLabel}>Your Concern</Text>
             <Text style={styles.detailBody}>{detail.description || 'No description provided.'}</Text>
             <AttachmentRow attachments={detail.attachments} />
@@ -93,6 +71,36 @@ const ClosedRequestContent = ({ detail }) => {
                     ) : null}
                 </>
             ) : null}
+        </>
+    );
+};
+
+// Closed requests use this same route as quotation review, but never expose response actions.
+const ClosedRequestContent = ({ detail }) => {
+    const cancelled = detail.closedAction === 'cancelled' || detail.status === 'Cancelled';
+    const byCustomer = detail.closedBy === 'customer';
+    const provider = detail.providerName || 'The service provider';
+    const summary = byCustomer
+        ? cancelled
+            ? 'You cancelled this request.'
+            : `You declined the quotation from ${provider}.`
+        : cancelled
+            ? `${provider} cancelled this request.`
+            : `${provider} declined this request.`;
+
+    return (
+        <>
+            <View style={styles.closedTitleRow}>
+                <Text style={styles.requestNumber}>Request #{detail.requestNumber}</Text>
+                <View style={styles.closedBadge}>
+                    <Text style={styles.closedBadgeText}>{detail.closedStatusLabel || (cancelled ? 'Cancelled' : 'Declined')}</Text>
+                </View>
+            </View>
+            <Text style={styles.senderLine}>{summary}</Text>
+
+            <Text style={styles.sectionLabel}>Service Provider</Text>
+            <Text style={styles.detailBody}>{provider}</Text>
+            <RequestSummaryContent detail={detail} />
 
             {detail.closedReason ? (
                 <>
@@ -265,11 +273,17 @@ const RequestDetails = ({ navigation, route }) => {
                 ) : detail?.isClosed ? (
                     <ClosedRequestContent detail={detail} />
                 ) : !detail || !detail.hasOpenQuotation ? (
-                    <Text style={styles.reasonText}>There is no open quotation for this request.</Text>
+                    <>
+                        <Text style={styles.requestNumber}>Request #{detail?.requestNumber || requestId}</Text>
+                        <Text style={styles.senderLine}>Waiting for {detail?.providerName || 'the service provider'} to respond.</Text>
+                        {detail ? <RequestSummaryContent detail={detail} /> : null}
+                        <Text style={styles.reasonText}>There is no open quotation for this request yet.</Text>
+                    </>
                 ) : (
                     <>
                         <Text style={styles.requestNumber}>Request #{detail.requestNumber}</Text>
                         <Text style={styles.senderLine}>{detail.providerName} sent a quotation</Text>
+                        <RequestSummaryContent detail={detail} />
                         {!!detail.reason && <Text style={styles.reasonText}>{detail.reason}</Text>}
 
                         <View style={styles.lineItemsCard}>

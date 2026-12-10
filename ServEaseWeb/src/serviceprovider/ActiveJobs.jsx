@@ -73,6 +73,7 @@ export const toJobCard = (j) => {
     customerName: j.customerName,
     dateLabel: formatDateLabel(j.createdAt),
     category: j.category || '',
+    description: j.description || '',
     done, // repair finished
     closed: done && finalPaid, // repair finished AND final payment paid -> Completed status
     pendingPayment: done && !finalPaid, // repair finished, final payment not paid yet -> stays On-Going
@@ -456,7 +457,7 @@ function NotifyPartsModal({ job, onClose, onSent }) {
 
 const CARD_BASE = `relative box-border w-full rounded-[10px] border border-[#818080] bg-white ${SF_PRO} text-[#5B5959]`;
 
-function JobCard({ job, onUpdate, onNotify }) {
+export function JobCard({ job, onUpdate, onNotify }) {
   const stageIndex = job.done ? job.stages.length : job.currentStage ? job.stages.indexOf(job.currentStage) : -1;
   const badge = job.closed
     ? { label: 'Completed', bg: 'bg-[#0255AF]' }
@@ -478,6 +479,15 @@ function JobCard({ job, onUpdate, onNotify }) {
           {job.customerName} | {job.dateLabel}
         </p>
       </div>
+
+      {job.description && (
+        <div className="mt-[14px] px-[26px]">
+          <p className="m-0 text-[13px] font-bold leading-[20px] text-[#5B5959]">Customer Concern</p>
+          <p className="m-0 mt-1 whitespace-pre-line break-words text-[14px] font-normal leading-[22px] text-[#292727]">
+            {job.description}
+          </p>
+        </div>
+      )}
 
       {job.aiSuggestion && (
         <div className="mx-[26px] mt-[16px] box-border flex min-h-[52px] items-center rounded-[10px] bg-[#262728] py-2 pl-[22px] pr-4 text-[14px] font-normal leading-[22px] text-white">
@@ -733,6 +743,7 @@ export default function ActiveJobs() {
           job.requestNumber,
           job.customerName,
           job.category,
+          job.description,
           job.aiSuggestion?.problem,
           job.currentStage ? labelOfStage(job, job.currentStage) : '',
         ]);

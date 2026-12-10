@@ -95,6 +95,7 @@ test.beforeEach(() => {
     request_status: 'In Progress',
     service_location_type: 'shop',
     category: 'Home Repair',
+    description: 'The refrigerator is not cooling.',
     created_at: '2026-11-24T08:00:00Z',
     ai_diagnosis: null,
   };
@@ -169,6 +170,37 @@ test('web provider Incoming keeps an accepted quotation in everything until init
   payments = [payment('initial', 'paid', 210)];
   requests = await invokeWebIncoming();
   assert.equal(requests.length, 0);
+});
+
+test('provider Incoming includes the customer concern for home and shop requests', async () => {
+  payments = [];
+  for (const serviceLocationType of ['home', 'shop']) {
+    row.service_location_type = serviceLocationType;
+    const requests = await invokeIncoming();
+    assert.equal(requests[0].concern, 'The refrigerator is not cooling.');
+    assert.equal(requests[0].description, 'The refrigerator is not cooling.');
+    assert.equal(requests[0].serviceLocationType, serviceLocationType);
+  }
+});
+
+test('customer Track includes the customer concern for home and shop requests', async () => {
+  row.request_status = 'Pending';
+  recipient.status = 'sent';
+  for (const serviceLocationType of ['home', 'shop']) {
+    row.service_location_type = serviceLocationType;
+    const groups = await invokeTracking();
+    assert.equal(groups.sent[0].description, 'The refrigerator is not cooling.');
+    assert.equal(groups.sent[0].serviceLocationType, serviceLocationType);
+  }
+});
+
+test('provider Jobs retains the customer concern after the initial payment for home and shop requests', async () => {
+  for (const serviceLocationType of ['home', 'shop']) {
+    row.service_location_type = serviceLocationType;
+    const job = await invokeListJobs();
+    assert.equal(job.description, 'The refrigerator is not cooling.');
+    assert.equal(job.serviceLocationType, serviceLocationType);
+  }
 });
 
 test('provider Jobs excludes accepted requests until the initial payment is paid', async () => {

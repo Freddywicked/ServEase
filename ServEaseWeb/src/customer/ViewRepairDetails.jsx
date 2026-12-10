@@ -40,7 +40,7 @@ const mapAttachment = (att, index) => ({
 });
 
 // Backend payload -> what the page renders.
-const mapDetails = (raw) => {
+export const mapDetails = (raw) => {
   const locationType = raw.serviceLocationType === 'home' ? 'home' : 'shop';
   const isPaid = Boolean(raw.isPaid);
   const rawSteps = Array.isArray(raw.steps) ? raw.steps : [];
@@ -78,11 +78,23 @@ const mapDetails = (raw) => {
   return {
     requestNumber: raw.requestNumber || raw.requestId || '',
     providerName: raw.providerName || '',
+    description: raw.description || '',
     badge: isPaid ? 'Completed' : raw.statusLabel || 'In progress',
     badgeColor: isPaid ? PILL_COMPLETED : PILL_PROGRESS,
     steps,
   };
 };
+export function RepairConcern({ description }) {
+  if (!description) return null;
+  return (
+    <section aria-label="Original customer concern" className="mt-5 max-w-[760px]">
+      <h3 className="m-0 text-[14px] font-bold leading-[22px] text-[#5B5959]">Your Concern</h3>
+      <p className="m-0 mt-1 whitespace-pre-line break-words text-[15px] leading-[24px] text-[#292727]">
+        {description}
+      </p>
+    </section>
+  );
+}
 
 
 function StepDot({ state }) {
@@ -397,6 +409,8 @@ export default function ViewRepairDetails() {
                     {details.badge}
                   </span>
                 </div>
+
+                <RepairConcern description={details.description} />
 
                 {details.steps.length === 0 ? (
                   <p className="m-0 mt-8 text-[14px] text-[#7C7979]">

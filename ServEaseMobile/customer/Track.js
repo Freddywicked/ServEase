@@ -109,7 +109,7 @@ const getTimeline = (request) => {
 };
 
 const getSearchableText = (request) =>
-    [request.requestNumber, request.providerName, request.probableCause, request.reason]
+    [request.requestNumber, request.providerName, request.description, request.probableCause, request.reason]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -493,6 +493,13 @@ const Track = ({ navigation, route }) => {
                 sent to <Text style={styles.providerName}>{request.providerName}</Text>
             </Text>
             <View style={styles.headerRule} />
+
+            {!!request.description && (
+                <>
+                    <Text style={styles.probableCauseLabel}>Your Concern</Text>
+                    <Text style={styles.concernText}>{request.description}</Text>
+                </>
+            )}
 
             {request.probableCause ? (
                 <>
@@ -1187,6 +1194,12 @@ const styles = StyleSheet.create({
         lineHeight: 20,
         color: '#484040',
         marginBottom: 6,
+    },
+    concernText: {
+        fontSize: 14,
+        lineHeight: 21,
+        color: '#292727',
+        marginBottom: 12,
     },
     confidenceText: {
         fontSize: 12,

@@ -50,6 +50,7 @@ mockModule('../src/models/servicerequest_model', {
 });
 mockModule('../src/models/workflow_model', {
   listProgressUpdates: async () => [],
+  listPaymentRequests: async () => [],
   listPayments: async () => paid,
   findRatingForRequest: async () => null,
 });
@@ -69,6 +70,7 @@ mockModule('../src/controllers/servicerequest_controllers', {
 const {
   getCustomerHistoryDetails,
   getProviderHistoryDetails,
+  getRepairDetails,
 } = require('../src/controllers/workflow_controllers');
 
 const invoke = async (handler, userId) => {
@@ -111,4 +113,11 @@ test('provider history includes stage amounts and aggregate net earnings', async
   assert.equal(body.totalPayment, 1675);
   assert.equal(body.serviceFee, 75);
   assert.equal(body.netEarnings, 1600);
+});
+
+test('active repair details retain the original customer concern', async () => {
+  const body = await invoke(getRepairDetails, 'customer-1');
+
+  assert.equal(body.description, 'Repair description');
+  assert.equal(body.requestNumber, 'SR-0001');
 });

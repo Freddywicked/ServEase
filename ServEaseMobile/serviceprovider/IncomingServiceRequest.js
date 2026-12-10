@@ -75,6 +75,17 @@ const getQuote = (item) => {
 };
 
 
+const CustomerConcern = ({ item }) => {
+    const concern = item?.concern || item?.description;
+    if (!concern) return null;
+    return (
+        <>
+            <Text style={styles.concernLabel}>Customer Concern</Text>
+            <Text style={styles.concernText}>{concern}</Text>
+        </>
+    );
+};
+
 const IncomingServiceRequest = ({ navigation }) => {
     const [selectedFilter, setSelectedFilter] = useState(DEFAULT_FILTER);
     const [searchText, setSearchText] = useState('');
@@ -162,6 +173,7 @@ const IncomingServiceRequest = ({ navigation }) => {
                 item.title,
                 item.category,
                 item.concern,
+                item.description,
             ]
                 .filter(Boolean)
                 .join(' ')
@@ -264,6 +276,8 @@ const IncomingServiceRequest = ({ navigation }) => {
                         ) : null}
                     </View>
                 </View>
+
+                <CustomerConcern item={item} />
 
                 {aiSuggestion ? (
                     <View style={styles.aiBanner}>
@@ -545,6 +559,18 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         includeFontPadding: false,
         color: '#FFFFFF',
+    },
+    concernLabel: {
+        fontSize: 12,
+        lineHeight: 18,
+        color: '#5B5959',
+        marginTop: 10,
+    },
+    concernText: {
+        fontSize: 13,
+        lineHeight: 20,
+        color: '#292727',
+        marginTop: 3,
     },
     aiBanner: {
         flexDirection: 'row',

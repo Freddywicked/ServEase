@@ -323,7 +323,7 @@ export default function ServiceRequestDetails() {
           {/* Customer concern */}
           <p className={`${SECTION_LABEL} mt-[14px]`}>Customer Concern</p>
           <p className="m-0 mt-[4px] max-w-[760px] whitespace-pre-line text-[14px] font-normal leading-[24px] text-[#292727]">
-            {request.concern}
+            {request.concern || request.description || 'No description provided.'}
           </p>
 
           {/* Attachments uploaded by the customer (Figma "with attachments"; hidden when there are none) */}

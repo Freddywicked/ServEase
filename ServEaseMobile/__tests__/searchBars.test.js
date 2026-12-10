@@ -143,6 +143,7 @@ test('Track filters pending requests by provider name, handles no matches, and r
         requestId: 'SR-1001',
         requestNumber: 'SR-1001',
         providerName: 'Alpha Appliance',
+        description: 'Refrigerator is not cooling',
         probableCause: 'Faulty capacitor',
         cardType: 'diagnosis',
         timeline: [],
@@ -166,6 +167,7 @@ test('Track filters pending requests by provider name, handles no matches, and r
 
   expect(screenText()).toContain('SR-1001');
   expect(screenText()).toContain('SR-1002');
+  expect(screenText()).toContain('Refrigerator is not cooling');
 
   typeSearch('Search request details', '  ALPHA appliance  ');
   expect(screenText()).toContain('SR-1001');
@@ -202,7 +204,7 @@ test('Track keeps an accepted unpaid request in Pending and opens initial paymen
   await renderScreen(<Track navigation={navigation} route={{ params: {} }} />);
 
   expect(screenText()).toContain('SR-1003');
-  expect(screenText()).toContain('Awaiting initial payment');
+  expect(screenText()).toContain('Pay Initial Payment');
   const paymentButton = renderer.root
     .findAllByType(TouchableOpacity)
     .find((node) => node.findAllByType(Text).some((text) => text.props.children === 'Proceed to Payment'));
@@ -234,6 +236,9 @@ test('IncomingServiceRequest searches request details and restores all requests 
   ]);
   await renderScreen(<IncomingServiceRequest navigation={navigation} />);
 
+  expect(screenText()).toContain('Refrigerator is not cooling');
+  expect(screenText()).toContain('Washing machine is leaking');
+
   typeSearch('Search request details', '  NOT COOLING ');
   expect(screenText()).toContain('SR-2001');
   expect(screenText()).not.toContain('SR-2002');
@@ -255,6 +260,7 @@ test('Jobs filters active jobs by current step and restores them on clear', asyn
         id: 'job-1',
         requestNumber: 'SR-3001',
         customerName: 'Carla Reyes',
+        description: 'Refrigerator is not cooling',
         currentStepLabel: 'Compressor replacement',
         status: 'Active',
         statusLabel: 'In progress',
@@ -273,6 +279,8 @@ test('Jobs filters active jobs by current step and restores them on clear', asyn
   });
   getProviderJobQuotations.mockResolvedValue({ quotations: [] });
   await renderScreen(<Jobs navigation={navigation} />);
+
+  expect(screenText()).toContain('Refrigerator is not cooling');
 
   typeSearch('Search job details', '  COMPRESSOR replacement ');
   expect(screenText()).toContain('SR-3001');
@@ -310,6 +318,16 @@ test('Jobs also filters quotation cards by the customer message', async () => {
     ],
   });
   await renderScreen(<Jobs navigation={navigation} />);
+
+  const activeFilter = renderer.root
+    .findAllByType(TouchableOpacity)
+    .find(
+      (node) =>
+        typeof node.props.onPress === 'function' &&
+        node.findAllByType(Text).some((text) => text.props.children === 'Active'),
+    );
+  expect(activeFilter).toBeDefined();
+  act(() => activeFilter.props.onPress());
 
   const quotationsTab = renderer.root
     .findAllByType(TouchableOpacity)

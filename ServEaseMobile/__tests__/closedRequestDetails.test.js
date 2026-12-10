@@ -3,12 +3,14 @@ import ReactTestRenderer from 'react-test-renderer';
 import { Text, TouchableOpacity } from 'react-native';
 import Track from '../customer/Track';
 import RequestDetails from '../customer/RequestDetails';
+import RepairDetails from '../customer/RepairDetails';
 import IncomingServiceRequest from '../serviceprovider/IncomingServiceRequest';
 import ViewServiceRequest from '../serviceprovider/ViewServiceRequest';
 import {
   getTrackedRequests,
   getIncomingRequests,
   getServiceRequest,
+  getRepairDetails,
   getProviderServiceRequest,
 } from '../api/servicerequest_api';
 
@@ -33,6 +35,7 @@ jest.mock('../api/servicerequest_api', () => ({
   getTrackedRequests: jest.fn(),
   getIncomingRequests: jest.fn(),
   getServiceRequest: jest.fn(),
+  getRepairDetails: jest.fn(),
   getProviderServiceRequest: jest.fn(),
   respondToQuotation: jest.fn(),
   submitQuotation: jest.fn(),
@@ -155,6 +158,46 @@ test('customer details show closed request content without quotation actions', a
   expect(text).not.toContain('There is no open quotation');
   expect(buttonWithText('Approve')).toBeUndefined();
   expect(buttonWithText('Decline')).toBeUndefined();
+});
+
+test('customer details show the submitted request before a quotation exists', async () => {
+  getServiceRequest.mockResolvedValue({
+    id: 'SR-0187',
+    status: 'Pending',
+    category: 'Automotive',
+    description: 'Black smoke comes from the exhaust when accelerating.',
+    appointmentDate: '2026-12-12',
+    appointmentTime: '10:00 AM',
+    serviceLocationType: 'home',
+    ai: null,
+    attachments: [],
+    providers: [{ name: 'Fred Besmonte', status: 'sent', quote: null }],
+  });
+  await renderScreen(<RequestDetails navigation={navigation} route={{ params: { requestId: 'SR-0187' } }} />);
+
+  const text = screenText();
+  expect(text).toContain('Black smoke comes from the exhaust when accelerating.');
+  expect(text).toContain('Home-based');
+  expect(text).toContain('There is no open quotation for this request yet.');
+  expect(buttonWithText('Approve')).toBeUndefined();
+  expect(buttonWithText('Decline')).toBeUndefined();
+});
+
+test('active repair details show the original concern with the progress timeline', async () => {
+  getRepairDetails.mockResolvedValue({
+    requestNumber: 'SR-0187',
+    providerName: 'Fred Besmonte',
+    description: 'Black smoke comes from the exhaust when accelerating.',
+    serviceLocationType: 'home',
+    statusLabel: 'In progress',
+    steps: [],
+  });
+  await renderScreen(<RepairDetails navigation={navigation} route={{ params: { requestId: 'SR-0187' } }} />);
+
+  const text = screenText();
+  expect(text).toContain('Your Concern');
+  expect(text).toContain('Black smoke comes from the exhaust when accelerating.');
+  expect(text).toContain('SR-0187');
 });
 
 test('provider details show the decline reason and hide closed-request actions', async () => {

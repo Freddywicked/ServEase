@@ -87,6 +87,7 @@ test.beforeEach(() => {
     request_status: 'Pending',
     service_location_type: 'shop',
     category: 'Home Repair',
+    description: 'The engine is making a loud tapping noise.',
     ai_diagnosis: null,
   };
   recipient = {
@@ -129,6 +130,7 @@ test('web provider rejection moves the customer request from Pending to Closed',
     serviceLocationType: 'shop',
     category: 'Home Repair',
     serviceCategory: 'Home Repair',
+    description: 'The engine is making a loud tapping noise.',
     id: 'SR-0144-declined',
     cardType: 'declined',
     statusLabel: 'Declined',

@@ -126,6 +126,7 @@ export const mapCard = (tab) => (card) => {
     providerId: card.providerId,
     providerName: card.providerName,
     category: pickCategory(card),
+    description: card.description || '',
     locationType: card.serviceLocationType === 'home' ? 'home' : 'shop',
   };
   switch (card.cardType) {
@@ -228,6 +229,7 @@ const searchText = (r) =>
     r.id,
     r.providerName,
     r.category,
+    r.description,
     r.badge,
     r.probableCause,
     r.declinedReason,
@@ -474,6 +476,15 @@ function SummaryCard({ request, onFindProvider }) {
       </div>
 
       <Divider className="mt-2" />
+
+      {request.description && (
+        <div className="mt-[13px]">
+          <p className="m-0 font-[Inter] text-[13px] leading-[16px] text-[#484040]">Your Concern</p>
+          <p className="m-0 mt-2 whitespace-pre-line font-[Inter] text-[15px] leading-[22px] text-[#292727]">
+            {request.description}
+          </p>
+        </div>
+      )}
 
       {declined ? (
         <>

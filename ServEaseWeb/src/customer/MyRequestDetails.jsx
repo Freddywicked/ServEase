@@ -5,11 +5,24 @@ import CustomerSidebar from '../components/CustomerSidebar';
 import RejectionReasonModal from '../components/RejectionReasonModal';
 import { getServiceRequest, respondToQuotation } from '../api/client';
 
-const toQuotationView = (request) => {
-  const quoted = (request.providers || []).find((p) => p.status === 'quoted' && p.quote);
-  if (!quoted) return null;
+export const toRequestView = (request) => {
+  const recipients = request.providers || [];
+  const quoted = recipients.find((p) => p.status === 'quoted' && p.quote);
+  const base = {
+    description: request.description || '',
+    category: request.category || '',
+    appointmentDate: request.appointmentDate || null,
+    appointmentTime: request.appointmentTime || null,
+    serviceLocationType: request.serviceLocationType || null,
+    ai: request.ai || null,
+    attachments: Array.isArray(request.attachments) ? request.attachments : [],
+    providerName: quoted?.name || recipients[0]?.name || 'The service provider',
+  };
+  if (!quoted) return base;
+
   const { labor, parts, serviceFee, total, initialFeePercent, initialAmount, notes } = quoted.quote;
   return {
+    ...base,
     providerName: quoted.name,
     quotation: {
       reason: notes || '',
@@ -27,6 +40,73 @@ const toQuotationView = (request) => {
 
 const formatAmount = (n) =>
   n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function RequestSummary({ request }) {
+  const appointment = [request.appointmentDate, request.appointmentTime].filter(Boolean).join(' at ');
+  const location = request.serviceLocationType === 'home'
+    ? 'Home-based'
+    : request.serviceLocationType === 'shop'
+      ? 'Shop-based'
+      : '';
+  const details = [
+    ['Category', request.category],
+    ['Appointment', appointment],
+    ['Service Location', location],
+  ].filter(([, value]) => value);
+  const attachments = request.attachments.filter((attachment) => attachment?.url);
+
+  return (
+    <section aria-label="Submitted request details" className="mt-5 border-b border-[#D8D8D8] pb-5 font-[Inter]">
+      <h3 className="m-0 text-[14px] font-bold leading-[22px] text-[#5B5959]">Your Concern</h3>
+      <p className="m-0 mt-1 whitespace-pre-line text-[15px] leading-[24px] text-[#292727]">
+        {request.description || 'No description provided.'}
+      </p>
+
+      {details.length > 0 && (
+        <dl className="m-0 mt-4 grid max-w-[620px] grid-cols-[140px_1fr] gap-y-2 text-[13px] leading-[21px]">
+          {details.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-[#5B5959]">{label}</dt>
+              <dd className="m-0 text-[#292727]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {attachments.length > 0 && (
+        <div className="mt-4">
+          <h3 className="m-0 text-[13px] font-bold leading-[21px] text-[#5B5959]">Attachments</h3>
+          <ul className="m-0 mt-1 list-disc pl-5 text-[13px] leading-[22px]">
+            {attachments.map((attachment, index) => (
+              <li key={`${attachment.url}-${index}`}>
+                <a
+                  href={attachment.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#0255AF] underline"
+                >
+                  {attachment.filename || `View attachment ${index + 1}`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {request.ai?.probableCause && (
+        <div className="mt-4">
+          <h3 className="m-0 text-[13px] font-bold leading-[21px] text-[#5B5959]">AI Diagnosis (Preliminary)</h3>
+          <p className="m-0 mt-1 text-[14px] leading-[22px] text-[#292727]">{request.ai.probableCause}</p>
+          {request.ai.confidencePercent != null && (
+            <p className="m-0 mt-1 text-[12px] leading-[19px] text-[#5B5959]">
+              {Math.round(Number(request.ai.confidencePercent))}% AI Confidence based on similar reported cases
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 
 function GradientButton({ children, onClick, disabled = false, className = '' }) {
@@ -125,7 +205,7 @@ export default function MyRequestDetails() {
   const navigate = useNavigate();
   const { requestId } = useParams();
 
-  // null = still loading; the view model is { id, providerName, quotation }.
+  // null = still loading; the view retains the submitted request and any open quotation.
   const [request, setRequest] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -137,8 +217,8 @@ export default function MyRequestDetails() {
     getServiceRequest(requestId)
       .then((data) => {
         if (cancelled) return;
-        const view = toQuotationView(data.request);
-        setRequest(view ? { id: data.request.id, ...view } : { id: data.request.id });
+        const view = toRequestView(data.request);
+        setRequest({ id: data.request.id, ...view });
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message || 'Could not load this request.');
@@ -201,7 +281,7 @@ export default function MyRequestDetails() {
     }
     if (!request) {
       return (
-        <p className="m-0 mt-8 font-[Inter] text-[15px] text-[#7C7979]">Loading quotation…</p>
+        <p className="m-0 mt-8 font-[Inter] text-[15px] text-[#7C7979]">Loading request…</p>
       );
     }
     if (!request.quotation) {
@@ -234,6 +314,8 @@ export default function MyRequestDetails() {
               {actionError}
             </p>
           )}
+
+          {request && <RequestSummary request={request} />}
 
           {body ?? (
 

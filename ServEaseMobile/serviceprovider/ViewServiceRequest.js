@@ -365,7 +365,7 @@ const ViewServiceRequest = ({ navigation, route }) => {
                         </View>
 
                         <Text style={styles.sectionLabel}>Customer Concern</Text>
-                        <Text style={styles.concernText}>{request.concern}</Text>
+                        <Text style={styles.concernText}>{request.concern || request.description || 'No description provided.'}</Text>
 
                         {attachments.length > 0 ? (
                             <View style={styles.mediaRow}>

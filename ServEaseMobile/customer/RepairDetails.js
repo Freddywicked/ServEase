@@ -182,6 +182,12 @@ const RepairDetails = ({ navigation, route }) => {
                         <Text style={styles.errorBannerText}>Couldn’t refresh. Tap to retry.</Text>
                     </TouchableOpacity>
                 ) : null}
+                {!!details.description && (
+                    <View style={styles.concernBlock}>
+                        <Text style={styles.concernLabel}>Your Concern</Text>
+                        <Text style={styles.concernText}>{details.description}</Text>
+                    </View>
+                )}
                 <View style={styles.timeline}>{details.steps.map(renderStep)}</View>
             </>
         );
@@ -256,6 +262,9 @@ const styles = StyleSheet.create({
         marginTop: 5,
     },
     statusBadgeText: { ...FONT_QUICKSAND_MEDIUM, fontSize: 13, lineHeight: 22, fontWeight: '500', color: '#FFFFFF' },
+    concernBlock: { marginBottom: 24 },
+    concernLabel: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#5B5959' },
+    concernText: { fontSize: 13, lineHeight: 21, color: '#292727', marginTop: 4 },
 
     // Timeline
     timeline: { paddingLeft: 0 },

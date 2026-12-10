@@ -180,6 +180,9 @@ const toIncomingDto = (row, recipient, customer, quote, distanceKm = null) => {
     customerName: customer?.name || 'Customer',
     createdAt: String(recipient.sent_at || row.created_at || '').slice(0, 10), // "2026-06-27"
     category: row.category ?? null, // Categories dropdown on the web list
+    // Provider list cards and search need the original customer-entered problem too.
+    concern: row.description || '',
+    description: row.description || '',
     aiDiagnosis: ai?.probableCause ?? null,
     aiConfidence: ai?.confidencePercent ?? null,
     distanceKm, // provider's geocoded company_address -> the request's pin (null if either is unknown)
