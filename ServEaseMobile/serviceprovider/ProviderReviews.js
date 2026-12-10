@@ -179,7 +179,9 @@ const styles = StyleSheet.create({
     width: 11, height: 11, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: '#000',
     transform: [{ rotate: '45deg' }], marginLeft: 4,
   },
-  title: { fontFamily: FONTS.robotoBold, fontSize: 24, lineHeight: 28, color: '#052680', marginTop: 16, marginLeft: 4 },
+  // Screen/header title: same font as ServiceProviderEditProfile.js headerTitle
+  // (system font, 26 / bold / #1B2A8C). No fontFamily so fontWeight '700' applies on Android.
+  title: { fontSize: 26, fontWeight: '700', color: '#1B2A8C', marginTop: 16, marginLeft: 4 },
   summaryCard: {
     marginTop: 22, backgroundColor: '#FDFFFF', borderWidth: 1, borderColor: 'rgba(179,179,179,0.46)',
     borderRadius: 10, paddingVertical: 14, paddingHorizontal: 12,

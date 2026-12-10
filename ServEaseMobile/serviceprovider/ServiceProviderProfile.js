@@ -229,7 +229,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   error: { fontFamily: FONTS.sfPro, fontSize: 12, color: '#484040' },
   content: { paddingHorizontal: 24, paddingTop: TOP, paddingBottom: 120 }, // room for the navbar
-  title: { fontFamily: FONTS.robotoBold, fontSize: 24, lineHeight: 28, color: '#021E79', marginTop: 24 },
+  // Screen/header title: same font as ServiceProviderEditProfile.js headerTitle
+  // (system font, 26 / bold / #1B2A8C). No fontFamily so fontWeight '700' applies on Android.
+  title: { fontSize: 26, fontWeight: '700', color: '#1B2A8C', marginTop: 24 },
 
   header: { flexDirection: 'row', alignItems: 'center', marginTop: 22 },
   avatar: { width: 71, height: 71, borderRadius: 36, backgroundColor: '#D9D9D9' },
