@@ -10,7 +10,24 @@ import {
 } from '../utils/providerTabBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
 
-const NAVY = '#18315B';
+// Local design values (self-contained on purpose: no shared file).
+const COLORS = {
+    bg: '#F5F7FB',
+    danger: '#D32F2F',
+    muted: '#5B6475',
+    navy: '#0A1F7A',
+    surface: '#FFFFFF',
+};
+const SHADOW_FLOAT = {
+    shadowColor: '#0A1F7A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 10,
+};
+
+const NAVY = COLORS.navy;
+
 
 const REQUEST_ICON_SIZE = { width: 24, height: 23 };
 
@@ -23,6 +40,7 @@ const TAB_ITEMS = [
 ];
 
 const ACTIVE_TAB_BY_ROUTE = {
+    ServiceProviderNotifications: 'ServiceProviderDashboard', // full Notifications screen opened from the bell; Home stays highlighted
     ServiceProviderDashboard: 'ServiceProviderDashboard',
     IncomingServiceRequest: 'IncomingServiceRequest',
     ViewServiceRequest: 'IncomingServiceRequest', // opened from Requests
@@ -106,7 +124,7 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
                         >
                             <View style={styles.iconSlot}>
                                 <View style={[styles.iconWrap, isActive && styles.iconWrapActive]}>
-                                    <Image source={tab.inactiveIcon} style={[styles.icon, tab.iconStyle, isActive && styles.iconActive]} />
+                                    <Image source={tab.inactiveIcon} style={[styles.icon, tab.iconStyle, isActive ? styles.iconActive : styles.iconInactive]} />
                                 </View>
                                 {badgeCount > 0 && (
                                     <View style={styles.badge}>
@@ -114,7 +132,7 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
                                     </View>
                                 )}
                             </View>
-                            <Text style={styles.label}>{tab.label}</Text>
+                            <Text style={[styles.label, isActive && styles.labelActive]}>{tab.label}</Text>
                         </TouchableOpacity>
                     );
                 })}
@@ -124,36 +142,34 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
 };
 
 const styles = StyleSheet.create({
+    // Floating bar, same as the improved design: 72px tall, 28px radius, soft shadow.
     wrapper: {
         paddingHorizontal: 16,
         paddingTop: 4,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.bg,
     },
     bar: {
         flexDirection: 'row',
         alignItems: 'center',
-        minHeight: 77,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 20,
-        borderTopWidth: 1,
-        borderTopColor: '#CCCCCC',
-        paddingHorizontal: 6,
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-        elevation: 8,
+        minHeight: 72,
+        backgroundColor: COLORS.surface,
+        borderRadius: 28,
+        paddingHorizontal: 8,
+        ...SHADOW_FLOAT,
     },
     tabItem: {
         flex: 1,
+        minWidth: 60,
+        minHeight: 56,
         alignItems: 'center',
         justifyContent: 'center',
     },
+    // Active tab = navy pill (46 x 30) behind a white icon.
     iconWrap: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        overflow: 'hidden', // clips the fill to a true circle
+        width: 46,
+        height: 30,
+        borderRadius: 15,
+        overflow: 'hidden', // clips the fill to the pill
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -161,29 +177,32 @@ const styles = StyleSheet.create({
         backgroundColor: NAVY,
     },
     icon: {
-        width: 20,
-        height: 20,
+        width: 22,
+        height: 22,
         resizeMode: 'contain',
     },
-    // Active = the same glyph tinted white on the navy circle (instead of a separate *_white.png,
-    // which can carry its own square background and show up as a square behind the circle).
+    // The same glyph is tinted: white on the navy pill, muted grey when inactive
+    // (instead of a separate *_white.png, which can carry its own square background).
     iconActive: {
         tintColor: '#FFFFFF',
     },
-    // Red unread badge, sits on the top-right of the icon circle (outside the clipped circle).
+    iconInactive: {
+        tintColor: COLORS.muted,
+    },
+    // Red unread badge, sits on the top-right of the icon pill (outside the clipped pill).
     iconSlot: {
-        width: 32,
-        height: 32,
+        width: 46,
+        height: 30,
     },
     badge: {
         position: 'absolute',
         top: -6,
-        right: -9,
+        right: -4,
         minWidth: 18,
         height: 18,
         borderRadius: 9,
         paddingHorizontal: 4,
-        backgroundColor: '#C62828',
+        backgroundColor: COLORS.danger,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1.5,
@@ -199,9 +218,13 @@ const styles = StyleSheet.create({
     label: {
         fontFamily: 'Poppins-Regular', // Figma font; assets/fonts/Poppins-Regular.ttf (falls back to the system font if missing)
         fontSize: 12,
-        lineHeight: 18,
+        lineHeight: 16,
+        color: COLORS.muted,
+        marginTop: 3,
+    },
+    labelActive: {
         color: NAVY,
-        marginTop: 2,
+        fontWeight: '700',
     },
 });
 

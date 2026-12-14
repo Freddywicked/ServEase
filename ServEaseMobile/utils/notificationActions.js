@@ -11,7 +11,7 @@ const PROVIDER_ROUTES = new Set([
   'ServiceProviderDashboard', 'IncomingServiceRequest', 'Jobs', 'JobUpdateStatus',
   'JobAdditionalParts', 'ViewServiceRequest', 'MessageServiceProvider',
   'ConversationServiceProvider', 'Earnings', 'ServiceProviderProfile',
-  'ServiceProviderEditProfile',
+  'ServiceProviderEditProfile', 'ServiceProviderNotifications',
 ]);
 
 const buildRoute = (type, requestId, isProvider) => {

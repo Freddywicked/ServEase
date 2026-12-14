@@ -9,7 +9,6 @@ import { ROUTES } from '../navigation/routes';
 import { getCategories, getProviderDashboard } from '../api/servicerequest_api';
 import { getProviderEarnings } from '../api/providerWork_api';
 import { formatPeso } from '../utils/provider_formatters';
-import NotificationsModal from '../components/NotificationsModal';
 import NotificationBell from '../components/NotificationBell';
 import useNotificationBadge from '../hooks/useNotificationBadge';
 import { DashboardSection, DashboardEmpty } from '../components/DashboardSection';
@@ -142,7 +141,6 @@ const ServiceProviderDashboard = ({ navigation }) => {
     const [selectedTime, setSelectedTime] = useState(null);
     const [savingDate, setSavingDate] = useState(false);
 
-    const [notificationsVisible, setNotificationsVisible] = useState(false);
     const [earningsSummary, setEarningsSummary] = useState(null);
 
     const categoryNames = categoryOptions
@@ -290,9 +288,11 @@ const ServiceProviderDashboard = ({ navigation }) => {
         }
     };
 
+    // Opens the full Notifications screen (replaces the small dropdown).
+    // newCount lets that screen highlight the notifications that were new when the bell was tapped.
     const handleNotificationsPress = () => {
-        if (!notificationsVisible) markNotificationsSeen();
-        setNotificationsVisible((visible) => !visible);
+        markNotificationsSeen();
+        navigation.navigate('ServiceProviderNotifications', { audience: 'provider', newCount: notificationCount });
     };
 
     const handleActiveRepairPress = () => {
@@ -624,12 +624,6 @@ const ServiceProviderDashboard = ({ navigation }) => {
                     </View>
                 </View>
             </Modal>
-
-            <NotificationsModal
-                visible={notificationsVisible}
-                onClose={() => setNotificationsVisible(false)}
-                audience="provider"
-            />
         </SafeAreaView>
     );
 };

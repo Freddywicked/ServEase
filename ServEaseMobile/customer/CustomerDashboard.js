@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,7 +8,6 @@ import { ROUTES } from '../navigation/routes';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { getActiveRepair, getMyServiceRequests } from '../api/servicerequest_api';
 import { formatTimeAgo, formatAiSuggestion } from '../utils/formatters';
-import NotificationsModal from '../components/NotificationsModal';
 import NotificationBell from '../components/NotificationBell';
 import useNotificationBadge from '../hooks/useNotificationBadge';
 import useApplicationNoticeVisibility from '../hooks/useApplicationNoticeVisibility';
@@ -91,8 +90,6 @@ const CustomerDashboard = ({ navigation }) => {
     const [recentHistory, setRecentHistory] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [notificationsVisible, setNotificationsVisible] = useState(false);
-    const scrollRef = useRef(null);
 
     const loadDashboardData = useCallback(async () => {
         setLoadFailed(false);
@@ -153,12 +150,11 @@ const CustomerDashboard = ({ navigation }) => {
         navigation.navigate(ROUTES.CREATE_SERVICE_REQUEST);
     };
 
+    // Opens the full Notifications screen (replaces the small dropdown).
+    // newCount lets that screen highlight the notifications that were new when the bell was tapped.
     const handleNotificationsPress = () => {
-        if (!notificationsVisible) {
-            scrollRef.current?.scrollTo({ y: 0, animated: false });
-            markNotificationsSeen();
-        }
-        setNotificationsVisible((visible) => !visible);
+        markNotificationsSeen();
+        navigation.navigate('CustomerNotifications', { audience: 'customer', newCount: notificationCount });
     };
 
     const goToTrack = () => navigation.navigate(ROUTES.TRACK);
@@ -181,7 +177,7 @@ const CustomerDashboard = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
+            <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.headerRow}>
                     <View style={styles.headerTextWrap}>
                         <Text style={styles.welcomeText} numberOfLines={1} adjustsFontSizeToFit>
@@ -266,7 +262,6 @@ const CustomerDashboard = ({ navigation }) => {
                 </DashboardSection>
             </ScrollView>
 
-            <NotificationsModal visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} audience="customer" />
         </SafeAreaView>
     );
 };

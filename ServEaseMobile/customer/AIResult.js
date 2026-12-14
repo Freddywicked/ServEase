@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Image, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
@@ -8,9 +8,28 @@ import ExitRequestModal, { useExitServiceRequest } from '../components/ExitReque
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { createServiceRequest } from '../api/servicerequest_api';
 import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
-
+import CloseIcon from '../assets/icon_close.svg';
 
 const CURRENT_STEP = 2;
+
+// Colors are defined locally so this screen stays self-contained.
+const COLORS = {
+    background: '#F5F7FB',
+    card: '#FFFFFF',
+    cardBorder: '#E6EAF2',
+    border: '#E3E8F2',
+    divider: '#EEF1F6',
+    inputBorder: '#C9D1E0',
+    text: '#0B1B4D',
+    navy: '#0A1F7A',
+    muted: '#5B6475',
+    blue: '#0057B8',
+    blueTint: '#EAF1FB',
+    amberBg: '#FFF1D6',
+    amberText: '#8A5300',
+    warning: '#8A5300',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
 
 const AIResult = ({ navigation }) => {
     const diagnosis = useServiceRequestDraftStore((state) => state.aiDiagnosis);
@@ -76,36 +95,39 @@ const AIResult = ({ navigation }) => {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.headerRow}>
-                    <Text style={styles.headerTitle}>Creating Service Request</Text>
-                    <TouchableOpacity onPress={handleClose} style={styles.closeButton} disabled={isBusy}>
-                        <Image source={require('../assets/icon_close.png')} style={styles.closeIcon} />
+                    <Text style={styles.headerTitle} accessibilityRole="header">New Service Request</Text>
+                    <TouchableOpacity
+                        onPress={handleClose}
+                        style={styles.closeButton}
+                        disabled={isBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <CloseIcon width={22} height={22} color={COLORS.navy} />
                     </TouchableOpacity>
                 </View>
 
                 <ProgressBar currentStep={CURRENT_STEP} />
 
-                <Text style={styles.questionTitle}>
-                    To enhance your service request details, we offer AI Diagnosis.
+                <Text style={styles.resultTitle}>Here's what we found</Text>
+                <Text style={styles.resultSubtitle}>
+                    This is a suggestion. You will always choose your own service provider if you'd rather not use it.
                 </Text>
-                <Text style={styles.questionSubtitle}>Let AI analyze your problem before booking.</Text>
 
-                <View>
-                    <Text style={styles.resultTitle}>Here's what we found</Text>
-                    <Text style={styles.resultSubtitle}>
-                        This is a suggestion — you'll always choose your own service provider if you'd rather not use it.
+                <View style={styles.resultCard}>
+                    <View style={styles.causeChip}>
+                        <Text style={styles.causeChipText}>Probable cause</Text>
+                    </View>
+                    <Text style={styles.probableCauseText}>{diagnosis.probableCause}</Text>
+                    <Text style={styles.confidenceText}>
+                        {diagnosis.confidence}% AI Confidence based on similar reported cases
                     </Text>
-
-                    <View style={styles.resultCard}>
-                        <Text style={styles.cardLabel}>Probable Cause</Text>
-                        <Text style={styles.probableCauseText}>{diagnosis.probableCause}</Text>
-                        <Text style={styles.confidenceText}>
-                            {diagnosis.confidence}% AI Confidence based on similar reported cases
+                    {diagnosis.lowConfidence ? (
+                        <Text style={styles.lowConfidenceNote}>
+                            Low confidence — add more detail or a clearer photo for a sharper diagnosis.
                         </Text>
-                        {diagnosis.lowConfidence ? (
-                            <Text style={styles.lowConfidenceNote}>
-                                Low confidence — add more detail or a clearer photo for a sharper diagnosis.
-                            </Text>
-                        ) : null}
+                    ) : null}
+                    {(diagnosis.tags || []).length > 0 ? (
                         <View style={styles.tagRow}>
                             {(diagnosis.tags || []).map((tag) => (
                                 <View key={tag} style={styles.tagPill}>
@@ -113,49 +135,61 @@ const AIResult = ({ navigation }) => {
                                 </View>
                             ))}
                         </View>
-                    </View>
+                    ) : null}
+                </View>
 
-                    <Text style={styles.sectionLabel}>Troubleshooting Suggestions</Text>
-                    {(diagnosis.troubleshootingSteps || []).map((step) => (
-                        <View key={step.title} style={styles.stepCard}>
+                <Text style={styles.sectionTitle}>Troubleshooting suggestions</Text>
+                {(diagnosis.troubleshootingSteps || []).map((step, index) => (
+                    <View key={step.title} style={styles.stepCard}>
+                        <View style={styles.stepNumber}>
+                            <Text style={styles.stepNumberText}>{index + 1}</Text>
+                        </View>
+                        <View style={styles.stepTextWrap}>
                             <Text style={styles.stepTitle}>{step.title}</Text>
                             <Text style={styles.stepDescription}>{step.description}</Text>
                         </View>
-                    ))}
-
-                    <Text style={styles.sectionLabel}>Is the problem solved?</Text>
-                    <View style={styles.actionRow}>
-                        <TouchableOpacity style={styles.actionButtonHalf} onPress={handleProblemSolved} disabled={isBusy}>
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
-                                {isSaving ? (
-                                    <ActivityIndicator color="#FFFFFF" />
-                                ) : (
-                                    <Text style={styles.actionButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                                        Yes, solved
-                                    </Text>
-                                )}
-                            </LinearGradient>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.actionButtonHalf}
-                            onPress={handleSubmitOrFindProvider}
-                            disabled={isBusy}
-                            accessibilityRole="button"
-                            accessibilityLabel={providerActionLabel}
-                        >
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.actionButton}>
-                                {isSubmitting ? (
-                                    <ActivityIndicator color="#FFFFFF" />
-                                ) : (
-                                    <Text style={styles.actionButtonText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
-                                        {providerActionLabel}
-                                    </Text>
-                                )}
-                            </LinearGradient>
-                        </TouchableOpacity>
                     </View>
-                </View>
+                ))}
             </ScrollView>
+
+            <View style={styles.footer}>
+                <Text style={styles.footerTitle}>Is the problem solved?</Text>
+                <View style={styles.actionRow}>
+                    <TouchableOpacity
+                        style={styles.actionHalf}
+                        onPress={handleProblemSolved}
+                        disabled={isBusy}
+                        accessibilityRole="button"
+                    >
+                        <View style={styles.outlineButton}>
+                            {isSaving ? (
+                                <ActivityIndicator color={COLORS.navy} />
+                            ) : (
+                                <Text style={styles.outlineButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                                    Yes, solved
+                                </Text>
+                            )}
+                        </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.actionHalf}
+                        onPress={handleSubmitOrFindProvider}
+                        disabled={isBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel={providerActionLabel}
+                    >
+                        <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.gradientButton}>
+                            {isSubmitting ? (
+                                <ActivityIndicator color="#FFFFFF" />
+                            ) : (
+                                <Text style={styles.gradientButtonText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+                                    {providerActionLabel}
+                                </Text>
+                            )}
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </View>
+            </View>
             <ExitRequestModal visible={isExitModalVisible} onYes={continueRequest} onNo={cancelRequest} />
         </SafeAreaView>
     );
@@ -164,106 +198,100 @@ const AIResult = ({ navigation }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.background,
     },
     scrollContent: {
-        paddingHorizontal: 18,
-        paddingTop: 18,
+        paddingHorizontal: 20,
+        paddingTop: 20,
         paddingBottom: 24,
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 27,
+        marginBottom: 14,
     },
     headerTitle: {
-        fontSize: 20,
+        fontSize: 22,
         fontWeight: '700',
-        lineHeight: 23,
-        color: '#021E79',
+        color: COLORS.navy,
+        letterSpacing: -0.2,
     },
     closeButton: {
-        width: 25,
-        height: 25,
-        backgroundColor: '#FFFFFF',
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#414141',
-        borderRadius: 5,
+        borderColor: COLORS.border,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    closeIcon: {
-        width: 11,
-        height: 11,
-        resizeMode: 'contain',
-    },
-    questionTitle: {
-        fontSize: 16,
-        fontWeight: '600',
-        lineHeight: 19,
-        color: '#292727',
-        marginRight: 10,
-        marginBottom: 11,
-    },
-    questionSubtitle: {
-        fontSize: 14,
-        lineHeight: 16,
-        color: '#414141',
-        marginLeft: 2,
-        marginBottom: 24,
-    },
     resultTitle: {
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: '700',
-        color: '#111111',
+        color: COLORS.navy,
+        marginTop: 18,
         marginBottom: 6,
     },
     resultSubtitle: {
-        fontSize: 12,
-        color: '#666666',
-        lineHeight: 17,
-        marginBottom: 16,
+        fontSize: 14,
+        color: COLORS.muted,
+        lineHeight: 20,
+        marginBottom: 14,
     },
     resultCard: {
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 12,
+        borderColor: COLORS.cardBorder,
+        borderRadius: 20,
         padding: 16,
-        marginBottom: 20,
+        marginBottom: 8,
+        shadowColor: COLORS.navy,
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 1,
     },
-    cardLabel: {
-        fontSize: 11,
+    causeChip: {
+        alignSelf: 'flex-start',
+        backgroundColor: COLORS.amberBg,
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    causeChipText: {
+        fontSize: 12,
         fontWeight: '600',
-        color: '#888888',
-        letterSpacing: 0.5,
-        marginBottom: 4,
+        color: COLORS.amberText,
     },
     probableCauseText: {
-        fontSize: 16,
+        fontSize: 19,
         fontWeight: '700',
-        color: '#111111',
-        marginBottom: 12,
+        color: COLORS.text,
+        marginTop: 10,
+        marginBottom: 10,
     },
     confidenceText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#333333',
-        marginBottom: 12,
+        fontSize: 13,
+        fontWeight: '600',
+        color: COLORS.muted,
+        lineHeight: 18,
     },
     lowConfidenceNote: {
-        fontSize: 11,
-        color: '#B26A00',
-        marginBottom: 12,
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.warning,
+        marginTop: 8,
     },
     tagRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
+        marginTop: 14,
     },
     tagPill: {
-        borderWidth: 1,
-        borderColor: '#DDDDDD',
-        borderRadius: 16,
+        backgroundColor: COLORS.blueTint,
+        borderRadius: 999,
         paddingHorizontal: 12,
         paddingVertical: 6,
         marginRight: 8,
@@ -271,50 +299,101 @@ const styles = StyleSheet.create({
     },
     tagText: {
         fontSize: 12,
-        color: '#333333',
+        fontWeight: '600',
+        color: '#1A4FA3',
     },
-    sectionLabel: {
-        fontSize: 14,
+    sectionTitle: {
+        fontSize: 17,
         fontWeight: '700',
-        color: '#111111',
-        marginBottom: 10,
-        marginTop: 4,
+        color: COLORS.navy,
+        marginTop: 18,
+        marginBottom: 2,
     },
     stepCard: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        padding: 14,
-        marginBottom: 10,
+        borderColor: COLORS.cardBorder,
+        borderRadius: 20,
+        padding: 16,
+        marginTop: 10,
+    },
+    stepNumber: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: COLORS.blueTint,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    stepNumberText: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: COLORS.blue,
+    },
+    stepTextWrap: {
+        flex: 1,
     },
     stepTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#111111',
-        marginBottom: 4,
+        fontSize: 15,
+        fontWeight: '600',
+        color: COLORS.text,
     },
     stepDescription: {
-        fontSize: 12,
-        color: '#666666',
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.muted,
+        marginTop: 2,
+    },
+    footer: {
+        backgroundColor: COLORS.card,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.cardBorder,
+        paddingHorizontal: 20,
+        paddingTop: 14,
+        paddingBottom: 24,
+    },
+    footerTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: COLORS.text,
+        marginBottom: 10,
     },
     actionRow: {
         flexDirection: 'row',
-        marginTop: 4,
     },
-    actionButtonHalf: {
+    actionHalf: {
         flex: 1,
-        marginHorizontal: 4,
+        marginHorizontal: 5,
     },
-    actionButton: {
-        // Fixed height + single-line text: both buttons are always the same size.
-        height: 48,
-        borderRadius: 12,
-        paddingHorizontal: 6,
+    // Fixed height: both buttons are always the same size, and the longer label wraps to two lines.
+    outlineButton: {
+        height: 54,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: COLORS.inputBorder,
+        backgroundColor: COLORS.card,
+        paddingHorizontal: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    actionButtonText: {
-        fontSize: 12,
+    outlineButtonText: {
+        fontSize: 14,
+        color: COLORS.navy,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    gradientButton: {
+        height: 54,
+        borderRadius: 16,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    gradientButtonText: {
+        fontSize: 14,
         color: '#FFFFFF',
         fontWeight: '700',
         textAlign: 'center',

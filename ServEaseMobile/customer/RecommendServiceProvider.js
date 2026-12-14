@@ -8,6 +8,36 @@ import ProgressBar from '../components/ProgressBar';
 import ExitRequestModal, { useExitServiceRequest } from '../components/ExitRequestModal';
 import RadiusSlider, { DEFAULT_CUSTOMER_RADIUS_KM } from '../components/RadiusSlider';
 import { getRecommendedProviders, createServiceRequest } from '../api/servicerequest_api';
+import CloseIcon from '../assets/icon_close.svg';
+import CheckIcon from '../assets/icon_check.svg';
+import CheckCircleIcon from '../assets/icon_check_circle.svg';
+import StarIcon from '../assets/icon_star.svg';
+import PinIcon from '../assets/icon_pin.svg';
+import ClockIcon from '../assets/icon_clock.svg';
+import SearchIcon from '../assets/icon_search.svg';
+import ChevronRightIcon from '../assets/icon_chevron_right.svg';
+import ChevronLeftIcon from '../assets/icon_chevron_left.svg';
+
+// Colors are defined locally so this screen stays self-contained.
+const COLORS = {
+    background: '#F5F7FB',
+    card: '#FFFFFF',
+    cardBorder: '#E6EAF2',
+    border: '#E3E8F2',
+    inputBorder: '#CBD3E3',
+    text: '#0B1B4D',
+    body: '#3B4557',
+    navy: '#0A1F7A',
+    navyDark: '#0A1F7A',
+    muted: '#5B6475',
+    label: '#4A5368',
+    blue: '#0057B8',
+    blueTint: '#EAF1FB',
+    teal: '#00A99D',
+    star: '#B7791F',
+    disabledText: '#B5BCCB',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
 
 const CURRENT_STEP = 3;
 
@@ -371,6 +401,14 @@ const RecommendServiceProvider = ({ navigation }) => {
         }
     };
 
+    const getInitials = (name) =>
+        String(name || '')
+            .split(' ')
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0].toUpperCase())
+            .join('');
+
     const renderProviderCard = (provider) => {
         const isSelected = provider.id === selectedProviderId;
         const specialties = Array.isArray(provider.specialties) ? provider.specialties.join(', ') : provider.specialties;
@@ -380,12 +418,34 @@ const RecommendServiceProvider = ({ navigation }) => {
                 style={[styles.providerCard, isSelected && styles.providerCardSelected]}
                 onPress={() => handleSelectProvider(provider.id)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`${provider.name}, ${provider.specialty || ''}`}
             >
+                {isSelected ? (
+                    <LinearGradient
+                        colors={GRADIENT}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.selectedCheck}
+                    >
+                        <CheckIcon width={15} height={15} color="#FFFFFF" />
+                    </LinearGradient>
+                ) : null}
+
                 <View style={styles.providerHeaderRow}>
-                    <Image
-                        source={provider.photoUrl ? { uri: provider.photoUrl } : require('../assets/icon_profile_photo.png')}
-                        style={styles.providerPhoto}
-                    />
+                    {provider.photoUrl ? (
+                        <Image source={{ uri: provider.photoUrl }} style={styles.providerPhoto} />
+                    ) : (
+                        <LinearGradient
+                            colors={GRADIENT}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                            style={styles.providerPhoto}
+                        >
+                            <Text style={styles.providerInitials}>{getInitials(provider.name)}</Text>
+                        </LinearGradient>
+                    )}
                     <View style={styles.providerNameWrap}>
                         <Text style={styles.providerName}>{provider.name}</Text>
                         <Text style={styles.providerSpecialty}>{provider.specialty}</Text>
@@ -395,10 +455,7 @@ const RecommendServiceProvider = ({ navigation }) => {
                 <View style={styles.badgeRow}>
                     {provider.verified && (
                         <View style={styles.verifiedBadge}>
-                            <View style={styles.verifiedIconWrap}>
-                                <Image source={require('../assets/icon_ellipse.png')} style={styles.verifiedEllipse} />
-                                <Image source={require('../assets/icon_check.png')} style={styles.verifiedCheck} />
-                            </View>
+                            <CheckCircleIcon width={14} height={14} color={COLORS.blue} />
                             <Text style={styles.verifiedText}>Verified</Text>
                         </View>
                     )}
@@ -410,13 +467,13 @@ const RecommendServiceProvider = ({ navigation }) => {
                 </View>
 
                 <View style={styles.ratingRow}>
-                    <Image source={require('../assets/icon_star.png')} style={styles.starIcon} />
+                    <StarIcon width={16} height={16} color={COLORS.star} />
                     <Text style={styles.ratingText}>
                         {provider.rating !== null && provider.rating !== undefined ? Number(provider.rating).toFixed(1) : 'New'}
                     </Text>
-                    <Text style={styles.ratingDetail}>{provider.reviewCount ?? 0} reviews</Text>
+                    <Text style={styles.ratingDetail}>· {provider.reviewCount ?? 0} reviews</Text>
                     {provider.experienceYears !== null && provider.experienceYears !== undefined && (
-                        <Text style={styles.ratingDetail}>{provider.experienceYears} years experience</Text>
+                        <Text style={styles.ratingDetail}>· {provider.experienceYears} years experience</Text>
                     )}
                 </View>
 
@@ -427,16 +484,16 @@ const RecommendServiceProvider = ({ navigation }) => {
                     </Text>
                 )}
                 {!!formatLocation(provider) && (
-                    <Text style={styles.detailLine}>
-                        <Text style={styles.detailLabel}>Location: </Text>
-                        {formatLocation(provider)}
-                    </Text>
+                    <View style={styles.detailRow}>
+                        <PinIcon width={15} height={15} color={COLORS.muted} style={styles.detailIcon} />
+                        <Text style={styles.detailText}>{formatLocation(provider)}</Text>
+                    </View>
                 )}
                 {!!provider.availabilitySchedule && (
-                    <Text style={styles.detailLine}>
-                        <Text style={styles.detailLabel}>Available: </Text>
-                        {provider.availabilitySchedule}
-                    </Text>
+                    <View style={styles.detailRow}>
+                        <ClockIcon width={15} height={15} color={COLORS.muted} style={styles.detailIcon} />
+                        <Text style={styles.detailText}>{provider.availabilitySchedule}</Text>
+                    </View>
                 )}
             </TouchableOpacity>
         );
@@ -459,7 +516,7 @@ const RecommendServiceProvider = ({ navigation }) => {
             return (
                 <View style={styles.reloadingSection}>
                     <Text style={styles.reloadingText}>{loadError}</Text>
-                    <TouchableOpacity onPress={() => loadProviders()} style={styles.findAnotherWrap}>
+                    <TouchableOpacity onPress={() => loadProviders()} style={styles.findAnotherWrap} accessibilityRole="button">
                         <Text style={styles.findAnotherText}>Try again</Text>
                     </TouchableOpacity>
                 </View>
@@ -470,16 +527,22 @@ const RecommendServiceProvider = ({ navigation }) => {
             return (
                 <>
                     <View style={styles.emptySection}>
+                        <View style={styles.emptyIconWrap}>
+                            <SearchIcon width={34} height={34} color={COLORS.muted} />
+                        </View>
                         <Text style={styles.emptyText}>There are no available service providers at this time.</Text>
-                        <TouchableOpacity onPress={handleOpenAppointmentPicker} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <TouchableOpacity
+                            onPress={handleOpenAppointmentPicker}
+                            style={styles.emptyLinkWrap}
+                            accessibilityRole="button"
+                        >
                             <Text style={styles.emptyLinkText}>Please choose another date and time.</Text>
                         </TouchableOpacity>
                     </View>
 
-                    {}
-                    <TouchableOpacity disabled>
+                    <TouchableOpacity disabled accessibilityRole="button" accessibilityState={{ disabled: true }}>
                         <LinearGradient
-                            colors={['#0255AF', '#04A5A5']}
+                            colors={GRADIENT}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                             style={[styles.requestButton, styles.requestButtonDisabled]}
@@ -488,7 +551,7 @@ const RecommendServiceProvider = ({ navigation }) => {
                         </LinearGradient>
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={handleFindAnother} style={styles.findAnotherWrap}>
+                    <TouchableOpacity onPress={handleFindAnother} style={styles.findAnotherWrap} accessibilityRole="button">
                         <Text style={styles.findAnotherText}>Find another Service Provider</Text>
                     </TouchableOpacity>
                 </>
@@ -501,12 +564,17 @@ const RecommendServiceProvider = ({ navigation }) => {
 
                 {!!notice && <Text style={styles.noticeText}>{notice}</Text>}
 
-                <TouchableOpacity onPress={handleRequestQuotation} disabled={isSubmitting || !selectedProviderId}>
+                <TouchableOpacity
+                    onPress={handleRequestQuotation}
+                    disabled={isSubmitting || !selectedProviderId}
+                    accessibilityRole="button"
+                    style={styles.requestButtonWrap}
+                >
                     <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
+                        colors={GRADIENT}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
-                        style={styles.requestButton}
+                        style={[styles.requestButton, !selectedProviderId && !isSubmitting && styles.requestButtonDisabled]}
                     >
                         {isSubmitting ? (
                             <ActivityIndicator color="#FFFFFF" />
@@ -516,7 +584,12 @@ const RecommendServiceProvider = ({ navigation }) => {
                     </LinearGradient>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={handleFindAnother} disabled={isSubmitting} style={styles.findAnotherWrap}>
+                <TouchableOpacity
+                    onPress={handleFindAnother}
+                    disabled={isSubmitting}
+                    style={styles.findAnotherWrap}
+                    accessibilityRole="button"
+                >
                     <Text style={styles.findAnotherText}>Find another Service Provider</Text>
                 </TouchableOpacity>
             </>
@@ -527,22 +600,26 @@ const RecommendServiceProvider = ({ navigation }) => {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.headerRow}>
-                    <Text style={styles.headerTitle}>Creating Service Request</Text>
-                    <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-                        <Image source={require('../assets/icon_close.png')} style={styles.closeIcon} />
+                    <Text style={styles.headerTitle} accessibilityRole="header">New Service Request</Text>
+                    <TouchableOpacity
+                        onPress={handleClose}
+                        style={styles.closeButton}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <CloseIcon width={22} height={22} color={COLORS.navy} />
                     </TouchableOpacity>
                 </View>
 
                 <ProgressBar currentStep={CURRENT_STEP} />
 
-                <Text style={styles.questionTitle}>Recommended Service Providers</Text>
+                <Text style={styles.questionTitle}>Recommended service providers</Text>
                 <Text style={styles.questionSubtitle}>
                     Matched by specialization, customer satisfaction sentiments, ratings and distance from you.
                 </Text>
 
                 {renderBody()}
 
-                {}
                 <View style={styles.radiusSection} pointerEvents={isSubmitting ? 'none' : 'auto'}>
                     <RadiusSlider label="Search radius" value={searchRadiusKm} onChange={handleRadiusChange} />
                     <Text style={styles.radiusHint}>
@@ -559,67 +636,81 @@ const RecommendServiceProvider = ({ navigation }) => {
             <Modal
                 visible={isAppointmentModalVisible}
                 transparent
-                animationType="fade"
+                animationType="slide"
                 onRequestClose={handleCloseAppointmentPicker}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCard}>
-                        <TouchableOpacity onPress={handleCloseAppointmentPicker} style={styles.modalCloseButton}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
-                        </TouchableOpacity>
+                        <View style={styles.sheetHandle} />
+                        <View style={styles.sheetHeaderRow}>
+                            <Text style={styles.modalTitle}>Preferred appointment</Text>
+                            <TouchableOpacity
+                                onPress={handleCloseAppointmentPicker}
+                                style={styles.closeButton}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close"
+                            >
+                                <CloseIcon width={22} height={22} color={COLORS.navy} />
+                            </TouchableOpacity>
+                        </View>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
-                            <Text style={styles.modalTitle}>Preferred Appointment</Text>
-
-                            <Text style={styles.modalSectionLabel}>Select Date</Text>
-                            <View style={styles.calendarCard}>
-                                <View style={styles.calendarHeaderRow}>
-                                    <TouchableOpacity onPress={handlePrevAppointmentMonth} style={styles.calendarArrowButton}>
-                                        <Text style={styles.calendarArrow}>‹</Text>
-                                    </TouchableOpacity>
-                                    <Text style={styles.calendarMonthYear}>
-                                        {MONTH_NAMES[viewedAppointmentMonth].slice(0, 3)} {viewedAppointmentYear}
-                                    </Text>
-                                    <TouchableOpacity onPress={handleNextAppointmentMonth} style={styles.calendarArrowButton}>
-                                        <Text style={styles.calendarArrow}>›</Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                <View style={styles.weekdayRow}>
-                                    {WEEKDAY_LABELS.map((label) => (
-                                        <Text key={label} style={styles.weekdayLabel}>{label}</Text>
-                                    ))}
-                                </View>
-
-                                <View style={styles.daysGrid}>
-                                    {appointmentCalendarDays.map((day, index) => {
-                                        const isSelected = day !== null && day === draftAppointmentDay;
-                                        const isDisabled = day === null || isPastDay(day);
-                                        return (
-                                            <TouchableOpacity
-                                                key={`${index}-${day}`}
-                                                disabled={isDisabled}
-                                                style={[styles.dayCell, isSelected && styles.dayCellSelected]}
-                                                onPress={() => handleSelectAppointmentDay(day)}
-                                            >
-                                                {day !== null && (
-                                                    <Text
-                                                        style={[
-                                                            styles.dayCellText,
-                                                            isSelected && styles.dayCellTextSelected,
-                                                            isDisabled && styles.dayCellTextDisabled,
-                                                        ]}
-                                                    >
-                                                        {day}
-                                                    </Text>
-                                                )}
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
+                            <View style={styles.calendarHeaderRow}>
+                                <TouchableOpacity
+                                    onPress={handlePrevAppointmentMonth}
+                                    style={styles.closeButton}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Previous month"
+                                >
+                                    <ChevronLeftIcon width={20} height={20} color={COLORS.navy} />
+                                </TouchableOpacity>
+                                <Text style={styles.calendarMonthYear}>
+                                    {MONTH_NAMES[viewedAppointmentMonth]} {viewedAppointmentYear}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={handleNextAppointmentMonth}
+                                    style={styles.closeButton}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Next month"
+                                >
+                                    <ChevronRightIcon width={20} height={20} color={COLORS.navy} />
+                                </TouchableOpacity>
                             </View>
 
-                            <Text style={styles.modalSectionLabel}>Select Time</Text>
+                            <View style={styles.weekdayRow}>
+                                {WEEKDAY_LABELS.map((label) => (
+                                    <Text key={label} style={styles.weekdayLabel}>{label}</Text>
+                                ))}
+                            </View>
+
+                            <View style={styles.daysGrid}>
+                                {appointmentCalendarDays.map((day, index) => {
+                                    const isSelected = day !== null && day === draftAppointmentDay;
+                                    const isDisabled = day === null || isPastDay(day);
+                                    return (
+                                        <TouchableOpacity
+                                            key={`${index}-${day}`}
+                                            disabled={isDisabled}
+                                            style={[styles.dayCell, isSelected && styles.dayCellSelected]}
+                                            onPress={() => handleSelectAppointmentDay(day)}
+                                        >
+                                            {day !== null && (
+                                                <Text
+                                                    style={[
+                                                        styles.dayCellText,
+                                                        isSelected && styles.dayCellTextSelected,
+                                                        isDisabled && styles.dayCellTextDisabled,
+                                                    ]}
+                                                >
+                                                    {day}
+                                                </Text>
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <Text style={styles.modalSectionLabel}>Select time</Text>
                             <View style={styles.timeSlotRow}>
                                 {APPOINTMENT_TIME_SLOTS.map((slot) => {
                                     const isSelected = slot.value === draftAppointmentTime;
@@ -632,7 +723,7 @@ const RecommendServiceProvider = ({ navigation }) => {
                                         >
                                             {isSelected ? (
                                                 <LinearGradient
-                                                    colors={['#0255AF', '#04A5A5']}
+                                                    colors={GRADIENT}
                                                     start={{ x: 0, y: 0 }}
                                                     end={{ x: 1, y: 0 }}
                                                     style={styles.timeSlotPill}
@@ -653,9 +744,10 @@ const RecommendServiceProvider = ({ navigation }) => {
                                 onPress={handleConfirmAppointment}
                                 disabled={draftAppointmentDay === null || draftAppointmentTime === null}
                                 style={styles.confirmButtonWrap}
+                                accessibilityRole="button"
                             >
                                 <LinearGradient
-                                    colors={['#0255AF', '#04A5A5']}
+                                    colors={GRADIENT}
                                     start={{ x: 0, y: 0 }}
                                     end={{ x: 1, y: 0 }}
                                     style={[
@@ -678,313 +770,363 @@ const RecommendServiceProvider = ({ navigation }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.background,
     },
     scrollContent: {
-        paddingHorizontal: 24,
-        paddingTop: 16,
-        paddingBottom: 24,
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 28,
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     headerTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#1B2A8C',
+        fontSize: 22,
+        fontWeight: '700',
+        color: COLORS.navy,
+        letterSpacing: -0.2,
     },
     closeButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 8,
-        padding: 6,
-    },
-    closeIcon: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
+        borderColor: COLORS.border,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     questionTitle: {
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: '700',
-        color: '#1B2A8C',
+        color: COLORS.navy,
+        marginTop: 18,
         marginBottom: 6,
     },
     questionSubtitle: {
-        fontSize: 13,
-        color: '#666666',
-        lineHeight: 18,
-        marginBottom: 20,
+        fontSize: 14,
+        color: COLORS.muted,
+        lineHeight: 20,
+        marginBottom: 18,
     },
     reloadingSection: {
         alignItems: 'center',
         paddingVertical: 40,
     },
     reloadingIcon: {
-        width: 40,
-        height: 40,
+        width: 48,
+        height: 48,
         resizeMode: 'contain',
-        marginBottom: 12,
+        marginBottom: 16,
     },
     reloadingText: {
-        fontSize: 13,
-        color: '#666666',
+        fontSize: 14,
+        color: COLORS.muted,
         textAlign: 'center',
     },
     emptySection: {
         alignItems: 'center',
-        paddingVertical: 40,
-        paddingHorizontal: 8,
+        paddingVertical: 28,
+    },
+    emptyIconWrap: {
+        width: 76,
+        height: 76,
+        borderRadius: 38,
+        backgroundColor: '#EEF1F6',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 16,
     },
     emptyText: {
-        fontSize: 13,
-        color: '#111111',
+        fontSize: 16,
+        fontWeight: '600',
+        color: COLORS.text,
         textAlign: 'center',
-        marginBottom: 2,
+        lineHeight: 22,
     },
-    radiusSection: {
-        marginTop: 28,
-        marginBottom: 8,
-    },
-    radiusHint: {
-        fontSize: 12,
-        color: '#666666',
-        marginTop: 6,
-    },
-    radiusStatus: {
-        fontSize: 12,
-        color: '#204C96',
-        marginTop: 6,
+    emptyLinkWrap: {
+        minHeight: 44,
+        justifyContent: 'center',
     },
     emptyLinkText: {
-        fontSize: 13,
-        color: '#111111',
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.blue,
         textAlign: 'center',
         textDecorationLine: 'underline',
     },
     providerCard: {
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 12,
+        borderColor: COLORS.cardBorder,
+        borderRadius: 20,
         padding: 16,
-        marginBottom: 14,
+        marginBottom: 12,
+        shadowColor: COLORS.navyDark,
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 1,
     },
     providerCardSelected: {
-        borderColor: '#04A5A5',
         borderWidth: 2,
+        borderColor: COLORS.teal,
+        padding: 15,
+        shadowColor: COLORS.teal,
+        shadowOpacity: 0.18,
+        shadowRadius: 14,
+        elevation: 4,
+    },
+    selectedCheck: {
+        position: 'absolute',
+        top: 14,
+        right: 14,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1,
     },
     providerHeaderRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 10,
+        paddingRight: 32,
     },
     providerPhoto: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        marginRight: 12,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    providerInitials: {
+        color: '#FFFFFF',
+        fontSize: 17,
+        fontWeight: '700',
     },
     providerNameWrap: {
         flex: 1,
+        marginLeft: 12,
     },
     providerName: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#111111',
+        fontSize: 17,
+        fontWeight: '600',
+        color: COLORS.text,
     },
     providerSpecialty: {
-        fontSize: 12,
-        color: '#666666',
+        fontSize: 13,
+        color: COLORS.muted,
         marginTop: 2,
     },
     badgeRow: {
         flexDirection: 'row',
-        marginBottom: 10,
+        flexWrap: 'wrap',
+        marginTop: 12,
+        marginBottom: 4,
     },
     verifiedBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#D9E8FB',
-        borderRadius: 14,
+        backgroundColor: '#E6EFFD',
+        borderRadius: 999,
         paddingHorizontal: 10,
         paddingVertical: 4,
-        marginRight: 8,
-    },
-    verifiedIconWrap: {
-        width: 16,
-        height: 16,
-        marginRight: 4,
-    },
-    verifiedEllipse: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
-        tintColor: '#0255AF',
-        position: 'absolute',
-    },
-    verifiedCheck: {
-        width: 9,
-        height: 9,
-        resizeMode: 'contain',
-        tintColor: '#FFFFFF',
-        position: 'absolute',
-        top: 3.5,
-        left: 3.5,
+        marginRight: 6,
+        marginBottom: 4,
     },
     verifiedText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#0255AF',
+        color: '#1A4FA3',
+        marginLeft: 4,
     },
     availableBadge: {
-        backgroundColor: '#86FF8A',
-        borderRadius: 14,
-        paddingHorizontal: 12,
+        backgroundColor: '#E3F6EA',
+        borderRadius: 999,
+        paddingHorizontal: 10,
         paddingVertical: 4,
+        marginRight: 6,
+        marginBottom: 4,
         justifyContent: 'center',
     },
     availableText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#0B4D0E',
+        color: '#176B3A',
     },
     ratingRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        marginBottom: 10,
-    },
-    starIcon: {
-        width: 14,
-        height: 14,
-        resizeMode: 'contain',
-        marginRight: 4,
+        marginTop: 4,
     },
     ratingText: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#111111',
-        marginRight: 10,
+        color: COLORS.text,
+        marginLeft: 6,
+        marginRight: 6,
     },
     ratingDetail: {
-        fontSize: 12,
-        color: '#666666',
-        marginRight: 10,
+        fontSize: 13,
+        color: COLORS.muted,
+        marginRight: 6,
     },
     detailLine: {
-        fontSize: 12,
-        color: '#333333',
-        marginBottom: 3,
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.body,
+        marginTop: 6,
     },
     detailLabel: {
         fontWeight: '700',
-        color: '#111111',
+        color: COLORS.text,
+    },
+    detailRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        marginTop: 6,
+    },
+    detailIcon: {
+        marginTop: 2,
+        marginRight: 8,
+    },
+    detailText: {
+        flex: 1,
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.body,
+    },
+    requestButtonWrap: {
+        marginTop: 4,
     },
     requestButton: {
-        borderRadius: 12,
-        paddingVertical: 16,
+        height: 54,
+        borderRadius: 16,
         alignItems: 'center',
-        marginTop: 6,
-        marginBottom: 16,
+        justifyContent: 'center',
     },
     requestButtonDisabled: {
-        opacity: 0.5,
+        opacity: 0.45,
     },
     requestButtonText: {
-        fontSize: 16,
         color: '#FFFFFF',
-        fontWeight: '700',
+        fontSize: 16,
+        fontWeight: '600',
     },
     findAnotherWrap: {
-        alignItems: 'center',
+        alignSelf: 'center',
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        marginTop: 4,
     },
     findAnotherText: {
         fontSize: 14,
-        color: '#111111',
-        textDecorationLine: 'underline',
+        fontWeight: '600',
+        color: COLORS.blue,
     },
     noticeText: {
-        fontSize: 12,
-        color: '#666666',
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.muted,
         textAlign: 'center',
         marginBottom: 12,
     },
+    radiusSection: {
+        backgroundColor: COLORS.card,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+        borderRadius: 20,
+        padding: 16,
+        marginTop: 12,
+    },
+    radiusHint: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.muted,
+        marginTop: 10,
+    },
+    radiusStatus: {
+        backgroundColor: COLORS.blueTint,
+        color: '#1A4FA3',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 13,
+        fontWeight: '600',
+        marginTop: 10,
+        overflow: 'hidden',
+    },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(20, 24, 40, 0.55)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 20,
+        backgroundColor: 'rgba(11, 27, 77, 0.5)',
+        justifyContent: 'flex-end',
     },
     modalCard: {
         maxHeight: '92%',
         width: '100%',
-        maxWidth: 420,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 20,
+        backgroundColor: COLORS.card,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        paddingHorizontal: 20,
+        paddingTop: 10,
+        paddingBottom: 24,
     },
-    modalCloseButton: {
-        alignSelf: 'flex-end',
-        marginBottom: 4,
+    sheetHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: COLORS.inputBorder,
+        alignSelf: 'center',
+        marginBottom: 12,
     },
-    modalCloseIcon: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
-    },
-    modalTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#111111',
-        textAlign: 'center',
-        marginBottom: 16,
-    },
-    modalSectionLabel: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#333333',
+    sheetHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
         marginBottom: 8,
     },
-    calendarCard: {
-        backgroundColor: '#F1F2F5',
-        borderRadius: 12,
-        padding: 12,
-        marginBottom: 18,
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    modalSectionLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        color: COLORS.label,
+        marginTop: 12,
+        marginBottom: 8,
     },
     calendarHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 10,
-    },
-    calendarArrowButton: {
-        width: 26,
-        height: 26,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    calendarArrow: {
-        fontSize: 18,
-        color: '#333333',
-        fontWeight: '700',
+        marginVertical: 8,
     },
     calendarMonthYear: {
-        fontSize: 13,
+        fontSize: 16,
         fontWeight: '700',
-        color: '#111111',
+        color: COLORS.text,
     },
     weekdayRow: {
         flexDirection: 'row',
-        marginBottom: 6,
+        marginBottom: 4,
     },
     weekdayLabel: {
         flex: 1,
         textAlign: 'center',
-        fontSize: 11,
-        color: '#999999',
+        fontSize: 12,
+        color: COLORS.muted,
+        paddingVertical: 4,
     },
     daysGrid: {
         flexDirection: 'row',
@@ -995,73 +1137,74 @@ const styles = StyleSheet.create({
         aspectRatio: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
-        marginBottom: 2,
+        borderRadius: 999,
     },
     dayCellSelected: {
-        backgroundColor: '#204C96',
+        backgroundColor: COLORS.blue,
     },
     dayCellText: {
-        fontSize: 12,
-        color: '#333333',
+        fontSize: 15,
+        color: COLORS.text,
     },
     dayCellTextSelected: {
         color: '#FFFFFF',
         fontWeight: '700',
     },
     dayCellTextDisabled: {
-        color: '#CCCCCC',
+        color: COLORS.disabledText,
     },
     timeSlotRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: 20,
+        marginBottom: 16,
     },
     timeSlotPill: {
-        borderRadius: 18,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
+        height: 44,
+        borderRadius: 22,
+        paddingHorizontal: 18,
         marginRight: 8,
         marginBottom: 10,
-    },
-    timeSlotPillDisabled: {
-        backgroundColor: '#F4F4F4',
-        borderColor: '#EEEEEE',
-    },
-    timeSlotTextDisabled: {
-        color: '#BBBBBB',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     timeSlotPillInactive: {
-        borderWidth: 1,
-        borderColor: '#DDDDDD',
-        backgroundColor: '#FFFFFF',
+        borderWidth: 1.5,
+        borderColor: COLORS.inputBorder,
+        backgroundColor: COLORS.card,
+    },
+    timeSlotPillDisabled: {
+        backgroundColor: '#F4F5F8',
+        borderColor: '#ECEFF5',
     },
     timeSlotText: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '600',
-        color: '#333333',
+        color: COLORS.text,
+    },
+    timeSlotTextDisabled: {
+        color: COLORS.disabledText,
     },
     timeSlotTextSelected: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '600',
         color: '#FFFFFF',
     },
     confirmButtonWrap: {
-        alignSelf: 'flex-end',
+        alignSelf: 'stretch',
     },
     confirmButton: {
-        borderRadius: 10,
-        paddingHorizontal: 24,
-        paddingVertical: 11,
+        height: 54,
+        borderRadius: 16,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     confirmButtonDisabled: {
-        opacity: 0.5,
+        opacity: 0.45,
     },
     confirmButtonText: {
-        fontSize: 13,
+        fontSize: 16,
         color: '#FFFFFF',
-        fontWeight: '700',
+        fontWeight: '600',
     },
 });
 

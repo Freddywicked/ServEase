@@ -16,6 +16,50 @@ import {
     getRadiusMap,
 } from '../api/servicerequest_api';
 import { getCurrentCoordinates } from '../utils/deviceLocation';
+import CloseIcon from '../assets/icon_close.svg';
+import CheckIcon from '../assets/icon_check.svg';
+import HomeIcon from '../assets/icon_home.svg';
+import WrenchIcon from '../assets/icon_wrench.svg';
+import LaptopIcon from '../assets/icon_laptop.svg';
+import PhoneIcon from '../assets/icon_phone.svg';
+import ImageIcon from '../assets/icon_image.svg';
+import UploadIcon from '../assets/icon_upload.svg';
+import CalendarIcon from '../assets/icon_calendar.svg';
+import ChevronRightIcon from '../assets/icon_chevron_right.svg';
+import ChevronLeftIcon from '../assets/icon_chevron_left.svg';
+import LocateIcon from '../assets/icon_locate.svg';
+
+// Colors are defined locally so this screen stays self-contained.
+const COLORS = {
+    background: '#F5F7FB',
+    card: '#FFFFFF',
+    cardBorder: '#E6EAF2',
+    border: '#E3E8F2',
+    inputBorder: '#CBD3E3',
+    dashed: '#9AA7C2',
+    text: '#0B1B4D',
+    navy: '#0A1F7A',
+    navyDark: '#0A1F7A',
+    muted: '#5B6475',
+    label: '#4A5368',
+    placeholder: '#6B7385',
+    blue: '#0057B8',
+    blueTint: '#EAF1FB',
+    chevron: '#8A93A6',
+    segmentTrack: '#E6EBF4',
+    disabledText: '#B5BCCB',
+    error: '#B00020',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
+
+// Picks the icon for a category from its key/label (categories come from the backend).
+const getCategoryIcon = (category) => {
+    const text = `${category.key ?? ''} ${category.label ?? ''}`.toLowerCase();
+    if (text.includes('phone')) return PhoneIcon;
+    if (/\bit\b|computer|laptop|device/.test(text)) return LaptopIcon;
+    if (text.includes('home')) return HomeIcon;
+    return WrenchIcon;
+};
 
 
 const CURRENT_STEP = 1;
@@ -42,7 +86,6 @@ const APPOINTMENT_TIME_SLOTS = Array.from(
 );
 
 // Where the repair takes place. `value` is what travels in the draft / to the backend.
-const LOCATION_OPTION_HEIGHT = 44;
 const SERVICE_LOCATION_TYPES = [
     { value: 'home', label: 'Home-based' },
     { value: 'shop', label: 'Shop-based' },
@@ -94,9 +137,6 @@ const CreateServiceRequest = ({ navigation }) => {
     const [optionsStatus, setOptionsStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
     const [optionsError, setOptionsError] = useState(''); // why loading failed (shown under the retry hint)
     const [isLocating, setIsLocating] = useState(false);
-    const [isLocationTypeOpen, setIsLocationTypeOpen] = useState(false);
-    const [typeRowLayout, setTypeRowLayout] = useState(null);
-    const [typeBoxLayout, setTypeBoxLayout] = useState(null);
     const today = new Date();
     const [isAppointmentModalVisible, setIsAppointmentModalVisible] = useState(false);
     const [viewedAppointmentYear, setViewedAppointmentYear] = useState(today.getFullYear());
@@ -110,8 +150,6 @@ const CreateServiceRequest = ({ navigation }) => {
     const categoryOptions = draft.providerId
         ? categories.filter((category) => providerCategoryKeys.includes(category.key))
         : categories;
-    const dropdownMinHeight = (typeRowLayout?.height ?? 62) + 4 + SERVICE_LOCATION_TYPES.length * LOCATION_OPTION_HEIGHT + 4;
-    const selectedLocationType = SERVICE_LOCATION_TYPES.find((type) => type.value === draft.serviceLocationType) ?? null;
     const mediaItems = draft.mediaItems ?? [];
     const photoCount = mediaItems.filter((item) => item.type === 'photo').length;
     const videoCount = mediaItems.filter((item) => item.type === 'video').length;
@@ -146,7 +184,6 @@ const CreateServiceRequest = ({ navigation }) => {
 
     const handleSelectLocationType = (value) => {
         setDraft({ serviceLocationType: value });
-        setIsLocationTypeOpen(false);
     };
 
     //photos and videos
@@ -409,28 +446,30 @@ const CreateServiceRequest = ({ navigation }) => {
 
     const renderCategoryButton = (category, containerStyle) => {
         const isSelected = category.key === draft.categoryKey;
+        const CategoryIcon = getCategoryIcon(category);
 
         return (
             <Pressable
                 key={category.key}
-                style={[containerStyle, styles.categoryRing, isSelected && styles.categoryRingSelected]}
+                style={[containerStyle, styles.categoryTile, isSelected && styles.categoryTileSelected]}
                 onPress={() => handleSelectCategory(category.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
             >
-                <LinearGradient
-                    colors={['#0255AF', '#04A5A5']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.categoryButton}
-                >
-                    <Text
-                        style={styles.categoryButtonText}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
+                <CategoryIcon width={26} height={26} color={COLORS.blue} />
+                <Text style={styles.categoryLabel} numberOfLines={2}>
+                    {category.label}
+                </Text>
+                {isSelected ? (
+                    <LinearGradient
+                        colors={GRADIENT}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.categoryCheck}
                     >
-                        {category.label}
-                    </Text>
-                </LinearGradient>
+                        <CheckIcon width={14} height={14} color="#FFFFFF" />
+                    </LinearGradient>
+                ) : null}
             </Pressable>
         );
     };
@@ -454,7 +493,7 @@ const CreateServiceRequest = ({ navigation }) => {
 
     const renderCategorySection = () => {
         if (optionsStatus === 'loading') {
-            return <ActivityIndicator color="#0255AF" style={styles.optionsLoading} />;
+            return <ActivityIndicator color={COLORS.blue} style={styles.optionsLoading} />;
         }
         if (optionsStatus === 'error') {
             return (
@@ -505,11 +544,16 @@ const CreateServiceRequest = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
+            <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                 <View style={styles.headerRow}>
-                    <Text style={styles.headerTitle}>Creating Service Request</Text>
-                    <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-                        <Image source={require('../assets/icon_close.png')} style={styles.closeIcon} />
+                    <Text style={styles.headerTitle} accessibilityRole="header">New Service Request</Text>
+                    <TouchableOpacity
+                        onPress={handleClose}
+                        style={styles.closeButton}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <CloseIcon width={22} height={22} color={COLORS.navy} />
                     </TouchableOpacity>
                 </View>
 
@@ -517,7 +561,7 @@ const CreateServiceRequest = ({ navigation }) => {
 
                 <Text style={styles.questionTitle}>What needs fixing?</Text>
                 <Text style={styles.questionSubtitle}>
-                    Pick a category and tell us what's going on — the more detail, the better the diagnosis.
+                    Pick a category and tell us what is going on. More detail means a better diagnosis.
                 </Text>
 
                 <Text style={styles.sectionLabel} onLayout={markSectionY('category')}>Category *</Text>
@@ -531,25 +575,31 @@ const CreateServiceRequest = ({ navigation }) => {
                     {errors.category ? <Text style={styles.errorText}>{errors.category}</Text> : null}
                 </View>
 
-                <Text style={styles.sectionLabel} onLayout={markSectionY('description')}>Describe the Problem *</Text>
+                <Text style={styles.sectionLabel} onLayout={markSectionY('description')}>Describe the problem *</Text>
                 <TextInput
                     style={[styles.problemInput, errors.description && styles.fieldInvalid]}
                     placeholder="e.g. Screen cracked"
-                    placeholderTextColor="#999999"
+                    placeholderTextColor={COLORS.placeholder}
                     value={draft.description}
                     onChangeText={(description) => setDraft({ description })}
+                    accessibilityLabel="Describe the problem"
                     multiline
                 />
                 {errors.description ? <Text style={[styles.errorText, styles.errorTextAfterInput]}>{errors.description}</Text> : null}
 
-                <Text style={styles.sectionLabel} onLayout={markSectionY('media')}>Photos & Video (optional)</Text>
+                <Text style={styles.sectionLabel} onLayout={markSectionY('media')}>Photos & video (optional)</Text>
                 {mediaItems.length === 0 ? (
                     <TouchableOpacity style={styles.uploadBox} onPress={handleAddMedia} activeOpacity={0.85}>
-                        <Image source={require('../assets/icon_upload.png')} style={styles.uploadIcon} />
-                        <Text style={styles.uploadText}>Upload Photos or Video</Text>
-                        <Text style={styles.uploadHint}>
-                            Up to {MAX_PHOTOS} photos and {MAX_VIDEOS} video
-                        </Text>
+                        <View style={styles.iconBubble}>
+                            <ImageIcon width={22} height={22} color={COLORS.blue} />
+                        </View>
+                        <View style={styles.uploadTextWrap}>
+                            <Text style={styles.uploadText}>Upload photos or video</Text>
+                            <Text style={styles.uploadHint}>
+                                Up to {MAX_PHOTOS} photos and {MAX_VIDEOS} video
+                            </Text>
+                        </View>
+                        <UploadIcon width={22} height={22} color={COLORS.blue} />
                     </TouchableOpacity>
                 ) : (
                     <View style={styles.mediaSection}>
@@ -557,7 +607,7 @@ const CreateServiceRequest = ({ navigation }) => {
                             {mediaItems.map(renderMediaTile)}
                             {mediaItems.length < MAX_MEDIA && (
                                 <TouchableOpacity style={styles.addTile} onPress={handleAddMedia} activeOpacity={0.85}>
-                                    <Image source={require('../assets/icon_upload.png')} style={styles.addTileIcon} />
+                                    <UploadIcon width={22} height={22} color={COLORS.blue} />
                                     <Text style={styles.addTileText}>Add</Text>
                                 </TouchableOpacity>
                             )}
@@ -570,115 +620,108 @@ const CreateServiceRequest = ({ navigation }) => {
 
                 {errors.media ? <Text style={[styles.errorText, styles.errorTextAfterInput]}>{errors.media}</Text> : null}
 
-                {}
+                <Text style={styles.sectionTitle}>When and where</Text>
                 <View
-                    style={[styles.locationAreaWrap, isLocationTypeOpen && { minHeight: dropdownMinHeight }]}
+                    style={styles.locationAreaWrap}
                     onLayout={(event) => { locationAreaYRef.current = event.nativeEvent.layout.y; }}
                 >
-                <View style={styles.appointmentRow} onLayout={(event) => setTypeRowLayout(event.nativeEvent.layout)}>
                     <TouchableOpacity
-                        style={[styles.appointmentBox, errors.appointment && styles.fieldInvalid]}
+                        style={[styles.appointmentCard, errors.appointment && styles.fieldInvalid]}
                         onPress={handleOpenAppointmentPicker}
                         activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Preferred appointment"
                     >
-                        <Image source={require('../assets/icon_calendar.png')} style={styles.calendarIcon} />
+                        <View style={styles.iconBubble}>
+                            <CalendarIcon width={22} height={22} color={COLORS.blue} />
+                        </View>
                         <View style={styles.appointmentTextWrap}>
-                            <Text style={styles.appointmentTitle}>Preferred Appointment *</Text>
+                            <Text style={styles.appointmentTitle}>Preferred appointment *</Text>
                             <Text style={styles.appointmentSubtitle}>
                                 {confirmedDate && draft.preferredTime
                                     ? `${formatAppointmentDate(confirmedDate)} · ${confirmedTimeLabel}`
                                     : 'Choose a date and time'}
                             </Text>
                         </View>
+                        <ChevronRightIcon width={20} height={20} color={COLORS.chevron} />
                     </TouchableOpacity>
+                    {errors.appointment ? <Text style={[styles.errorText, styles.errorTextAfterCard]}>{errors.appointment}</Text> : null}
 
-                    <TouchableOpacity
-                        style={[styles.locationTypeBox, errors.locationType && styles.fieldInvalid]}
-                        onLayout={(event) => setTypeBoxLayout(event.nativeEvent.layout)}
-                        onPress={() => setIsLocationTypeOpen((open) => !open)}
-                        activeOpacity={0.85}
-                        accessibilityRole="button"
-                        accessibilityLabel="Service location type"
-                    >
-                        <Text style={[styles.locationTypeText, !selectedLocationType && styles.locationTypePlaceholder]}>
-                            {selectedLocationType ? selectedLocationType.label : 'Service Location Type *'}
-                        </Text>
-                        <Text style={[styles.locationTypeChevron, isLocationTypeOpen && styles.locationTypeChevronOpen]}>›</Text>
-                    </TouchableOpacity>
-                </View>
-                <View style={styles.rowErrorWrap}>
-                    {errors.appointment ? <Text style={styles.errorText}>{errors.appointment}</Text> : null}
-                    {errors.locationType ? <Text style={styles.errorText}>{errors.locationType}</Text> : null}
-                </View>
-
-                <Text style={styles.sectionLabel} onLayout={markSectionY('location')}>Location *</Text>
-                {draft.location ? (
-                    <View>
-                        {}
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={handleOpenRadiusModal}
-                            accessibilityRole="button"
-                            accessibilityLabel="Set search radius on the map"
-                        >
-                            {draft.location.mapImageUri ? (
-                                <Image source={{ uri: draft.location.mapImageUri }} style={styles.locationImage} />
-                            ) : (
-                                <View style={[styles.locationImage, styles.locationImagePlaceholder]}>
-                                    <Text style={styles.locationImagePlaceholderText}>Tap to set your search area</Text>
-                                </View>
-                            )}
-                            <View style={styles.radiusBadge}>
-                                <Text style={styles.radiusBadgeText}>Search radius: {searchRadiusKm} km · Tap to change</Text>
-                            </View>
-                        </TouchableOpacity>
-                        {draft.location.address ? (
-                            <Text style={styles.locationAddressText}>{draft.location.address}</Text>
-                        ) : null}
-                        <TouchableOpacity onPress={handleTurnOnLocation} disabled={isLocating}>
-                            <Text style={styles.turnOnLocationText}>{isLocating ? 'Updating…' : 'Update location'}</Text>
-                        </TouchableOpacity>
-                    </View>
-                ) : (
-                    <TouchableOpacity onPress={handleTurnOnLocation} disabled={isLocating}>
-                        {isLocating ? (
-                            <ActivityIndicator color="#0255AF" />
-                        ) : (
-                            <Text style={styles.turnOnLocationText}>Turn on location</Text>
-                        )}
-                    </TouchableOpacity>
-                )}
-                {errors.location ? <Text style={[styles.errorText, styles.errorTextAfterLocation]}>{errors.location}</Text> : null}
-
-                {isLocationTypeOpen && typeRowLayout && typeBoxLayout ? (
-                    <>
-                        {}
-                        <Pressable style={styles.locationTypeBackdrop} onPress={() => setIsLocationTypeOpen(false)} />
-                        <View
-                            style={[
-                                styles.locationTypeMenu,
-                                { left: typeBoxLayout.x, width: typeBoxLayout.width, top: typeRowLayout.height + 4 },
-                            ]}
-                        >
-                            {SERVICE_LOCATION_TYPES.map((type, index) => (
+                    <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Service location type *</Text>
+                    <View style={[styles.segmented, errors.locationType && styles.fieldInvalid]} accessibilityRole="radiogroup">
+                        {SERVICE_LOCATION_TYPES.map((type) => {
+                            const isActive = type.value === draft.serviceLocationType;
+                            return (
                                 <TouchableOpacity
                                     key={type.value}
-                                    style={[styles.locationTypeOption, index > 0 && styles.locationTypeOptionDivider]}
+                                    style={[styles.segmentedOption, isActive && styles.segmentedOptionActive]}
                                     onPress={() => handleSelectLocationType(type.value)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: isActive }}
                                 >
-                                    <Text
-                                        style={[
-                                            styles.locationTypeOptionText,
-                                            type.value === draft.serviceLocationType && styles.locationTypeOptionTextSelected,
-                                        ]}
-                                    >
-                                        {type.label}
-                                    </Text>
+                                    <Text style={[styles.segmentedText, isActive && styles.segmentedTextActive]}>{type.label}</Text>
                                 </TouchableOpacity>
-                            ))}
+                            );
+                        })}
+                    </View>
+                    {errors.locationType ? <Text style={[styles.errorText, styles.errorTextAfterCard]}>{errors.locationType}</Text> : null}
+
+                    <Text
+                        style={[styles.sectionLabel, styles.sectionLabelSpaced]}
+                        onLayout={markSectionY('location')}
+                    >
+                        Location *
+                    </Text>
+                    {draft.location ? (
+                        <View>
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={handleOpenRadiusModal}
+                                accessibilityRole="button"
+                                accessibilityLabel="Set search radius on the map"
+                            >
+                                {draft.location.mapImageUri ? (
+                                    <Image source={{ uri: draft.location.mapImageUri }} style={styles.locationImage} />
+                                ) : (
+                                    <View style={[styles.locationImage, styles.locationImagePlaceholder]}>
+                                        <Text style={styles.locationImagePlaceholderText}>Tap to set your search area</Text>
+                                    </View>
+                                )}
+                                <View style={styles.radiusBadge}>
+                                    <Text style={styles.radiusBadgeText}>Search radius: {searchRadiusKm} km · Tap to change</Text>
+                                </View>
+                            </TouchableOpacity>
+                            {draft.location.address ? (
+                                <Text style={styles.locationAddressText}>{draft.location.address}</Text>
+                            ) : null}
+                            <TouchableOpacity
+                                style={styles.linkButton}
+                                onPress={handleTurnOnLocation}
+                                disabled={isLocating}
+                                accessibilityRole="button"
+                            >
+                                <LocateIcon width={18} height={18} color={COLORS.blue} />
+                                <Text style={styles.linkButtonText}>{isLocating ? 'Updating…' : 'Update location'}</Text>
+                            </TouchableOpacity>
                         </View>
-                    </>
-                ) : null}
+                    ) : (
+                        <TouchableOpacity
+                            style={styles.linkButton}
+                            onPress={handleTurnOnLocation}
+                            disabled={isLocating}
+                            accessibilityRole="button"
+                        >
+                            {isLocating ? (
+                                <ActivityIndicator color={COLORS.blue} />
+                            ) : (
+                                <>
+                                    <LocateIcon width={18} height={18} color={COLORS.blue} />
+                                    <Text style={styles.linkButtonText}>Turn on location</Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    )}
+                    {errors.location ? <Text style={[styles.errorText, styles.errorTextAfterLocation]}>{errors.location}</Text> : null}
                 </View>
             </ScrollView>
 
@@ -686,9 +729,9 @@ const CreateServiceRequest = ({ navigation }) => {
                 {hasErrors ? (
                     <Text style={styles.footerErrorText}>Please fill in the required fields marked in red.</Text>
                 ) : null}
-                <TouchableOpacity onPress={handleNext}>
+                <TouchableOpacity onPress={handleNext} accessibilityRole="button">
                     <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
+                        colors={GRADIENT}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={styles.nextButton}
@@ -701,16 +744,23 @@ const CreateServiceRequest = ({ navigation }) => {
             <Modal
                 visible={isRadiusModalVisible}
                 transparent
-                animationType="fade"
+                animationType="slide"
                 onRequestClose={() => setIsRadiusModalVisible(false)}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCard}>
-                        <TouchableOpacity onPress={() => setIsRadiusModalVisible(false)} style={styles.modalCloseButton}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
-                        </TouchableOpacity>
-
-                        <Text style={styles.modalTitle}>Search Area</Text>
+                        <View style={styles.sheetHandle} />
+                        <View style={styles.sheetHeaderRow}>
+                            <Text style={styles.modalTitle}>Search area</Text>
+                            <TouchableOpacity
+                                onPress={() => setIsRadiusModalVisible(false)}
+                                style={styles.closeButton}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close"
+                            >
+                                <CloseIcon width={22} height={22} color={COLORS.navy} />
+                            </TouchableOpacity>
+                        </View>
                         <Text style={styles.radiusModalHint}>
                             We'll recommend service providers within this distance from your location.
                         </Text>
@@ -728,16 +778,16 @@ const CreateServiceRequest = ({ navigation }) => {
                             )}
                             {isRadiusMapLoading ? (
                                 <View style={styles.radiusMapLoading}>
-                                    <ActivityIndicator color="#0255AF" />
+                                    <ActivityIndicator color={COLORS.blue} />
                                 </View>
                             ) : null}
                         </View>
 
                         <RadiusSlider label="Search radius" value={radiusPreviewKm} onChange={handleRadiusPreviewChange} />
 
-                        <TouchableOpacity onPress={handleConfirmRadius} style={styles.confirmButtonWrap}>
+                        <TouchableOpacity onPress={handleConfirmRadius} style={styles.confirmButtonWrap} accessibilityRole="button">
                             <LinearGradient
-                                colors={['#0255AF', '#04A5A5']}
+                                colors={GRADIENT}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
                                 style={styles.confirmButton}
@@ -752,29 +802,44 @@ const CreateServiceRequest = ({ navigation }) => {
             <Modal
                 visible={isAppointmentModalVisible}
                 transparent
-                animationType="fade"
+                animationType="slide"
                 onRequestClose={handleCloseAppointmentPicker}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCard}>
-                        <TouchableOpacity onPress={handleCloseAppointmentPicker} style={styles.modalCloseButton}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
-                        </TouchableOpacity>
+                        <View style={styles.sheetHandle} />
+                        <View style={styles.sheetHeaderRow}>
+                            <Text style={styles.modalTitle}>Preferred appointment</Text>
+                            <TouchableOpacity
+                                onPress={handleCloseAppointmentPicker}
+                                style={styles.closeButton}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close"
+                            >
+                                <CloseIcon width={22} height={22} color={COLORS.navy} />
+                            </TouchableOpacity>
+                        </View>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
-                        <Text style={styles.modalTitle}>Preferred Appointment</Text>
-
-                        <Text style={styles.modalSectionLabel}>Select Date</Text>
-                        <View style={styles.calendarCard}>
                             <View style={styles.calendarHeaderRow}>
-                                <TouchableOpacity onPress={handlePrevAppointmentMonth} style={styles.calendarArrowButton}>
-                                    <Text style={styles.calendarArrow}>‹</Text>
+                                <TouchableOpacity
+                                    onPress={handlePrevAppointmentMonth}
+                                    style={styles.closeButton}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Previous month"
+                                >
+                                    <ChevronLeftIcon width={20} height={20} color={COLORS.navy} />
                                 </TouchableOpacity>
                                 <Text style={styles.calendarMonthYear}>
-                                    {MONTH_NAMES[viewedAppointmentMonth].slice(0, 3)} {viewedAppointmentYear}
+                                    {MONTH_NAMES[viewedAppointmentMonth]} {viewedAppointmentYear}
                                 </Text>
-                                <TouchableOpacity onPress={handleNextAppointmentMonth} style={styles.calendarArrowButton}>
-                                    <Text style={styles.calendarArrow}>›</Text>
+                                <TouchableOpacity
+                                    onPress={handleNextAppointmentMonth}
+                                    style={styles.closeButton}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Next month"
+                                >
+                                    <ChevronRightIcon width={20} height={20} color={COLORS.navy} />
                                 </TouchableOpacity>
                             </View>
 
@@ -810,55 +875,55 @@ const CreateServiceRequest = ({ navigation }) => {
                                     );
                                 })}
                             </View>
-                        </View>
 
-                        <Text style={styles.modalSectionLabel}>Select Time</Text>
-                        <View style={styles.timeSlotRow}>
-                            {APPOINTMENT_TIME_SLOTS.map((slot) => {
-                                const isSelected = slot.value === draftAppointmentTime;
-                                const isDisabled = isSlotPast(slot);
-                                return (
-                                    <TouchableOpacity
-                                        key={slot.value}
-                                        disabled={isDisabled}
-                                        onPress={() => setDraftAppointmentTime(slot.value)}
-                                    >
-                                        {isSelected ? (
-                                            <LinearGradient
-                                                colors={['#0255AF', '#04A5A5']}
-                                                start={{ x: 0, y: 0 }}
-                                                end={{ x: 1, y: 0 }}
-                                                style={styles.timeSlotPill}
-                                            >
-                                                <Text style={styles.timeSlotTextSelected}>{slot.label}</Text>
-                                            </LinearGradient>
-                                        ) : (
-                                            <View style={[styles.timeSlotPill, styles.timeSlotPillInactive, isDisabled && styles.timeSlotPillDisabled]}>
-                                                <Text style={[styles.timeSlotText, isDisabled && styles.timeSlotTextDisabled]}>{slot.label}</Text>
-                                            </View>
-                                        )}
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
+                            <Text style={styles.modalSectionLabel}>Select time</Text>
+                            <View style={styles.timeSlotRow}>
+                                {APPOINTMENT_TIME_SLOTS.map((slot) => {
+                                    const isSelected = slot.value === draftAppointmentTime;
+                                    const isDisabled = isSlotPast(slot);
+                                    return (
+                                        <TouchableOpacity
+                                            key={slot.value}
+                                            disabled={isDisabled}
+                                            onPress={() => setDraftAppointmentTime(slot.value)}
+                                        >
+                                            {isSelected ? (
+                                                <LinearGradient
+                                                    colors={GRADIENT}
+                                                    start={{ x: 0, y: 0 }}
+                                                    end={{ x: 1, y: 0 }}
+                                                    style={styles.timeSlotPill}
+                                                >
+                                                    <Text style={styles.timeSlotTextSelected}>{slot.label}</Text>
+                                                </LinearGradient>
+                                            ) : (
+                                                <View style={[styles.timeSlotPill, styles.timeSlotPillInactive, isDisabled && styles.timeSlotPillDisabled]}>
+                                                    <Text style={[styles.timeSlotText, isDisabled && styles.timeSlotTextDisabled]}>{slot.label}</Text>
+                                                </View>
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
 
-                        <TouchableOpacity
-                            onPress={handleConfirmAppointment}
-                            disabled={draftAppointmentDay === null || draftAppointmentTime === null}
-                            style={styles.confirmButtonWrap}
-                        >
-                            <LinearGradient
-                                colors={['#0255AF', '#04A5A5']}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={[
-                                    styles.confirmButton,
-                                    (draftAppointmentDay === null || draftAppointmentTime === null) && styles.confirmButtonDisabled,
-                                ]}
+                            <TouchableOpacity
+                                onPress={handleConfirmAppointment}
+                                disabled={draftAppointmentDay === null || draftAppointmentTime === null}
+                                style={styles.confirmButtonWrap}
+                                accessibilityRole="button"
                             >
-                                <Text style={styles.confirmButtonText}>Confirm</Text>
-                            </LinearGradient>
-                        </TouchableOpacity>
+                                <LinearGradient
+                                    colors={GRADIENT}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={[
+                                        styles.confirmButton,
+                                        (draftAppointmentDay === null || draftAppointmentTime === null) && styles.confirmButtonDisabled,
+                                    ]}
+                                >
+                                    <Text style={styles.confirmButtonText}>Confirm</Text>
+                                </LinearGradient>
+                            </TouchableOpacity>
                         </ScrollView>
                     </View>
                 </View>
@@ -871,57 +936,71 @@ const CreateServiceRequest = ({ navigation }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.background,
     },
     scrollContent: {
-        paddingHorizontal: 24,
-        paddingTop: 16,
-        paddingBottom: 24,
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 28,
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     headerTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#1B2A8C',
+        fontSize: 22,
+        fontWeight: '700',
+        color: COLORS.navy,
+        letterSpacing: -0.2,
     },
+    // 44px round icon button (meets the touch-target minimum).
     closeButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 8,
-        padding: 6,
-    },
-    closeIcon: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
+        borderColor: COLORS.border,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     questionTitle: {
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: '700',
-        color: '#1B2A8C',
+        color: COLORS.navy,
+        marginTop: 18,
         marginBottom: 6,
     },
     questionSubtitle: {
-        fontSize: 13,
-        color: '#666666',
-        lineHeight: 18,
-        marginBottom: 20,
+        fontSize: 14,
+        color: COLORS.muted,
+        lineHeight: 20,
+        marginBottom: 18,
     },
-    sectionLabel: {
-        fontSize: 13,
+    sectionTitle: {
+        fontSize: 17,
         fontWeight: '700',
-        color: '#333333',
+        color: COLORS.navy,
+        marginTop: 22,
         marginBottom: 10,
     },
-    providerCategoryNote: {
+    sectionLabel: {
         fontSize: 12,
-        lineHeight: 17,
-        color: '#1B2A8C',
+        fontWeight: '600',
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        color: COLORS.label,
+        marginBottom: 8,
+    },
+    sectionLabelSpaced: {
+        marginTop: 18,
+    },
+    providerCategoryNote: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.navy,
         marginBottom: 12,
     },
     categoryList: {
@@ -930,68 +1009,89 @@ const styles = StyleSheet.create({
     categoryRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 12,
+        marginBottom: 10,
     },
     categoryHalf: {
-        width: '48%',
+        width: '48.5%',
     },
     categoryFull: {
         width: '100%',
+        marginBottom: 10,
     },
-    categoryRing: {
-        borderWidth: 2,
-        borderColor: 'transparent',
-        borderRadius: 14,
+    categoryTile: {
+        minHeight: 84,
+        padding: 12,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: COLORS.inputBorder,
+        backgroundColor: COLORS.card,
+        justifyContent: 'space-between',
     },
-    categoryRingSelected: {
-        borderColor: '#1B2A8C',
+    categoryTileSelected: {
+        borderColor: COLORS.blue,
+        backgroundColor: COLORS.blueTint,
     },
-    categoryButton: {
-        // Fixed height so every category button is the same size, whatever its label length.
-        height: 48,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#B8C4D6',
-        paddingHorizontal: 8,
+    categoryLabel: {
+        marginTop: 8,
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.text,
+    },
+    categoryCheck: {
+        position: 'absolute',
+        top: 10,
+        right: 10,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    categoryButtonText: {
-        fontSize: 13,
-        color: '#FFFFFF',
-        fontWeight: '500',
-        textAlign: 'center',
-    },
     problemInput: {
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        padding: 14,
-        fontSize: 14,
-        color: '#333333',
-        minHeight: 80,
+        backgroundColor: COLORS.card,
+        borderWidth: 1.5,
+        borderColor: COLORS.inputBorder,
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        fontSize: 15,
+        color: COLORS.text,
+        minHeight: 96,
         textAlignVertical: 'top',
         marginBottom: 20,
     },
-    uploadBox: {
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        minHeight: 100,
+    iconBubble: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: COLORS.blueTint,
         alignItems: 'center',
         justifyContent: 'center',
+        marginRight: 12,
+    },
+    uploadBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: COLORS.card,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: COLORS.dashed,
+        borderRadius: 20,
+        padding: 16,
         marginBottom: 20,
     },
-    uploadIcon: {
-        width: 32,
-        height: 32,
-        resizeMode: 'contain',
-        marginBottom: 8,
+    uploadTextWrap: {
+        flex: 1,
+    },
+    uploadText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: COLORS.text,
     },
     uploadHint: {
-        fontSize: 11,
-        color: '#999999',
-        marginTop: 4,
+        fontSize: 13,
+        color: COLORS.muted,
+        marginTop: 2,
     },
     mediaSection: {
         marginBottom: 20,
@@ -1009,7 +1109,7 @@ const styles = StyleSheet.create({
     mediaThumb: {
         width: '100%',
         height: '100%',
-        borderRadius: 10,
+        borderRadius: 14,
         resizeMode: 'cover',
     },
     videoThumb: {
@@ -1032,7 +1132,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         left: 6,
         bottom: 5,
-        fontSize: 9,
+        fontSize: 10,
         fontWeight: '700',
         color: '#FFFFFF',
     },
@@ -1040,10 +1140,10 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 4,
         right: 4,
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: 'rgba(0, 0, 0, 0.65)',
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: 'rgba(11, 27, 77, 0.75)',
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1058,66 +1158,248 @@ const styles = StyleSheet.create({
         height: 92,
         marginRight: 8,
         marginBottom: 8,
-        borderWidth: 1,
-        borderColor: '#C9C9C9',
+        borderWidth: 1.5,
+        borderColor: COLORS.dashed,
         borderStyle: 'dashed',
-        borderRadius: 10,
+        borderRadius: 14,
+        backgroundColor: COLORS.card,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    addTileIcon: {
-        width: 22,
-        height: 22,
-        resizeMode: 'contain',
-        marginBottom: 4,
-    },
     addTileText: {
-        fontSize: 12,
-        color: '#666666',
-    },
-    uploadText: {
         fontSize: 13,
-        color: '#666666',
+        fontWeight: '600',
+        color: COLORS.blue,
+        marginTop: 4,
     },
-    uploadedImage: {
-        width: '100%',
-        height: 140,
-        borderRadius: 10,
-        resizeMode: 'cover',
+    uploadOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0, 0, 0, 0.35)',
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    locationAreaWrap: {
+        position: 'relative',
+    },
+    appointmentCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: COLORS.card,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+        borderRadius: 20,
+        padding: 16,
+        shadowColor: COLORS.navyDark,
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 1,
+    },
+    appointmentTextWrap: {
+        flex: 1,
+    },
+    appointmentTitle: {
+        fontSize: 13,
+        color: COLORS.muted,
+        marginBottom: 2,
+    },
+    appointmentSubtitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: COLORS.text,
+    },
+    segmented: {
+        flexDirection: 'row',
+        backgroundColor: COLORS.segmentTrack,
+        borderRadius: 14,
+        padding: 4,
+        borderWidth: 1.5,
+        borderColor: 'transparent',
+    },
+    segmentedOption: {
+        flex: 1,
+        height: 44,
+        borderRadius: 11,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    segmentedOptionActive: {
+        backgroundColor: COLORS.card,
+        shadowColor: COLORS.navyDark,
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 1 },
+        elevation: 2,
+    },
+    segmentedText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.label,
+    },
+    segmentedTextActive: {
+        color: COLORS.navy,
     },
     locationImage: {
         width: '100%',
-        height: 110,
-        borderRadius: 10,
+        height: 150,
+        borderRadius: 16,
         resizeMode: 'cover',
     },
     locationImagePlaceholder: {
-        backgroundColor: '#EEF2F7',
+        backgroundColor: '#E4ECF2',
         alignItems: 'center',
         justifyContent: 'center',
     },
     locationImagePlaceholderText: {
-        fontSize: 12,
-        color: '#777777',
+        fontSize: 13,
+        color: COLORS.muted,
     },
     radiusBadge: {
         position: 'absolute',
-        left: 8,
-        bottom: 8,
-        backgroundColor: 'rgba(255, 255, 255, 0.92)',
-        borderRadius: 12,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
+        left: 10,
+        bottom: 10,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        shadowColor: COLORS.navyDark,
+        shadowOpacity: 0.18,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 3,
     },
     radiusBadgeText: {
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: '600',
-        color: '#0255AF',
+        color: COLORS.navy,
+    },
+    locationAddressText: {
+        fontSize: 13,
+        color: COLORS.muted,
+        marginTop: 8,
+    },
+    linkButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        minHeight: 44,
+    },
+    linkButtonText: {
+        fontSize: 14,
+        color: COLORS.blue,
+        fontWeight: '600',
+        marginLeft: 6,
+    },
+    turnOnLocationText: {
+        fontSize: 14,
+        color: COLORS.blue,
+        fontWeight: '600',
+        textDecorationLine: 'underline',
+    },
+    optionsLoading: {
+        paddingVertical: 16,
+        alignItems: 'center',
+    },
+    optionsErrorText: {
+        marginTop: 6,
+        fontSize: 12,
+        color: COLORS.error,
+        textAlign: 'center',
+        paddingHorizontal: 24,
+    },
+    fieldInvalid: {
+        borderColor: COLORS.error,
+    },
+    errorText: {
+        fontSize: 12,
+        lineHeight: 16,
+        color: COLORS.error,
+    },
+    // problemInput / uploads already carry a 20px bottom margin; pull the message up under the field.
+    errorTextAfterInput: {
+        marginTop: -14,
+        marginBottom: 18,
+    },
+    errorTextAfterCard: {
+        marginTop: 6,
+    },
+    errorTextAfterLocation: {
+        marginTop: 6,
+    },
+    footer: {
+        paddingHorizontal: 20,
+        paddingTop: 14,
+        paddingBottom: 24,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.cardBorder,
+        backgroundColor: COLORS.card,
+    },
+    footerErrorText: {
+        fontSize: 13,
+        color: COLORS.error,
+        textAlign: 'center',
+        marginBottom: 10,
+    },
+    nextButton: {
+        height: 54,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    nextButtonText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    // Bottom sheets (search area + appointment picker).
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(11, 27, 77, 0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalCard: {
+        maxHeight: '92%',
+        width: '100%',
+        backgroundColor: COLORS.card,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        paddingHorizontal: 20,
+        paddingTop: 10,
+        paddingBottom: 24,
+    },
+    sheetHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: COLORS.inputBorder,
+        alignSelf: 'center',
+        marginBottom: 12,
+    },
+    sheetHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    modalSectionLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        color: COLORS.label,
+        marginTop: 12,
+        marginBottom: 8,
     },
     radiusModalHint: {
-        fontSize: 12,
-        color: '#666666',
-        textAlign: 'center',
+        fontSize: 14,
+        color: COLORS.muted,
+        lineHeight: 20,
         marginBottom: 12,
     },
     radiusMapWrap: {
@@ -1126,7 +1408,7 @@ const styles = StyleSheet.create({
     radiusMapImage: {
         width: '100%',
         height: 220,
-        borderRadius: 10,
+        borderRadius: 16,
         resizeMode: 'cover',
     },
     radiusMapLoading: {
@@ -1135,217 +1417,32 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         bottom: 0,
-        borderRadius: 10,
+        borderRadius: 16,
         backgroundColor: 'rgba(255, 255, 255, 0.45)',
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    turnOnLocationText: {
-        fontSize: 14,
-        color: '#0255AF',
-        fontWeight: '600',
-        textDecorationLine: 'underline',
-    },
-    appointmentRow: {
-        flexDirection: 'row',
-        alignItems: 'stretch',
-        marginBottom: 6,
-    },
-    // Holds the appointment / location-type error lines; 6 + 8 + 6 keeps the old 20px gap when empty.
-    rowErrorWrap: {
-        minHeight: 8,
-        marginBottom: 6,
-    },
-    locationAreaWrap: {
-        position: 'relative',
-    },
-    locationTypeBackdrop: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 10,
-    },
-    appointmentBox: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        marginRight: 10,
-    },
-    calendarIcon: {
-        width: 22,
-        height: 22,
-        resizeMode: 'contain',
-        tintColor: '#204C96',
-        marginRight: 8,
-    },
-    locationTypeBox: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 12,
-    },
-    locationTypeText: {
-        // Wraps onto a second line when needed so the whole label always shows (no truncation).
-        flex: 1,
-        fontSize: 12,
-        lineHeight: 16,
-        color: '#111111',
-        marginRight: 8,
-    },
-    locationTypePlaceholder: {
-        color: '#777777',
-    },
-    locationTypeChevron: {
-        // Fixed width so the rotated chevron keeps its own space and can't run into the label.
-        width: 16,
-        flexShrink: 0,
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 20,
-        color: '#333333',
-        transform: [{ rotate: '90deg' }],
-    },
-    locationTypeChevronOpen: {
-        transform: [{ rotate: '-90deg' }],
-    },
-    locationTypeMenu: {
-        // Floats over the map under the dropdown box (left/top/width are set from its measured layout).
-        position: 'absolute',
-        zIndex: 20,
-        elevation: 8,
-        shadowColor: '#000000',
-        shadowOpacity: 0.12,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        overflow: 'hidden',
-    },
-    locationTypeOption: {
-        minHeight: LOCATION_OPTION_HEIGHT,
-        justifyContent: 'center',
-        paddingHorizontal: 12,
-    },
-    locationTypeOptionDivider: {
-        borderTopWidth: 1,
-        borderTopColor: '#EEEEEE',
-    },
-    locationTypeOptionText: {
-        fontSize: 12,
-        color: '#333333',
-    },
-    locationTypeOptionTextSelected: {
-        color: '#0255AF',
-        fontWeight: '700',
-    },
-    appointmentTextWrap: {
-        flex: 1,
-    },
-    appointmentTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#111111',
-        marginBottom: 2,
-    },
-    appointmentSubtitle: {
-        fontSize: 12,
-        color: '#777777',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(20, 24, 40, 0.55)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-    },
-    modalCard: {
-        maxHeight: '92%',
-        width: '100%',
-        maxWidth: 420,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 20,
-    },
-    modalCloseButton: {
-        alignSelf: 'flex-end',
-        marginBottom: 4,
-    },
-    modalCloseIcon: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
-    },
-    modalTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#111111',
-        textAlign: 'center',
-        marginBottom: 6,
-    },
-    modalSubtitle: {
-        fontSize: 12,
-        color: '#666666',
-        textAlign: 'center',
-        lineHeight: 17,
-        marginBottom: 16,
-    },
-    modalSectionLabel: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#333333',
-        marginBottom: 8,
-    },
-    calendarCard: {
-        backgroundColor: '#F1F2F5',
-        borderRadius: 12,
-        padding: 12,
-        marginBottom: 18,
     },
     calendarHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 10,
-    },
-    calendarArrowButton: {
-        width: 26,
-        height: 26,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    calendarArrow: {
-        fontSize: 18,
-        color: '#333333',
-        fontWeight: '700',
+        marginVertical: 8,
     },
     calendarMonthYear: {
-        fontSize: 13,
+        fontSize: 16,
         fontWeight: '700',
-        color: '#111111',
+        color: COLORS.text,
     },
     weekdayRow: {
         flexDirection: 'row',
-        marginBottom: 6,
+        marginBottom: 4,
     },
     weekdayLabel: {
         flex: 1,
         textAlign: 'center',
-        fontSize: 11,
-        color: '#999999',
+        fontSize: 12,
+        color: COLORS.muted,
+        paddingVertical: 4,
     },
     daysGrid: {
         flexDirection: 'row',
@@ -1356,135 +1453,74 @@ const styles = StyleSheet.create({
         aspectRatio: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
-        marginBottom: 2,
+        borderRadius: 999,
     },
     dayCellSelected: {
-        backgroundColor: '#204C96',
+        backgroundColor: COLORS.blue,
     },
     dayCellText: {
-        fontSize: 12,
-        color: '#333333',
+        fontSize: 15,
+        color: COLORS.text,
     },
     dayCellTextSelected: {
         color: '#FFFFFF',
         fontWeight: '700',
     },
+    dayCellTextDisabled: {
+        color: COLORS.disabledText,
+    },
     timeSlotRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: 20,
+        marginBottom: 16,
     },
     timeSlotPill: {
-        borderRadius: 18,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
+        height: 44,
+        borderRadius: 22,
+        paddingHorizontal: 18,
         marginRight: 8,
         marginBottom: 10,
-    },
-    timeSlotPillDisabled: {
-        backgroundColor: '#F4F4F4',
-        borderColor: '#EEEEEE',
-    },
-    timeSlotTextDisabled: {
-        color: '#BBBBBB',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     timeSlotPillInactive: {
-        borderWidth: 1,
-        borderColor: '#DDDDDD',
-        backgroundColor: '#FFFFFF',
+        borderWidth: 1.5,
+        borderColor: COLORS.inputBorder,
+        backgroundColor: COLORS.card,
+    },
+    timeSlotPillDisabled: {
+        backgroundColor: '#F4F5F8',
+        borderColor: '#ECEFF5',
     },
     timeSlotText: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '600',
-        color: '#333333',
+        color: COLORS.text,
+    },
+    timeSlotTextDisabled: {
+        color: COLORS.disabledText,
     },
     timeSlotTextSelected: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '600',
         color: '#FFFFFF',
     },
     confirmButtonWrap: {
-        alignSelf: 'flex-end',
+        alignSelf: 'stretch',
     },
     confirmButton: {
-        borderRadius: 10,
-        paddingHorizontal: 24,
-        paddingVertical: 11,
-        alignItems: 'center',
-    },
-    confirmButtonDisabled: {
-        opacity: 0.5,
-    },
-    confirmButtonText: {
-        fontSize: 13,
-        color: '#FFFFFF',
-        fontWeight: '700',
-    },
-    footer: {
-        paddingHorizontal: 24,
-        paddingVertical: 16,
-        borderTopWidth: 1,
-        borderTopColor: '#E0E0E0',
-        backgroundColor: '#FFFFFF',
-    },
-    nextButton: {
-        borderRadius: 12,
-        paddingVertical: 15,
-        alignItems: 'center',
-    },
-    nextButtonText: {
-        color: '#FFFFFF',
-        fontSize: 16,
-        fontWeight: '700',
-    },
-    optionsLoading: {
-        paddingVertical: 16,
-        alignItems: 'center',
-    },
-    uploadOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0, 0, 0, 0.35)',
-        borderRadius: 10,
+        height: 54,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    locationAddressText: {
-        fontSize: 12,
-        color: '#555555',
-        marginBottom: 8,
+    confirmButtonDisabled: {
+        opacity: 0.45,
     },
-    optionsErrorText: {
-        marginTop: 6,
-        fontSize: 11,
-        color: '#B00020',
-        textAlign: 'center',
-        paddingHorizontal: 24,
-    },
-    dayCellTextDisabled: {
-        color: '#CCCCCC',
-    },
-    fieldInvalid: {
-        borderColor: '#B00020',
-    },
-    errorText: {
-        fontSize: 11,
-        lineHeight: 15,
-        color: '#B00020',
-    },
-    // problemInput / uploads already carry a 20px bottom margin; pull the message up under the field.
-    errorTextAfterInput: {
-        marginTop: -14,
-        marginBottom: 18,
-    },
-    errorTextAfterLocation: {
-        marginTop: 6,
-    },
-    footerErrorText: {
-        fontSize: 12,
-        color: '#B00020',
-        textAlign: 'center',
-        marginBottom: 10,
+    confirmButtonText: {
+        fontSize: 16,
+        color: '#FFFFFF',
+        fontWeight: '600',
     },
 });
 

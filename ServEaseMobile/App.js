@@ -15,6 +15,7 @@ import SignupScreen from './screens/SignupScreen';
 import SendOTP from './screens/SendOTP';
 import OTPVerification from './screens/OTPVerification';
 import LoginScreen from './screens/LoginScreen';
+import Notifications from './screens/Notifications';
 import CompleteProfileScreen from './screens/CompleteProfileScreen';
 import GoogleOTPVerification from './screens/GoogleOTPVerification';
 import ForgotPassword from './screens/ForgotPassword';
@@ -168,6 +169,8 @@ const App = () => {
         <Stack.Screen name="HistoryDetails" component={HistoryDetails}/>
         <Stack.Screen name="CustomerProfile" component={CustomerProfile}/>
         <Stack.Screen name="CustomerEditProfile" component={CustomerEditProfile}/>
+        {/* Full Notifications screen (replaces the old bell dropdown); one component, one route per role */}
+        <Stack.Screen name="CustomerNotifications" component={Notifications} initialParams={{ audience: 'customer' }}/>
         <Stack.Screen name="ReportProblemCustomer" component={ReportProblemCustomer}/>
         <Stack.Screen name="ReportSystemErrorCustomer" component={ReportSystemErrorCustomer}/>
         <Stack.Screen name="ReportUserCustomer" component={ReportUserCustomer}/>
@@ -185,6 +188,7 @@ const App = () => {
         <Stack.Screen name="ServiceProviderProfile" component={ServiceProviderProfile}/>
         <Stack.Screen name="ProviderReviews" component={ProviderReviews}/>
         <Stack.Screen name="ServiceProviderEditProfile" component={ServiceProviderEditProfile}/>
+        <Stack.Screen name="ServiceProviderNotifications" component={Notifications} initialParams={{ audience: 'provider' }}/>
         <Stack.Screen name="ReportProblemServiceProvider" component={ReportProblemServiceProvider}/>
         <Stack.Screen name="ReportSystemErrorServiceProvider" component={ReportSystemErrorServiceProvider}/>
         <Stack.Screen name="ReportUserServiceProvider" component={ReportUserServiceProvider}/>
