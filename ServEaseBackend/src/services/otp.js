@@ -3,16 +3,15 @@ const config = require('../config');
 const { supabase } = require('../config/supabase');
 const { unwrap } = require('../utils/db');
 const { sendSignupOtpEmail } = require('./email');
+const ApiError = require('../utils/api_error');
 
-const PHILSMS_SEND_URL = `${process.env.PHILSMS_BASE_URL || 'https://dashboard.philsms.com/api/v3'}/sms/send`;
+const PHILSMS_BASE_URL = (process.env.PHILSMS_BASE_URL || 'https://dashboard.philsms.com/api/v3').replace(/\/+$/, '');
+const PHILSMS_SEND_URL = `${PHILSMS_BASE_URL}/sms/send`;
+const SMS_TIMEOUT_MS = 10_000;
 const TABLE = 'signup_otps';
 const RESEND_COOLDOWN_MS = config.otp.resendCooldownSeconds * 1000;
 
-const httpError = (status, message) => {
-  const error = new Error(message);
-  error.status = status;
-  return error;
-};
+const httpError = (status, message) => new ApiError(status, message);
 
 const generateOtpCode = () => crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
 const hashCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
@@ -28,26 +27,41 @@ const sendOtpSms = async (phone, code) => {
   const message = `Your ServEase verification code is ${code}. It expires in ${config.otp.ttlMinutes} minutes. Do not share it with anyone.`;
 
   if (!config.philsms.apiToken) {
+    if (config.nodeEnv === 'production') {
+      console.error('[philsms] PHILSMS_API_TOKEN is not configured.');
+      throw httpError(503, 'SMS verification is temporarily unavailable. Please try again later.');
+    }
     console.log(`[sms-mock] OTP for ${phone}: ${code}`);
     return;
   }
 
-  const response = await fetch(PHILSMS_SEND_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.philsms.apiToken.trim()}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      recipient: normalizePhPhone(phone),
-      sender_id: config.philsms.senderId,
-      type: 'plain',
-      message,
-    }),
-  });
-  const detail = await response.text().catch(() => '');
-  console.log('[philsms] response:', response.status, detail);
+  let response;
+  let detail = '';
+  try {
+    response = await fetch(PHILSMS_SEND_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.philsms.apiToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        recipient: normalizePhPhone(phone),
+        sender_id: config.philsms.senderId,
+        type: 'plain',
+        message,
+      }),
+      signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
+    });
+    detail = await response.text();
+  } catch (err) {
+    console.error(`[philsms] SMS request failed: ${err.name}: ${err.message}`);
+    if (config.philsms.allowFallback) {
+      console.log(`[sms-fallback] OTP for ${phone}: ${code}`);
+      return;
+    }
+    throw httpError(502, 'Failed to send the verification code. Please try again.');
+  }
 
   // PhilSMS can answer HTTP 200 with an error inside the body, so check both.
   let body = null;
@@ -56,15 +70,16 @@ const sendOtpSms = async (phone, code) => {
   } catch {
     /* not JSON */
   }
-  const failed = !response.ok || (body && body.status && body.status !== 'success');
+  const providerStatus = typeof body?.status === 'string' ? body.status.toLowerCase() : '';
+  const failed = !response.ok || (providerStatus && providerStatus !== 'success');
   if (!failed) return;
 
-  console.error(`[philsms] Failed to send OTP to ${phone}: ${detail}`);
+  console.error(`[philsms] SMS rejected (HTTP ${response.status}): ${body?.message || detail || 'Unknown provider error'}`);
   if (config.philsms.allowFallback) {
     console.log(`[sms-fallback] OTP for ${phone}: ${code}`);
     return;
   }
-  throw httpError(502, 'Failed to send the verification code.');
+  throw httpError(502, 'Failed to send the verification code. Please try again.');
 };
 
 // Step 1 of signup

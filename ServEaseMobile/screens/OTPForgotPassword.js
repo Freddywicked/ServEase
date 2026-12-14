@@ -1,25 +1,247 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, forwardRef } from 'react';
 import {
-    View, Text, Image, TextInput, TouchableOpacity, Pressable, Keyboard,
-    ActivityIndicator, StyleSheet, useWindowDimensions,
+    ActivityIndicator,
+    Image,
+    Keyboard,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { requestPasswordReset, verifyResetOtp } from '../api/passwordReset';
+import { maskEmail } from '../utils/otpChannel';
 
-const DESIGN_W = 402;
-const DESIGN_H = 874;
+// ---------------------------------------------------------------------------
+// UI pieces used by this screen. They live in this file on purpose so each
+// screen is self-contained: a change or bug here cannot affect any other screen.
+// ---------------------------------------------------------------------------
+const COLORS = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    brand: '#0A1F7A',
+    primary: '#0255AF',
+    muted: '#5B6475',
+    label: '#4A5368',
+    border: '#CBD3E3',
+    placeholder: '#6B7385',
+    divider: '#DDE3EF',
+    error: '#C62828',
+    errorBg: '#FDECEA',
+    success: '#176B3A',
+    successBg: '#E3F6EA',
+    info: '#1A4FA3',
+    infoBg: '#E6EFFD',
+    tint: '#EAF1FB',
+    white: '#FFFFFF',
+};
+
+const formatCooldown = (seconds) => {
+    const s = Math.max(Number(seconds) || 0, 0);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 const GRADIENT = ['#0255AF', '#04A5A5'];
+
+const BackButton = ({ onPress }) => (
+    <TouchableOpacity
+        onPress={onPress}
+        style={kit.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+    >
+        <Image source={require('../assets/icon_back_button.png')} style={kit.backIcon} />
+    </TouchableOpacity>
+);
+
+// Page shell: safe area, keyboard handling, scrolling and an optional back button.
+
+const AuthScreen = forwardRef(({ children, onBack, centered = false, contentStyle }, ref) => (
+    <SafeAreaView style={kit.safeArea}>
+        <KeyboardAvoidingView style={kit.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView
+                ref={ref}
+                contentContainerStyle={[kit.container, centered && kit.containerCentered, contentStyle]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                {onBack ? <BackButton onPress={onBack} /> : null}
+                {children}
+            </ScrollView>
+        </KeyboardAvoidingView>
+    </SafeAreaView>
+));
+
+const BrandMark = ({ size = 72 }) => (
+    <Image
+        source={require('../assets/logo_servease.png')}
+        style={{ width: size, height: size, resizeMode: 'contain', alignSelf: 'center' }}
+        accessibilityLabel="ServEase"
+    />
+);
+
+const Title = ({ children, style }) => (
+    <Text style={[kit.title, style]} accessibilityRole="header">{children}</Text>
+);
+
+const Subtitle = ({ children, style }) => <Text style={[kit.subtitle, style]}>{children}</Text>;
+
+const OtpBoxes = ({ value, onChange, length = 6, error, disabled, autoFocus, onSubmit }) => {
+    const inputRef = useRef(null);
+    const [focused, setFocused] = useState(false);
+
+    useEffect(() => {
+        if (!autoFocus || disabled) return undefined;
+        const timer = setTimeout(() => inputRef.current?.focus(), 150);
+        return () => clearTimeout(timer);
+    }, [autoFocus, disabled]);
+
+    const activeIndex = focused && value.length < length ? value.length : -1;
+
+    return (
+        <View style={kit.otpWrap}>
+            <View style={kit.otpRow} pointerEvents="none">
+                {Array.from({ length }).map((_, i) => (
+                    <View
+                        key={i}
+                        style={[
+                            kit.otpBox,
+                            i === activeIndex && kit.otpBoxActive,
+                            !!error && kit.otpBoxError,
+                            disabled && kit.otpBoxDisabled,
+                        ]}
+                    >
+                        <Text style={kit.otpText}>{value[i] || ''}</Text>
+                    </View>
+                ))}
+            </View>
+            <TextInput
+                ref={inputRef}
+                value={value}
+                onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, length))}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                selection={{ start: value.length, end: value.length }}
+                keyboardType="number-pad"
+                maxLength={length}
+                textContentType="oneTimeCode"
+                autoComplete="sms-otp"
+                caretHidden
+                editable={!disabled}
+                onSubmitEditing={onSubmit}
+                style={kit.otpHidden}
+                accessibilityLabel={`${length}-digit verification code`}
+            />
+        </View>
+    );
+};
+
+const GradientButton = ({ title, onPress, loading, disabled, style }) => {
+    const inactive = !!(disabled || loading);
+    return (
+        <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={onPress}
+            disabled={inactive}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: inactive, busy: !!loading }}
+            style={[kit.buttonWrap, inactive && kit.buttonDisabled, style]}
+        >
+            <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={kit.buttonGradient}>
+                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={kit.buttonText}>{title}</Text>}
+            </LinearGradient>
+        </TouchableOpacity>
+    );
+};
+
+const TextLink = ({ children, onPress, disabled, style }) => (
+    <TouchableOpacity
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="link"
+        style={[kit.linkButton, style]}
+        hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
+    >
+        <Text style={[kit.linkText, disabled && { color: COLORS.placeholder }]}>{children}</Text>
+    </TouchableOpacity>
+);
+
+const Banner = ({ tone = 'error', children, style }) => {
+    const palette = {
+        error: { bg: COLORS.errorBg, fg: COLORS.error },
+        success: { bg: COLORS.successBg, fg: COLORS.success },
+        info: { bg: COLORS.infoBg, fg: COLORS.info },
+    }[tone];
+    return (
+        <View style={[kit.banner, { backgroundColor: palette.bg }, style]} accessibilityLiveRegion="polite">
+            <Text style={[kit.bannerText, { color: palette.fg }]}>{children}</Text>
+        </View>
+    );
+};
+
+const StepBar = ({ step, total, label }) => (
+    <View style={kit.stepWrap}>
+        <View style={kit.stepRow}>
+            {Array.from({ length: total }).map((_, i) => (
+                <View key={i} style={kit.stepSegment}>
+                    {i < step ? <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={kit.stepFill} /> : null}
+                </View>
+            ))}
+        </View>
+        {label ? <Text style={kit.stepLabel}>{label}</Text> : null}
+    </View>
+);
+
+const kit = StyleSheet.create({
+    backButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.white, borderWidth: 1,
+        borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8,
+    },
+    backIcon: { width: 12, height: 20, resizeMode: 'contain', tintColor: COLORS.brand },
+    flex: { flex: 1 },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
+    containerCentered: { justifyContent: 'center' },
+    title: { fontSize: 26, fontWeight: '700', color: COLORS.brand, textAlign: 'center', marginTop: 14, marginBottom: 4 },
+    subtitle: { fontSize: 15, lineHeight: 22, color: COLORS.muted, textAlign: 'center', marginBottom: 22, paddingHorizontal: 6 },
+    otpWrap: { height: 56, marginTop: 4, marginBottom: 12 },
+    otpRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+    otpBox: {
+        flex: 1, maxWidth: 52, height: 56, borderRadius: 14, backgroundColor: COLORS.white,
+        borderWidth: 1.5, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center',
+    },
+    otpBoxActive: { borderColor: COLORS.primary, borderWidth: 2 },
+    otpBoxError: { borderColor: COLORS.error },
+    otpBoxDisabled: { opacity: 0.5 },
+    otpText: { fontSize: 22, fontWeight: '700', color: COLORS.ink },
+    otpHidden: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0 },
+    buttonWrap: { borderRadius: 16, overflow: 'hidden', marginTop: 6 },
+    buttonDisabled: { opacity: 0.6 },
+    buttonGradient: { height: 54, alignItems: 'center', justifyContent: 'center' },
+    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+    linkButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+    linkText: { fontSize: 14, fontWeight: '600', color: COLORS.primary },
+    banner: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
+    bannerText: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
+    stepWrap: { marginTop: 4, marginBottom: 14 },
+    stepRow: { flexDirection: 'row', gap: 8 },
+    stepSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.divider, overflow: 'hidden' },
+    stepFill: { flex: 1 },
+    stepLabel: { fontSize: 13, color: COLORS.muted, marginTop: 8 },
+});
+
 const OTP_LENGTH = 6;
 
 const OTPForgotPassword = ({ navigation, route }) => {
-    const { width, height } = useWindowDimensions();
-    const s = Math.min(width / DESIGN_W, height / DESIGN_H);
-    const px = (v) => v * s;
     // Sent by ForgotPassword after the code was requested.
     const { email, resendAfter } = route?.params || {};
     const [code, setCode] = useState('');
-    const [focused, setFocused] = useState(false);
     const [error, setError] = useState('');
     const [info, setInfo] = useState('');
     const [verifying, setVerifying] = useState(false);
@@ -32,8 +254,8 @@ const OTPForgotPassword = ({ navigation, route }) => {
         return () => clearTimeout(timer);
     }, [cooldown]);
 
-    const handleChange = (text) => {
-        setCode(text.replace(/\D/g, '').slice(0, OTP_LENGTH));
+    const handleChange = (value) => {
+        setCode(value);
         setError('');
         setInfo('');
     };
@@ -73,7 +295,7 @@ const OTPForgotPassword = ({ navigation, route }) => {
             const res = await requestPasswordReset(email);
             setCode('');
             setCooldown(Number(res.resendAfter) || 0);
-            setInfo(res.message || '');
+            setInfo(res.message || 'We sent you a new code.');
         } catch (err) {
             setError(err.message || 'Could not resend the code. Please try again.');
         } finally {
@@ -81,167 +303,51 @@ const OTPForgotPassword = ({ navigation, route }) => {
         }
     };
 
-    const activeIndex = focused && code.length < OTP_LENGTH ? code.length : -1;
-    const resendDisabled = cooldown > 0 || resending;
-
     return (
-        <Pressable style={styles.root} onPress={Keyboard.dismiss}>
-            <View style={{ width: px(DESIGN_W), height: px(DESIGN_H), alignSelf: 'center' }}>
-                {}
-                <Image
-                    source={require('../assets/logo_servease.png')}
-                    style={{ position: 'absolute', left: px(102), top: px(51), width: px(198), height: px(198), resizeMode: 'contain' }}
-                />
+        <AuthScreen onBack={() => navigation.goBack()}>
+            <BrandMark size={64} />
+            <Title>Enter verification code</Title>
+            <Subtitle>
+                {email ? `We sent a 6-digit code to ${maskEmail(email)}.` : 'We sent a 6-digit code to your email.'}
+            </Subtitle>
 
-                {}
-                <TouchableOpacity
-                    onPress={() => navigation.goBack()}
-                    hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
-                    style={{ position: 'absolute', left: px(41), top: px(79), width: px(11), height: px(19) }}
-                >
-                    <Image
-                        source={require('../assets/icon_back_button.png')}
-                        style={{ width: px(11), height: px(19), resizeMode: 'contain' }}
-                    />
-                </TouchableOpacity>
+            <StepBar step={2} total={3} label="Step 2 of 3" />
 
-                {}
-                <Text style={[styles.title, { left: px(72), top: px(270), width: px(259) }]}>
-                    Forgot Password
-                </Text>
+            <OtpBoxes
+                value={code}
+                onChange={handleChange}
+                length={OTP_LENGTH}
+                error={error}
+                disabled={verifying}
+                autoFocus
+                onSubmit={handleVerify}
+            />
 
-                {}
-                <View style={{ position: 'absolute', left: px(33), top: px(322), width: px(336) }}>
-                    <Text style={styles.heading}>Enter Verification code</Text>
+            {error ? <Banner>{error}</Banner> : null}
+            {!error && info ? <Banner tone="success">{info}</Banner> : null}
 
-                    {}
-                    <View style={{ height: px(56) }}>
-                        <View style={styles.otpRow} pointerEvents="none">
-                            {Array.from({ length: OTP_LENGTH }).map((_, i) => (
-                                <View
-                                    key={i}
-                                    style={[
-                                        styles.otpBox,
-                                        { width: px(48), height: px(56) },
-                                        i === activeIndex ? styles.otpBoxActive : null,
-                                        error ? styles.otpBoxError : null,
-                                        verifying ? styles.otpBoxDisabled : null,
-                                    ]}
-                                >
-                                    <Text style={styles.otpText}>{code[i] || ''}</Text>
-                                </View>
-                            ))}
-                        </View>
+            <GradientButton title="Verify" onPress={handleVerify} loading={verifying} />
 
-                        {}
-                        <TextInput
-                            value={code}
-                            onChangeText={handleChange}
-                            onFocus={() => setFocused(true)}
-                            onBlur={() => setFocused(false)}
-                            selection={{ start: code.length, end: code.length }}
-                            keyboardType="number-pad"
-                            maxLength={OTP_LENGTH}
-                            textContentType="oneTimeCode"
-                            autoComplete="sms-otp"
-                            autoFocus
-                            caretHidden
-                            editable={!verifying}
-                            onSubmitEditing={handleVerify}
-                            style={styles.hiddenInput}
-                        />
-                    </View>
-
-                    {}
-                    <View style={{ minHeight: px(32), paddingTop: px(8) }}>
-                        {error ? (
-                            <Text style={styles.errorText}>{error}</Text>
-                        ) : info ? (
-                            <Text style={styles.infoText}>{info}</Text>
-                        ) : null}
-                    </View>
-
-                    {}
+            <View style={styles.footer}>
+                {cooldown > 0 ? (
                     <Text style={styles.resendText}>
-                        If you didn’t receive a code,{' '}
-                        <Text
-                            style={resendDisabled ? styles.resendDisabled : styles.link}
-                            onPress={handleResend}
-                        >
-                            {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend'}
-                        </Text>
+                        Resend code in <Text style={styles.resendTime}>{formatCooldown(cooldown)}</Text>
                     </Text>
-
-                    {}
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={handleVerify}
-                        disabled={verifying}
-                        style={[styles.button, { marginTop: px(16) }, verifying && styles.buttonDisabled]}
-                    >
-                        <LinearGradient
-                            colors={GRADIENT}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={styles.buttonGradient}
-                        >
-                            {verifying ? (
-                                <ActivityIndicator color="#FFFFFF" />
-                            ) : (
-                                <Text style={styles.buttonText}>Verify</Text>
-                            )}
-                        </LinearGradient>
-                    </TouchableOpacity>
-                </View>
+                ) : (
+                    <TextLink onPress={handleResend} disabled={resending || verifying}>
+                        {resending ? 'Sending...' : 'Resend code'}
+                    </TextLink>
+                )}
+                <TextLink onPress={() => navigation.goBack()} disabled={verifying}>Use a different email</TextLink>
             </View>
-        </Pressable>
+        </AuthScreen>
     );
 };
 
 const styles = StyleSheet.create({
-    root: { flex: 1, backgroundColor: '#FFFFFF' },
-
-    // Same title as OTP Verification
-    title: {
-        position: 'absolute',
-        textAlign: 'center',
-        fontSize: 26,
-        lineHeight: 32,
-        fontWeight: '700',
-        color: '#1B2A8C',
-    },
-    // Same as OTP Verification's subtitle
-    heading: { fontSize: 16, fontWeight: '600', color: '#333333', marginBottom: 12 },
-
-    // Same code boxes as OTP Verification
-    otpRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    otpBox: {
-        borderRadius: 10,
-        backgroundColor: '#F0F0F0',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: 'transparent',
-    },
-    otpBoxActive: { borderColor: '#0255AF' },
-    otpBoxError: { borderColor: '#E53935' },
-    otpBoxDisabled: { opacity: 0.5 },
-    otpText: { fontSize: 20, fontWeight: '600', color: '#333333' },
-    hiddenInput: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0 },
-
-    errorText: { color: '#E53935', fontSize: 11 },
-    infoText: { color: '#2E7D32', fontSize: 11 },
-
-    // Same resend line as OTP Verification
-    resendText: { textAlign: 'center', fontSize: 13, color: '#333333' },
-    resendDisabled: { color: '#999999' },
-    link: { color: '#2E6BE6', fontWeight: '600' },
-
-    // Same button look as OTP Verification's Verify
-    button: { borderRadius: 12, overflow: 'hidden' },
-    buttonDisabled: { opacity: 0.6 },
-    buttonGradient: { paddingVertical: 15, alignItems: 'center', justifyContent: 'center', minHeight: 50 },
-    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+    footer: { alignItems: 'center', marginTop: 14 },
+    resendText: { fontSize: 14, color: COLORS.muted, minHeight: 44, lineHeight: 44 },
+    resendTime: { fontWeight: '700', color: COLORS.ink },
 });
 
 export default OTPForgotPassword;

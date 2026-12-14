@@ -1,7 +1,124 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Image, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useState, forwardRef } from 'react';
+import {
+    ActivityIndicator,
+    Image,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
 import { OTP_CHANNELS, maskPhone, maskEmail } from '../utils/otpChannel';
+
+// ---------------------------------------------------------------------------
+// UI pieces used by this screen. They live in this file on purpose so each
+// screen is self-contained: a change or bug here cannot affect any other screen.
+// ---------------------------------------------------------------------------
+const COLORS = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    brand: '#0A1F7A',
+    primary: '#0255AF',
+    muted: '#5B6475',
+    label: '#4A5368',
+    border: '#CBD3E3',
+    placeholder: '#6B7385',
+    divider: '#DDE3EF',
+    error: '#C62828',
+    errorBg: '#FDECEA',
+    success: '#176B3A',
+    successBg: '#E3F6EA',
+    info: '#1A4FA3',
+    infoBg: '#E6EFFD',
+    tint: '#EAF1FB',
+    white: '#FFFFFF',
+};
+
+const GRADIENT = ['#0255AF', '#04A5A5'];
+
+const BackButton = ({ onPress }) => (
+    <TouchableOpacity
+        onPress={onPress}
+        style={kit.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+    >
+        <Image source={require('../assets/icon_back_button.png')} style={kit.backIcon} />
+    </TouchableOpacity>
+);
+
+// Page shell: safe area, keyboard handling, scrolling and an optional back button.
+
+const AuthScreen = forwardRef(({ children, onBack, centered = false, contentStyle }, ref) => (
+    <SafeAreaView style={kit.safeArea}>
+        <KeyboardAvoidingView style={kit.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView
+                ref={ref}
+                contentContainerStyle={[kit.container, centered && kit.containerCentered, contentStyle]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                {onBack ? <BackButton onPress={onBack} /> : null}
+                {children}
+            </ScrollView>
+        </KeyboardAvoidingView>
+    </SafeAreaView>
+));
+
+const BrandMark = ({ size = 72 }) => (
+    <Image
+        source={require('../assets/logo_servease.png')}
+        style={{ width: size, height: size, resizeMode: 'contain', alignSelf: 'center' }}
+        accessibilityLabel="ServEase"
+    />
+);
+
+const Title = ({ children, style }) => (
+    <Text style={[kit.title, style]} accessibilityRole="header">{children}</Text>
+);
+
+const Subtitle = ({ children, style }) => <Text style={[kit.subtitle, style]}>{children}</Text>;
+
+const GradientButton = ({ title, onPress, loading, disabled, style }) => {
+    const inactive = !!(disabled || loading);
+    return (
+        <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={onPress}
+            disabled={inactive}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: inactive, busy: !!loading }}
+            style={[kit.buttonWrap, inactive && kit.buttonDisabled, style]}
+        >
+            <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={kit.buttonGradient}>
+                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={kit.buttonText}>{title}</Text>}
+            </LinearGradient>
+        </TouchableOpacity>
+    );
+};
+
+const kit = StyleSheet.create({
+    backButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.white, borderWidth: 1,
+        borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8,
+    },
+    backIcon: { width: 12, height: 20, resizeMode: 'contain', tintColor: COLORS.brand },
+    flex: { flex: 1 },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
+    containerCentered: { justifyContent: 'center' },
+    title: { fontSize: 26, fontWeight: '700', color: COLORS.brand, textAlign: 'center', marginTop: 14, marginBottom: 4 },
+    subtitle: { fontSize: 15, lineHeight: 22, color: COLORS.muted, textAlign: 'center', marginBottom: 22, paddingHorizontal: 6 },
+    buttonWrap: { borderRadius: 16, overflow: 'hidden', marginTop: 6 },
+    buttonDisabled: { opacity: 0.6 },
+    buttonGradient: { height: 54, alignItems: 'center', justifyContent: 'center' },
+    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+});
 
 const SendOTP = ({ navigation, route }) => {
     const form = route.params?.form;
@@ -63,19 +180,12 @@ const SendOTP = ({ navigation, route }) => {
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
-            <ScrollView
-                contentContainerStyle={styles.container}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                <Image source={require('../assets/logo_servease.png')} style={styles.logo} />
-                <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    Create your account
-                </Text>
-                <Text style={styles.subtitle}>Verify your identity</Text>
-                <Text style={styles.helper}>Where should we send your 6-digit security code?</Text>
+        <AuthScreen onBack={() => navigation.goBack()}>
+            <BrandMark size={64} />
+            <Title>Verify your identity</Title>
+            <Subtitle>Where should we send your 6-digit security code?</Subtitle>
 
+            <View accessibilityRole="radiogroup">
                 {options.map((option) => {
                     const isSelected = option.channel === selected;
                     return (
@@ -86,6 +196,7 @@ const SendOTP = ({ navigation, route }) => {
                             onPress={() => setSelected(option.channel)}
                             accessibilityRole="radio"
                             accessibilityState={{ selected: isSelected }}
+                            accessibilityLabel={`${option.title}, ${option.masked}`}
                         >
                             <View style={[styles.iconBox, isSelected ? styles.iconBoxSelected : styles.iconBoxIdle]}>
                                 <Image
@@ -106,89 +217,46 @@ const SendOTP = ({ navigation, route }) => {
                         </TouchableOpacity>
                     );
                 })}
+            </View>
 
-                <TouchableOpacity
-                    style={[styles.button, !current && styles.buttonDisabled]}
-                    onPress={handleSend}
-                    disabled={!current}
-                >
-                    <Text style={styles.buttonText}>{current ? current.buttonLabel : 'Send code'}</Text>
-                </TouchableOpacity>
-            </ScrollView>
-        </SafeAreaView>
+            <GradientButton
+                title={current ? current.buttonLabel : 'Send code'}
+                onPress={handleSend}
+                disabled={!current}
+                style={styles.button}
+            />
+        </AuthScreen>
     );
 };
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    container: { paddingHorizontal: 36, paddingBottom: 40 },
-
-    logo: { width: 198, height: 198, resizeMode: 'contain', alignSelf: 'center' },
-    title: { fontSize: 32, lineHeight: 40, fontWeight: '700', color: '#021E79', textAlign: 'center', alignSelf: 'stretch', marginTop: -19 },
-    subtitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: '#292727', marginTop: 25 },
-    helper: { fontSize: 12, lineHeight: 14, color: '#626262', marginTop: 13, marginBottom: 33 },
-
     card: {
-        width: '100%',
-        height: 87,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#C4C4C4',
-        backgroundColor: '#FFFFFF',
-        marginBottom: 23,
-    },
-    cardSelected: { backgroundColor: '#E6EBF9', borderColor: '#021E79' },
-
-    iconBox: {
-        position: 'absolute',
-        left: 13,
-        top: 11,
-        width: 35,
-        height: 38,
-        borderRadius: 10,
+        flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
+        gap: 12,
+        padding: 14,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: COLORS.border,
+        backgroundColor: COLORS.white,
+        marginBottom: 12,
     },
-    iconBoxSelected: { backgroundColor: '#021E79' },
-    iconBoxIdle: { backgroundColor: '#D9D9D9' },
-    icon: { width: 23, height: 23, resizeMode: 'contain' },
-
-    textBlock: { position: 'absolute', left: 56, top: 16, right: 56 },
-    cardTitle: { fontSize: 12, lineHeight: 14, fontWeight: '700', letterSpacing: 0.24, color: '#000000' },
-    cardMasked: { fontSize: 12, lineHeight: 14, fontWeight: '700', letterSpacing: 0.24, color: '#3F3F3F', marginTop: 3 },
-    cardDescription: { fontSize: 12, lineHeight: 14, color: '#626262', marginTop: 3 },
-
+    cardSelected: { backgroundColor: COLORS.tint, borderColor: COLORS.primary },
+    iconBox: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    iconBoxSelected: { backgroundColor: COLORS.brand },
+    iconBoxIdle: { backgroundColor: COLORS.tint },
+    icon: { width: 24, height: 24, resizeMode: 'contain' },
+    textBlock: { flex: 1 },
+    cardTitle: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
+    cardMasked: { fontSize: 14, fontWeight: '600', color: COLORS.label, marginTop: 2 },
+    cardDescription: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
     radio: {
-        position: 'absolute',
-        right: 22,
-        top: 12,
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 1,
-        borderColor: '#C4C4C4',
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8A93A6',
+        backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center',
     },
-    radioSelected: { backgroundColor: '#021E79', borderColor: '#021E79' },
-    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#FFFFFF' },
-
-    button: {
-        alignSelf: 'center',
-        width: '100%',
-        height: 46,
-        marginTop: 11,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.3)',
-        backgroundColor: '#0255AF', // fallback where the gradient isn't supported
-        backgroundImage: 'linear-gradient(to right, #0255AF, #04A5A5)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    buttonDisabled: { opacity: 0.6 },
-    buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+    radioSelected: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' },
+    button: { marginTop: 10 },
 });
 
 export default SendOTP;

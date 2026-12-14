@@ -178,6 +178,21 @@ test('a failed email delivery removes the pending OTP so retry is immediate', as
   assert.equal(otpRows.size, 0);
 });
 
+test('a failed SMS delivery is operational and removes the pending OTP', async () => {
+  global.fetch = async () => ({
+    ok: false,
+    status: 403,
+    text: async () => JSON.stringify({ status: 'error', message: 'Failed' }),
+  });
+  const body = signupBody();
+  await assert.rejects(invoke(auth.requestOtp, body), {
+    name: 'ApiError',
+    status: 502,
+    message: 'Failed to send the verification code. Please try again.',
+  });
+  assert.equal(otpRows.size, 0);
+});
+
 test('wrong codes are rejected and do not create an account', async () => {
   const body = signupBody({ otp_channel: 'email' });
   await invoke(auth.requestOtp, body);

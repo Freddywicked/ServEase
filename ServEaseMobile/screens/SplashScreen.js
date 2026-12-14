@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
     View,
     Image,
+    Text,
     StyleSheet,
     ActivityIndicator,
     Animated,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { homeRouteFor, useAuth } from '../context/auth_context';
 import OnboardingTutorial from '../components/OnboardingTutorial';
@@ -88,10 +90,17 @@ const SplashScreen = ({ navigation }) => {
     }
 
     return (
-        <View style={styles.container}>
-            <Image source={require('../assets/logo_servease.png')} style={styles.logo} />
-            <ActivityIndicator style={styles.loader} color="#FFFFFF" size="large" />
-        </View>
+        <LinearGradient
+            colors={['#DCEBFA', '#F7FAFD', '#D4F1EE']}
+            locations={[0, 0.5, 1]}
+            style={styles.container}
+        >
+            <View style={styles.center}>
+                <Image source={require('../assets/logo_servease.png')} style={styles.logo} />
+                <Text style={styles.tagline}>Repairs made easy</Text>
+            </View>
+            <ActivityIndicator style={styles.loader} color="#0057B8" size="large" />
+        </LinearGradient>
     );
 };
 
@@ -100,14 +109,17 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundImage: 'linear-gradient(#00BABA 0%, #0255AF 55%, #04A5A5 100%)',
     },
+    center: { alignItems: 'center' },
     logo: {
-        width: 220,
-        height: 170,
+        width: 200,
+        height: 160,
         resizeMode: 'contain',
-        position: 'absolute',
-        top: '38%',
+    },
+    tagline: {
+        marginTop: 6,
+        fontSize: 15,
+        color: '#5B6475',
     },
     loader: {
         position: 'absolute',

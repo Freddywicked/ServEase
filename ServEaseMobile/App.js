@@ -16,6 +16,7 @@ import SendOTP from './screens/SendOTP';
 import OTPVerification from './screens/OTPVerification';
 import LoginScreen from './screens/LoginScreen';
 import CompleteProfileScreen from './screens/CompleteProfileScreen';
+import GoogleOTPVerification from './screens/GoogleOTPVerification';
 import ForgotPassword from './screens/ForgotPassword';
 import OTPForgotPassword from './screens/OTPForgotPassword';
 import NewPassword from './screens/NewPassword';
@@ -139,6 +140,8 @@ const App = () => {
         <Stack.Screen name="LoginScreen" component={LoginScreen}/>
         {/* First-time Google sign-ins land here to add + verify their phone number */}
         <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen}/>
+        {/* Second step of the Google flow: enter the SMS code sent to the number added above */}
+        <Stack.Screen name="GoogleOTPVerification" component={GoogleOTPVerification}/>
         <Stack.Screen name="ForgotPassword" component={ForgotPassword}/>
         <Stack.Screen name="OTPForgotPassword" component={OTPForgotPassword}/>
         <Stack.Screen name="NewPassword" component={NewPassword}/>

@@ -31,8 +31,8 @@ const config = {
     resendCooldownSeconds: Number(env.OTP_RESEND_COOLDOWN_SECONDS) || 30,
   },
   philsms: {
-    apiToken: env.PHILSMS_API_TOKEN || '',
-    senderId: env.PHILSMS_SENDER_ID || 'PhilSMS',
+    apiToken: (env.PHILSMS_API_TOKEN || '').trim(),
+    senderId: (env.PHILSMS_SENDER_ID || '').trim() || 'PhilSMS',
     allowFallback: nodeEnv !== 'production',
   },
   resend: {
