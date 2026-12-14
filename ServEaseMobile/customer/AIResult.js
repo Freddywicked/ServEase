@@ -8,7 +8,7 @@ import ExitRequestModal, { useExitServiceRequest } from '../components/ExitReque
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { createServiceRequest } from '../api/servicerequest_api';
 import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
-import CloseIcon from '../assets/icon_close.svg';
+import { CloseIcon } from '../assets/icons';
 
 const CURRENT_STEP = 2;
 

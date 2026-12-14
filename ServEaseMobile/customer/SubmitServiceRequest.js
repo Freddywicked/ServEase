@@ -5,8 +5,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import ProgressBar from '../components/ProgressBar';
-import CloseIcon from '../assets/icon_close.svg';
-import CheckIcon from '../assets/icon_check.svg';
+import { CheckIcon, CloseIcon } from '../assets/icons';
 
 const CURRENT_STEP = 4;
 

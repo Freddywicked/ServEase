@@ -8,11 +8,7 @@ import ExitRequestModal, { useExitServiceRequest } from '../components/ExitReque
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { diagnoseServiceRequest } from '../api/servicerequest_api';
 import { submitServiceRequestToProvider } from '../utils/submitServiceRequestToProvider';
-import CloseIcon from '../assets/icon_close.svg';
-import SparkleIcon from '../assets/icon_sparkle.svg';
-import SearchIcon from '../assets/icon_search.svg';
-import CheckCircleIcon from '../assets/icon_check_circle.svg';
-import ShieldIcon from '../assets/icon_shield.svg';
+import { CheckCircleIcon, CloseIcon, SearchIcon, ShieldIcon, SparkleIcon } from '../assets/icons';
 
 const CURRENT_STEP = 2;
 

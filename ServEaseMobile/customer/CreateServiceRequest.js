@@ -16,18 +16,7 @@ import {
     getRadiusMap,
 } from '../api/servicerequest_api';
 import { getCurrentCoordinates } from '../utils/deviceLocation';
-import CloseIcon from '../assets/icon_close.svg';
-import CheckIcon from '../assets/icon_check.svg';
-import HomeIcon from '../assets/icon_home.svg';
-import WrenchIcon from '../assets/icon_wrench.svg';
-import LaptopIcon from '../assets/icon_laptop.svg';
-import PhoneIcon from '../assets/icon_phone.svg';
-import ImageIcon from '../assets/icon_image.svg';
-import UploadIcon from '../assets/icon_upload.svg';
-import CalendarIcon from '../assets/icon_calendar.svg';
-import ChevronRightIcon from '../assets/icon_chevron_right.svg';
-import ChevronLeftIcon from '../assets/icon_chevron_left.svg';
-import LocateIcon from '../assets/icon_locate.svg';
+import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, HomeIcon, ImageIcon, LaptopIcon, LocateIcon, UploadIcon, WrenchIcon } from '../assets/icons';
 
 // Colors are defined locally so this screen stays self-contained.
 const COLORS = {
@@ -55,8 +44,7 @@ const GRADIENT = ['#0057B8', '#00897B'];
 // Picks the icon for a category from its key/label (categories come from the backend).
 const getCategoryIcon = (category) => {
     const text = `${category.key ?? ''} ${category.label ?? ''}`.toLowerCase();
-    if (text.includes('phone')) return PhoneIcon;
-    if (/\bit\b|computer|laptop|device/.test(text)) return LaptopIcon;
+    if (/\bit\b|computer|laptop|device|phone/.test(text)) return LaptopIcon;
     if (text.includes('home')) return HomeIcon;
     return WrenchIcon;
 };

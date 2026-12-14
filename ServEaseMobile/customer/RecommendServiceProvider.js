@@ -8,15 +8,7 @@ import ProgressBar from '../components/ProgressBar';
 import ExitRequestModal, { useExitServiceRequest } from '../components/ExitRequestModal';
 import RadiusSlider, { DEFAULT_CUSTOMER_RADIUS_KM } from '../components/RadiusSlider';
 import { getRecommendedProviders, createServiceRequest } from '../api/servicerequest_api';
-import CloseIcon from '../assets/icon_close.svg';
-import CheckIcon from '../assets/icon_check.svg';
-import CheckCircleIcon from '../assets/icon_check_circle.svg';
-import StarIcon from '../assets/icon_star.svg';
-import PinIcon from '../assets/icon_pin.svg';
-import ClockIcon from '../assets/icon_clock.svg';
-import SearchIcon from '../assets/icon_search.svg';
-import ChevronRightIcon from '../assets/icon_chevron_right.svg';
-import ChevronLeftIcon from '../assets/icon_chevron_left.svg';
+import { CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, CloseIcon, PinIcon, SearchIcon, StarIcon } from '../assets/icons';
 
 // Colors are defined locally so this screen stays self-contained.
 const COLORS = {
@@ -467,7 +459,7 @@ const RecommendServiceProvider = ({ navigation }) => {
                 </View>
 
                 <View style={styles.ratingRow}>
-                    <StarIcon width={16} height={16} color={COLORS.star} />
+                    <StarIcon width={16} height={16} color={COLORS.star} fill={COLORS.star} />
                     <Text style={styles.ratingText}>
                         {provider.rating !== null && provider.rating !== undefined ? Number(provider.rating).toFixed(1) : 'New'}
                     </Text>
