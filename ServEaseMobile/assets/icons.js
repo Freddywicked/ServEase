@@ -1,3 +1,4 @@
+export { default as BellIcon } from './bell.svg';
 export { default as CalendarIcon } from './calendar.svg';
 export { default as CameraIcon } from './camera.svg';
 export { default as CheckCircleIcon } from './circle-check.svg';

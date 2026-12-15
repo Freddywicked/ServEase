@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { BellIcon } from '../assets/icons';
 
 const MAX_DISPLAY = 99;
 
@@ -17,7 +18,7 @@ const NotificationBell = ({ count = 0, onPress, style }) => {
             accessibilityRole="button"
             accessibilityLabel={hasUnread ? `Notifications, ${label} new` : 'Notifications'}
         >
-            <Image source={require('../assets/icon_ringbell.png')} style={styles.bellIcon} />
+            <BellIcon width={27} height={27} color="#0A1F7A" />
             {hasUnread && (
                 <View style={[styles.badge, overflow && styles.badgeWide]}>
                     <Text style={[styles.badgeText, overflow && styles.badgeTextWide]}>{label}</Text>
@@ -28,11 +29,6 @@ const NotificationBell = ({ count = 0, onPress, style }) => {
 };
 
 const styles = StyleSheet.create({
-    bellIcon: {
-        width: 27,
-        height: 27,
-        resizeMode: 'contain',
-    },
     badge: {
         position: 'absolute',
         top: -3,
