@@ -19,7 +19,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { MEDIA_LIMITS, REPORTER_ROLES, submitReport } from '../api/report_api';
 import Svg, { Path } from 'react-native-svg';
-import { ChevronLeftIcon, CloseIcon, ImageIcon } from '../assets/icons/icons';
+import { ChevronLeftIcon, CloseIcon, ImageIcon } from '../assets/icons';
 
 
 // Local design values (self-contained on purpose: no shared file).

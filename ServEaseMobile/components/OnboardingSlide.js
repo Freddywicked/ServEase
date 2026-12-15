@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet, useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { StarIcon as StarSvg } from '../assets/icons/icons';
+import { StarIcon as StarSvg } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {

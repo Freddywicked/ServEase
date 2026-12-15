@@ -5,7 +5,7 @@ import { useChatUnreadCount, useChatUnreadPolling } from '../utils/chatUnread';
 import { useTrackBadges, useTrackBadgePolling } from '../utils/trackBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { HomeIcon, SearchIcon, WrenchIcon } from '../assets/icons/icons';
+import { HomeIcon, SearchIcon, WrenchIcon } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {

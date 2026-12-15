@@ -10,7 +10,7 @@ import {
 } from '../utils/providerTabBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
-import { HomeIcon, WrenchIcon } from '../assets/icons/icons';
+import { HomeIcon, WrenchIcon } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {

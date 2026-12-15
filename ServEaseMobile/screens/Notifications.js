@@ -8,7 +8,7 @@ import { formatTimeAgo } from '../utils/formatters';
 import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 import { openNotification } from '../utils/notificationActions';
 import Svg, { Path } from 'react-native-svg';
-import { CheckCircleIcon, ChevronLeftIcon, CloseIcon } from '../assets/icons/icons';
+import { CheckCircleIcon, ChevronLeftIcon, CloseIcon } from '../assets/icons';
 
 
 // Local design values (self-contained on purpose: no shared file).

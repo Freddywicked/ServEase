@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { CheckIcon, CloseIcon } from '../assets/icons/icons';
+import { CheckIcon, CloseIcon } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {

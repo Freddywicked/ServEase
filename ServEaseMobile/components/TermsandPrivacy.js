@@ -6,7 +6,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { TERMS_BLOCKS } from './TermsContent';
-import { CloseIcon } from '../assets/icons/icons';
+import { CloseIcon } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {

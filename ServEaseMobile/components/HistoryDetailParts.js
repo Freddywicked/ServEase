@@ -5,7 +5,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { formatMoney } from '../utils/historyHelpers';
 import Svg, { Path } from 'react-native-svg';
-import { ChevronLeftIcon, CloseIcon } from '../assets/icons/icons';
+import { ChevronLeftIcon, CloseIcon } from '../assets/icons';
 
 
 // Local design values (self-contained on purpose: no shared file).

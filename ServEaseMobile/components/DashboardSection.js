@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { ChevronRightIcon } from '../assets/icons/icons';
+import { ChevronRightIcon } from '../assets/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {
