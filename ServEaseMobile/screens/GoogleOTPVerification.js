@@ -16,8 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { requestPhoneOtp, verifyPhoneOtp } from '../api/client';
 import { useAuth, homeRouteFor } from '../context/auth_context';
-import ChevronLeftIcon from '../assets/icons/chevron-left.svg';
-import CheckIcon from '../assets/icons/check.svg';
+import ChevronLeftIcon from '../assets/chevron-left.svg';
+import CheckIcon from '../assets/check.svg';
 
 // ---------------------------------------------------------------------------
 // UI pieces used by this screen. They live in this file on purpose so each

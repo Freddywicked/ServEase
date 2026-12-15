@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { OTP_CHANNELS, maskPhone, maskEmail } from '../utils/otpChannel';
-import ChevronLeftIcon from '../assets/icons/chevron-left.svg';
+import ChevronLeftIcon from '../assets/chevron-left.svg';
 
 // ---------------------------------------------------------------------------
 // UI pieces used by this screen. They live in this file on purpose so each

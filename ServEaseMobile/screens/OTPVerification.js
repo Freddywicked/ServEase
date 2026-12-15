@@ -19,7 +19,7 @@ import { ACCOUNT_CREATED_KEY } from './SplashScreen';
 import { requestOtp, register } from '../api/client';
 import { useAuth } from '../context/auth_context';
 import { isValidChannel, maskedDestination } from '../utils/otpChannel';
-import ChevronLeftIcon from '../assets/icons/chevron-left.svg';
+import ChevronLeftIcon from '../assets/chevron-left.svg';
 
 // ---------------------------------------------------------------------------
 // UI pieces used by this screen. They live in this file on purpose so each
