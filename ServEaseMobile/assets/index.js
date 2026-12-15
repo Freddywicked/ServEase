@@ -12,6 +12,7 @@ export { default as ImageIcon } from './image.svg';
 export { default as LaptopIcon } from './laptop-minimal.svg';
 export { default as LocateIcon } from './locate-fixed.svg';
 export { default as PinIcon } from './map-pin.svg';
+export { default as PlusIcon } from './plus.svg';
 export { default as SearchIcon } from './search.svg';
 export { default as ShieldIcon } from './shield-check.svg';
 export { default as SparkleIcon } from './sparkles.svg';
