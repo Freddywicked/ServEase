@@ -13,6 +13,17 @@ import useNotificationBadge from '../hooks/useNotificationBadge';
 import useApplicationNoticeVisibility from '../hooks/useApplicationNoticeVisibility';
 import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 import { DashboardSection, DashboardItem, DashboardEmpty } from '../components/DashboardSection';
+import { PlusIcon, ChevronRightIcon, ClockIcon, CheckCircleIcon, CloseIcon } from '../assets/icons';
+
+// Local palette (this screen is self-contained on purpose).
+const C = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+};
 
 // Preview limit set to 5 items per container
 const PREVIEW_LIMIT = 5;
@@ -23,17 +34,25 @@ const APPLICATION_NOTICES = {
         title: 'Service Provider application pending',
         message: "Your application is under review. We'll notify you here when the admin makes a decision.",
         tone: 'pending',
+        Icon: ClockIcon,
     },
     verified: {
         title: 'Service Provider application approved',
         message: 'Congratulations! Your application has been approved. You can now switch to your Service Provider account.',
         tone: 'approved',
+        Icon: CheckCircleIcon,
     },
     rejected: {
         title: 'Service Provider application declined',
         message: 'Your application was declined. Open your notifications to see the reason and review your application details.',
         tone: 'declined',
+        Icon: CloseIcon,
     },
+};
+const BANNER_ICON_COLORS = {
+    pending: '#854D0E',
+    approved: '#166534',
+    declined: '#991B1B',
 };
 
 const formatRequestTitle = (item) => {
@@ -175,15 +194,17 @@ const CustomerDashboard = ({ navigation }) => {
 
     const emptyMessage = (fallback) => (loadFailed ? "Couldn't load. Tap to retry." : fallback);
 
+    const NoticeIcon = applicationNotice?.Icon;
+
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
+            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 <View style={styles.headerRow}>
                     <View style={styles.headerTextWrap}>
+                        <Text style={styles.subtitle}>What needs fixing today?</Text>
                         <Text style={styles.welcomeText} numberOfLines={1} adjustsFontSizeToFit>
                             Welcome, {customerName}!
                         </Text>
-                        <Text style={styles.subtitle}>What needs fixing today?</Text>
                     </View>
                     <NotificationBell
                         count={notificationCount}
@@ -199,25 +220,41 @@ const CustomerDashboard = ({ navigation }) => {
                         accessibilityLiveRegion="polite"
                         accessibilityLabel={applicationNotice.title}
                     >
-                        <Text style={[styles.applicationBannerTitle, styles[`${applicationNotice.tone}BannerTitle`]]}>
-                            {applicationNotice.title}
-                        </Text>
-                        <Text style={styles.applicationBannerText}>{applicationNotice.message}</Text>
+                        <View style={styles.applicationBannerIcon}>
+                            <NoticeIcon width={20} height={20} color={BANNER_ICON_COLORS[applicationNotice.tone]} />
+                        </View>
+                        <View style={styles.applicationBannerBody}>
+                            <Text style={[styles.applicationBannerTitle, styles[`${applicationNotice.tone}BannerTitle`]]}>
+                                {applicationNotice.title}
+                            </Text>
+                            <Text style={styles.applicationBannerText}>{applicationNotice.message}</Text>
+                        </View>
                     </View>
                 )}
 
-                <TouchableOpacity onPress={handleCreateServiceRequest} activeOpacity={0.85}>
+                <TouchableOpacity
+                    onPress={handleCreateServiceRequest}
+                    activeOpacity={0.85}
+                    style={styles.heroShadow}
+                    accessibilityRole="button"
+                    accessibilityLabel="Create Service Request"
+                >
                     <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
+                        colors={[C.blue, C.teal]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
-                        style={styles.createRequestButton}
+                        style={styles.hero}
                     >
-                        <Text style={styles.createRequestText}>Create Service Request</Text>
+                        <View style={styles.heroIconWrap}>
+                            <PlusIcon width={24} height={24} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.heroTextWrap}>
+                            <Text style={styles.heroTitle}>Create Service Request</Text>
+                            <Text style={styles.heroSub}>Takes about 2 minutes</Text>
+                        </View>
+                        <ChevronRightIcon width={22} height={22} color="#FFFFFF" />
                     </LinearGradient>
                 </TouchableOpacity>
-
-                <View style={styles.divider} />
 
                 {/* Active Repair Container (Displays up to 5 items) */}
                 <DashboardSection title="Active Repair" onActionPress={goToTrack} style={styles.firstSection}>
@@ -269,46 +306,52 @@ const CustomerDashboard = ({ navigation }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: C.bg,
     },
     scrollContent: {
-        paddingHorizontal: 29,
-        paddingTop: 33,
+        paddingHorizontal: 20,
+        paddingTop: 28,
         paddingBottom: 37,
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 25,
+        alignItems: 'center',
     },
     headerTextWrap: {
         flex: 1,
         marginRight: 14,
     },
-    welcomeText: {
-        fontSize: 35,
-        lineHeight: 42,
-        fontWeight: '700',
-        color: '#021E79',
-    },
     subtitle: {
-        fontSize: 15,
+        fontSize: 14,
         lineHeight: 20,
+        color: C.muted,
+    },
+    welcomeText: {
+        fontSize: 26,
+        lineHeight: 34,
         fontWeight: '700',
-        color: '#000000',
-        opacity: 0.7,
-        marginTop: 9,
+        color: C.navy,
+        marginTop: 2,
+        letterSpacing: -0.26,
     },
     bellButton: {
-        marginTop: 7,
-        marginRight: 12,
+        marginLeft: 4,
     },
     applicationBanner: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
         borderWidth: 1,
-        borderRadius: 12,
-        padding: 16,
-        marginBottom: 18,
+        borderRadius: 16,
+        padding: 14,
+        marginTop: 18,
+    },
+    applicationBannerIcon: {
+        marginTop: 1,
+        marginRight: 10,
+    },
+    applicationBannerBody: {
+        flex: 1,
     },
     pendingBanner: {
         borderColor: '#F2C94C',
@@ -342,30 +385,51 @@ const styles = StyleSheet.create({
         lineHeight: 20,
         color: '#484040',
     },
-    createRequestButton: {
-        minHeight: 54,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: 'rgba(0, 0, 0, 0.3)',
-        marginHorizontal: -1,
+    heroShadow: {
+        marginTop: 18,
+        borderRadius: 22,
+        backgroundColor: C.blue,
+        shadowColor: C.blue,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 20,
+        elevation: 6,
+    },
+    hero: {
+        height: 92,
+        borderRadius: 22,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 18,
+    },
+    heroIconWrap: {
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        backgroundColor: 'rgba(255, 255, 255, 0.22)',
         alignItems: 'center',
         justifyContent: 'center',
+        marginRight: 14,
     },
-    createRequestText: {
-        color: '#FFFFFF',
-        fontSize: 16,
+    heroTextWrap: {
+        flex: 1,
+    },
+    heroTitle: {
+        fontSize: 18,
+        lineHeight: 24,
         fontWeight: '700',
+        color: '#FFFFFF',
     },
-    divider: {
-        height: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        marginTop: 26,
+    heroSub: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: '#FFFFFF',
     },
     firstSection: {
-        marginTop: 37,
+        marginTop: 20,
     },
     nextSection: {
-        marginTop: 12,
+        marginTop: 14,
     },
 });
 
