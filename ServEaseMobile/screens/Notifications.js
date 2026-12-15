@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, StyleSheet,
+    View, Text, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getNotifications } from '../api/servicerequest_api';
 import { formatTimeAgo } from '../utils/formatters';
 import { useNotificationBannerStore } from '../utils/notificationBannerStore';
 import { openNotification } from '../utils/notificationActions';
+import Svg, { Path } from 'react-native-svg';
+import { CheckCircleIcon, ChevronLeftIcon, CloseIcon } from '../assets/icons/icons';
+
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {
@@ -19,30 +22,64 @@ const COLORS = {
     border: '#E6EAF2',
 };
 
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    'chevron-left': ChevronLeftIcon,
+    'circle-check': CheckCircleIcon,
+    x: CloseIcon,
+};
+
+const ICONS = {
+    bell: (
+        <>
+            <Path d="M10.268 21a2 2 0 0 0 3.464 0"/><Path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>
+        </>
+    ),
+    'file-text': (
+        <>
+            <Path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><Path d="M14 2v5a1 1 0 0 0 1 1h5"/><Path d="M10 9H8"/><Path d="M16 13H8"/><Path d="M16 17H8"/>
+        </>
+    ),
+    'arrow-left-right': (
+        <>
+            <Path d="M8 3 4 7l4 4"/><Path d="M4 7h16"/><Path d="m16 21 4-4-4-4"/><Path d="M20 17H4"/>
+        </>
+    ),
+    'currency-peso': (
+        <>
+            <Path d="M8 19v-14h3.5a4.5 4.5 0 1 1 0 9h-3.5" /><Path d="M18 8h-12" /><Path d="M18 11h-12" />
+        </>
+    ),
+    'message-circle': (
+        <>
+            <Path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>
+        </>
+    ),
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+            {ICONS[name]}
+        </Svg>
+    );
+};
+
 const NOTIFICATION_LIMIT = 50;
 
 // Icon tile per kind of notification (colors from the improved design).
 const TONES = {
-    default: { bg: '#EAF1FB', fg: '#0057B8', glyph: '!' },
-    quotation: { bg: '#EAF1FB', fg: '#0057B8', glyph: '≡' },
-    negotiation: { bg: '#FFF1D6', fg: '#8A5300', glyph: '⇄' },
-    payment: { bg: '#E3F6EA', fg: '#176B3A', glyph: '₱' },
-    message: { bg: '#EAF1FB', fg: '#0057B8', glyph: '✉' },
-    success: { bg: '#E3F6EA', fg: '#176B3A', glyph: '✓' },
-    declined: { bg: '#FDECEA', fg: '#B3261E', glyph: '✕' },
+    default: { bg: '#EAF1FB', fg: '#0057B8', icon: 'bell' },
+    quotation: { bg: '#EAF1FB', fg: '#0057B8', icon: 'file-text' },
+    negotiation: { bg: '#FFF1D6', fg: '#8A5300', icon: 'arrow-left-right' },
+    payment: { bg: '#E3F6EA', fg: '#176B3A', icon: 'currency-peso' },
+    message: { bg: '#EAF1FB', fg: '#0057B8', icon: 'message-circle' },
+    success: { bg: '#E3F6EA', fg: '#176B3A', icon: 'circle-check' },
+    declined: { bg: '#FDECEA', fg: '#B3261E', icon: 'x' },
 };
 
-// Once your downloaded icons are in the assets folder, uncomment the ones you have
-// (rename the files to match yours). A kind without an icon keeps its glyph above.
-const TYPE_ICONS = {
-    // default: require('../assets/icon_notification.png'),
-    // quotation: require('../assets/icon_document_colored.png'),
-    // negotiation: require('../assets/icon_swap.png'),
-    // payment: require('../assets/icon_wallet.png'),
-    // message: require('../assets/icon_chatbubble_colored.png'),
-    // success: require('../assets/icon_check.png'),
-    // declined: require('../assets/icon_close.png'),
-};
 
 const getKind = (item) => {
     const type = String(item.type || '').toLowerCase();
@@ -164,7 +201,7 @@ const Notifications = ({ navigation, route }) => {
                     accessibilityRole="button"
                     accessibilityLabel="Go back"
                 >
-                    <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+                    <Icon name="chevron-left" size={22} color="#0A1F7A" />
                 </TouchableOpacity>
                 <Text style={styles.title} accessibilityRole="header">Notifications</Text>
                 {shownNew > 0 ? (
@@ -219,11 +256,7 @@ const Notifications = ({ navigation, route }) => {
                                         accessibilityHint={ACTION_LABELS[item.type] ? `${ACTION_LABELS[item.type]}` : 'Opens the notification'}
                                     >
                                         <View style={[styles.iconTile, { backgroundColor: tone.bg }]}>
-                                            {TYPE_ICONS[kind] ? (
-                                                <Image source={TYPE_ICONS[kind]} style={[styles.iconImage, { tintColor: tone.fg }]} />
-                                            ) : (
-                                                <Text style={[styles.iconGlyph, { color: tone.fg }]}>{tone.glyph}</Text>
-                                            )}
+                                            <Icon name={tone.icon} size={22} color={tone.fg} />
                                         </View>
                                         <View style={styles.cardBody}>
                                             <Text style={[styles.heading, isNew ? styles.headingNew : null]}>{heading}</Text>
@@ -263,7 +296,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    backIcon: { width: 22, height: 22, resizeMode: 'contain' },
     title: { flex: 1, marginLeft: 12, fontSize: 26, lineHeight: 32, fontWeight: '700', color: COLORS.navy },
     markRead: { minHeight: 44, justifyContent: 'center', paddingLeft: 8 },
     markReadText: { fontSize: 13, fontWeight: '600', color: COLORS.blue },

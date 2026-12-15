@@ -1,163 +1,121 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import {
-    View, Text, Image, ScrollView, Modal, Pressable, TouchableOpacity,
-    PanResponder, StyleSheet, useWindowDimensions,
+    View, Text, ScrollView, Modal, Pressable, TouchableOpacity,
+    StyleSheet, useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
 import { TERMS_BLOCKS } from './TermsContent';
+import { CloseIcon } from '../assets/icons/icons';
 
-const DESIGN_W = 402;
-const DESIGN_H = 1026;
+// Local design values (self-contained on purpose: no shared file).
+const COLORS = {
+    blue: '#0057B8',
+    border: '#E6EAF2',
+    borderStrong: '#CBD3E3',
+    navy: '#0A1F7A',
+    surface: '#FFFFFF',
+    tint: '#EAF1FB',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
+const GRADIENT_PROPS = { colors: GRADIENT, start: { x: 0, y: 0 }, end: { x: 1, y: 0 } };
+
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    x: CloseIcon,
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return null;
+};
+
+const SHEET_TOP_GAP = 96; // space left above the sheet so the screen underneath still shows
 
 const TermsBlock = ({ block }) => {
     switch (block.type) {
         case 'gap':
             return <View style={styles.gap} />;
+        case 'h':
+            return <Text style={styles.heading} accessibilityRole="header">{block.text}</Text>;
         case 'b':
             return (
                 <View style={styles.listRow}>
-                    <Text style={[styles.text, styles.bulletMarker]}>•</Text>
+                    <View style={styles.bulletDot} />
                     <Text style={[styles.text, styles.listText]}>{block.text}</Text>
                 </View>
             );
         case 'n':
             return (
                 <View style={styles.listRow}>
-                    <Text style={[styles.text, styles.numberMarker]}>{`${block.num}.`}</Text>
+                    <View style={styles.numberBadge}>
+                        <Text style={styles.numberText}>{block.num}</Text>
+                    </View>
                     <Text style={[styles.text, styles.listText]}>{block.text}</Text>
                 </View>
             );
-        default: // 'p' and 'h'
+        default: // 'p'
             return <Text style={styles.text}>{block.text}</Text>;
     }
 };
 
-// Mounted fresh each time the modal opens, so the scroll position and thumb always start at the top.
+// Mounted fresh each time the modal opens, so the scroll position always starts at the top.
 const TermsBody = ({ onClose }) => {
-    const { width, height } = useWindowDimensions();
-    const s = Math.min(width / DESIGN_W, height / DESIGN_H);
-    const px = (v) => v * s;
-
-    const scrollRef = useRef(null);
-    const [thumbTop, setThumbTop] = useState(0);
-    // Height of the text area (measured), which is also the height of the scrollbar track.
-    const [trackH, setTrackH] = useState(px(401));
-
-    // Scrollbar geometry (Figma: track 15 wide, thumb 8 x 25 with 1px inset).
-    const thumbH = px(25);
-    const travel = Math.max(trackH - thumbH - 2, 0); // distance the thumb can move
-
-    // Latest numbers for the PanResponder, which is created only once.
-    const m = useRef({ maxScroll: 0, contentH: 0, viewH: 0, thumbTop: 0, travel });
-    m.current.travel = travel;
-
-    const updateMaxScroll = () => {
-        m.current.maxScroll = Math.max(m.current.contentH - m.current.viewH, 0);
-    };
-
-    const setThumb = (top) => {
-        m.current.thumbTop = top;
-        setThumbTop(top);
-    };
-
-    // Keep the thumb in step with the text (finger scroll, momentum, or scrollTo).
-    const handleScroll = (e) => {
-        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-        m.current.contentH = contentSize.height;
-        m.current.viewH = layoutMeasurement.height;
-        updateMaxScroll();
-        const ratio = m.current.maxScroll > 0 ? Math.min(Math.max(contentOffset.y / m.current.maxScroll, 0), 1) : 0;
-        setThumb(ratio * m.current.travel);
-    };
-
-    // Move the thumb to `top` and scroll the text to match.
-    const moveThumbTo = (top) => {
-        const clamped = Math.min(Math.max(top, 0), m.current.travel);
-        const ratio = m.current.travel > 0 ? clamped / m.current.travel : 0;
-        setThumb(clamped);
-        scrollRef.current?.scrollTo({ y: ratio * m.current.maxScroll, animated: false });
-    };
-
-    // Drag the thumb.
-    const dragStart = useRef(0);
-    const panResponder = useRef(
-        PanResponder.create({
-            onStartShouldSetPanResponder: () => true,
-            onMoveShouldSetPanResponder: () => true,
-            onPanResponderTerminationRequest: () => false,
-            onPanResponderGrant: () => { dragStart.current = m.current.thumbTop; },
-            onPanResponderMove: (_, g) => moveThumbTo(dragStart.current + g.dy),
-        })
-    ).current;
-
-    // Card sides sit 23/402 of the screen width in from the edges, like Figma.
-    const sideMargin = (width * 23) / DESIGN_W;
+    const { height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
 
     return (
-        // 50% white wash over the screen underneath (Figma "Rectangle 3518").
-        <View style={[styles.backdrop, { paddingTop: px(55) }]}>
-            {/* Logo, above the card (it ends before the card begins) */}
-            <Image
-                source={require('../assets/logo_servease.png')}
-                style={{ width: px(116), height: px(116), resizeMode: 'contain' }}
+        <View style={styles.backdrop}>
+            {/* Tap the dimmed area above the sheet to close */}
+            <Pressable
+                style={StyleSheet.absoluteFill}
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Close terms"
             />
 
-            {/* The floating card (Figma: top 181, height 632, radius 20) */}
-            <View
-                style={[
-                    styles.card,
-                    { marginTop: px(10), marginHorizontal: sideMargin, height: px(632), borderRadius: px(20) },
-                ]}
-            >
-                {/* Title */}
-                <Text style={[styles.title, { marginTop: px(18), marginBottom: px(18) }]}>
-                    Terms of Service and Privacy Policy
-                </Text>
+            <View style={[styles.sheet, { height: height - SHEET_TOP_GAP }]}>
+                <View style={styles.handle} />
 
-                {/* Terms text + scrollbar */}
-                <View
-                    style={[styles.bodyRow, { marginLeft: px(34), marginRight: px(8) }]}
-                    onLayout={(e) => setTrackH(e.nativeEvent.layout.height)}
-                >
-                    <ScrollView
-                        ref={scrollRef}
-                        style={{ flex: 1, marginRight: px(12) }}
-                        onScroll={handleScroll}
-                        onContentSizeChange={(_, h) => { m.current.contentH = h; updateMaxScroll(); }}
-                        onLayout={(e) => { m.current.viewH = e.nativeEvent.layout.height; updateMaxScroll(); }}
-                        scrollEventThrottle={16}
-                        showsVerticalScrollIndicator={false}
-                        nestedScrollEnabled
+                <View style={styles.header}>
+                    <Text style={styles.title} accessibilityRole="header">
+                        Terms of Service and Privacy Policy
+                    </Text>
+                    <TouchableOpacity
+                        style={styles.closeButton}
+                        onPress={onClose}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
                     >
-                        {TERMS_BLOCKS.map((block, i) => (
-                            <TermsBlock key={i} block={block} />
-                        ))}
-                    </ScrollView>
-
-                    {/* Scrollbar: tap the track to jump, drag the thumb to scroll */}
-                    <Pressable
-                        style={[styles.track, { width: px(15), height: trackH }]}
-                        onPress={(e) => moveThumbTo(e.nativeEvent.locationY - thumbH / 2)}
-                    >
-                        <View
-                            {...panResponder.panHandlers}
-                            style={{ position: 'absolute', left: 0, right: 0, top: 1 + thumbTop, height: thumbH, alignItems: 'center' }}
-                        >
-                            <View style={{ width: px(8), height: thumbH, borderRadius: 4, backgroundColor: '#C1C1C1' }} />
-                        </View>
-                    </Pressable>
+                        <Icon name="x" size={18} color={COLORS.navy} />
+                    </TouchableOpacity>
                 </View>
 
-                {/* Done button (Figma: 262 x 31) */}
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={onClose}
-                    style={[
-                        styles.doneButton,
-                        { marginTop: px(10), marginBottom: px(19), marginHorizontal: px(48), height: Math.max(px(31), 34) },
-                    ]}
+                <ScrollView
+                    style={styles.body}
+                    contentContainerStyle={styles.bodyContent}
+                    showsVerticalScrollIndicator
+                    nestedScrollEnabled
                 >
-                    <Text style={styles.doneText}>Done</Text>
-                </TouchableOpacity>
+                    {TERMS_BLOCKS.map((block, i) => (
+                        <TermsBlock key={i} block={block} />
+                    ))}
+                </ScrollView>
+
+                <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={onClose}
+                        style={styles.doneWrap}
+                        accessibilityRole="button"
+                        accessibilityLabel="Done"
+                    >
+                        <LinearGradient {...GRADIENT_PROPS} style={styles.doneButton}>
+                            <Text style={styles.doneText}>Done</Text>
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -166,7 +124,7 @@ const TermsBody = ({ onClose }) => {
 const TermsAndPrivacy = ({ visible, onClose }) => (
     <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={visible}
         statusBarTranslucent
         onRequestClose={onClose}
@@ -176,59 +134,50 @@ const TermsAndPrivacy = ({ visible, onClose }) => (
 );
 
 const styles = StyleSheet.create({
-    // Rectangle 3518: white at 50% over the screen underneath
-    backdrop: { flex: 1, backgroundColor: 'rgba(255,255,255,0.5)', alignItems: 'center' },
+    backdrop: { flex: 1, backgroundColor: 'rgba(11,27,77,0.55)', justifyContent: 'flex-end' },
 
-    card: {
-        alignSelf: 'stretch',
-        backgroundColor: '#FFFFFF',
-        // A white card on a white wash has no edge of its own, so give it one: a hairline border
-        // and a soft shadow make it read as floating above the screen underneath.
-        borderWidth: 1,
-        borderColor: '#E1E5EA',
-        elevation: 12,
-        shadowColor: '#000000',
-        shadowOpacity: 0.18,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
+    // Bottom sheet with a grab handle, like the improved design.
+    sheet: {
+        backgroundColor: COLORS.surface,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        overflow: 'hidden',
     },
-
-    title: {
-        textAlign: 'center',
-        fontSize: 13,
-        lineHeight: 17,
-        fontWeight: '700',
-        color: '#18315B',
+    handle: {
+        width: 40, height: 4, borderRadius: 2, backgroundColor: COLORS.borderStrong,
+        alignSelf: 'center', marginTop: 10, marginBottom: 6,
     },
+    header: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12,
+        borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    },
+    title: { flex: 1, marginRight: 12, fontSize: 19, lineHeight: 24, fontWeight: '700', color: COLORS.navy },
+    closeButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
+    },
+    closeText: { fontSize: 16, fontWeight: '600', color: COLORS.navy },
 
-    bodyRow: { flex: 1, flexDirection: 'row' },
+    body: { flex: 1 },
+    bodyContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
 
-    text: { fontSize: 10, lineHeight: 12, color: '#000000' },
+    text: { fontSize: 14, lineHeight: 22, color: '#2A3347' },
+    heading: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: COLORS.navy, marginTop: 18, marginBottom: 8 },
     gap: { height: 12 },
-    listRow: { flexDirection: 'row' },
-    bulletMarker: { width: 8, marginLeft: 8, fontSize: 8 },
-    numberMarker: { width: 14, marginLeft: 2 },
+    listRow: { flexDirection: 'row', marginBottom: 8 },
     listText: { flex: 1 },
-
-    // Scrollbar track
-    track: {
-        backgroundColor: '#FAFAFA',
-        borderLeftWidth: 1,
-        borderLeftColor: '#E8E8E8',
-        borderRightWidth: 1,
-        borderRightColor: '#F0F0F0',
+    bulletDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.blue, marginTop: 8, marginRight: 10 },
+    numberBadge: {
+        width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.tint,
+        alignItems: 'center', justifyContent: 'center', marginTop: 0, marginRight: 10,
     },
+    numberText: { fontSize: 12, fontWeight: '700', color: COLORS.blue },
 
-    doneButton: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#0255AF', // fallback where the gradient isn't supported
-        backgroundImage: 'linear-gradient(to right, #0255AF, #04A5A5)',
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.3)',
-        borderRadius: 8,
-    },
-    doneText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border, backgroundColor: COLORS.surface },
+    doneWrap: { borderRadius: 16, overflow: 'hidden' },
+    doneButton: { height: 52, alignItems: 'center', justifyContent: 'center' },
+    doneText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });
 
 export default TermsAndPrivacy;

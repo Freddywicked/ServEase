@@ -16,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { requestPhoneOtp, verifyPhoneOtp } from '../api/client';
 import { useAuth, homeRouteFor } from '../context/auth_context';
+import ChevronLeftIcon from '../assets/icons/chevron-left.svg';
+import CheckIcon from '../assets/icons/check.svg';
 
 // ---------------------------------------------------------------------------
 // UI pieces used by this screen. They live in this file on purpose so each
@@ -56,7 +58,7 @@ const BackButton = ({ onPress }) => (
         accessibilityLabel="Back"
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
     >
-        <Image source={require('../assets/icon_back_button.png')} style={kit.backIcon} />
+        <ChevronLeftIcon width={24} height={24} color={COLORS.brand} />
     </TouchableOpacity>
 );
 
@@ -188,7 +190,7 @@ const Banner = ({ tone = 'error', children, style }) => {
 const Chip = ({ children }) => (
     <View style={kit.chipWrap}>
         <View style={kit.chip}>
-            <Text style={kit.chipCheck}>✓</Text>
+            <CheckIcon width={14} height={14} color={COLORS.success} />
             <Text style={kit.chipText}>{children}</Text>
         </View>
     </View>
@@ -199,7 +201,6 @@ const kit = StyleSheet.create({
         width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.white, borderWidth: 1,
         borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8,
     },
-    backIcon: { width: 12, height: 20, resizeMode: 'contain', tintColor: COLORS.brand },
     flex: { flex: 1 },
     safeArea: { flex: 1, backgroundColor: COLORS.bg },
     container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
@@ -230,7 +231,6 @@ const kit = StyleSheet.create({
         flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.successBg,
         borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6,
     },
-    chipCheck: { fontSize: 13, fontWeight: '700', color: COLORS.success },
     chipText: { fontSize: 12, fontWeight: '600', color: COLORS.success },
 });
 

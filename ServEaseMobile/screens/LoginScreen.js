@@ -19,6 +19,8 @@ import { ACCOUNT_CREATED_KEY } from './SplashScreen';
 import { login } from '../api/client';
 import { signInWithGoogle } from '../utils/googleSignIn';
 import { useAuth, homeRouteFor } from '../context/auth_context';
+import ChevronLeftIcon from '../assets/icons/chevron-left.svg';
+import EyeIcon from '../assets/icons/eye.svg';
 
 // ---------------------------------------------------------------------------
 // UI pieces used by this screen. They live in this file on purpose so each
@@ -54,7 +56,7 @@ const BackButton = ({ onPress }) => (
         accessibilityLabel="Back"
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
     >
-        <Image source={require('../assets/icon_back_button.png')} style={kit.backIcon} />
+        <ChevronLeftIcon width={24} height={24} color={COLORS.brand} />
     </TouchableOpacity>
 );
 
@@ -118,10 +120,7 @@ const Field = ({
                         accessibilityRole="button"
                         accessibilityLabel={visible ? 'Hide password' : 'Show password'}
                     >
-                        <Image
-                            source={require('../assets/icon_eye.png')}
-                            style={[kit.eyeIcon, { tintColor: visible ? COLORS.primary : COLORS.muted }]}
-                        />
+                        <EyeIcon width={20} height={20} color={visible ? COLORS.primary : COLORS.muted} />
                     </TouchableOpacity>
                 ) : rightAdornment}
             </View>
@@ -199,7 +198,6 @@ const kit = StyleSheet.create({
         width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.white, borderWidth: 1,
         borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8,
     },
-    backIcon: { width: 12, height: 20, resizeMode: 'contain', tintColor: COLORS.brand },
     flex: { flex: 1 },
     safeArea: { flex: 1, backgroundColor: COLORS.bg },
     container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
@@ -218,7 +216,6 @@ const kit = StyleSheet.create({
     inputFocused: { borderColor: COLORS.primary },
     inputError: { borderColor: COLORS.error },
     input: { flex: 1, fontSize: 15, color: COLORS.ink, paddingVertical: 0, minHeight: 48 },
-    eyeIcon: { width: 20, height: 20, resizeMode: 'contain' },
     errorText: { color: COLORS.error, fontSize: 12, marginTop: 6 },
     hint: { color: COLORS.muted, fontSize: 12, marginTop: 6 },
     buttonWrap: { borderRadius: 16, overflow: 'hidden', marginTop: 6 },

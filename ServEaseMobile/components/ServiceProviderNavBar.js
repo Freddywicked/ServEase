@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Image, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatUnreadCount, useChatUnreadPolling } from '../utils/chatUnread';
 import {
@@ -9,6 +9,8 @@ import {
     setProviderViewingTab,
 } from '../utils/providerTabBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+import { HomeIcon, WrenchIcon } from '../assets/icons/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {
@@ -26,17 +28,49 @@ const SHADOW_FLOAT = {
     elevation: 10,
 };
 
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    house: HomeIcon,
+    wrench: WrenchIcon,
+};
+
+const ICONS = {
+    inbox: (
+        <>
+            <Polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><Path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/>
+        </>
+    ),
+    'message-circle': (
+        <>
+            <Path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>
+        </>
+    ),
+    'user-round': (
+        <>
+            <Circle cx="12" cy="8" r="5"/><Path d="M20 21a8 8 0 0 0-16 0"/>
+        </>
+    ),
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+            {ICONS[name]}
+        </Svg>
+    );
+};
+
 const NAVY = COLORS.navy;
 
 
-const REQUEST_ICON_SIZE = { width: 24, height: 23 };
-
 const TAB_ITEMS = [
-    { key: 'ServiceProviderDashboard', label: 'Home', activeIcon: require('../assets/icon_home_white.png'), inactiveIcon: require('../assets/icon_home_colored.png') },
-    { key: 'IncomingServiceRequest', label: 'Requests', activeIcon: require('../assets/icon_request_white.png'), inactiveIcon: require('../assets/icon_request_colored.png'), iconStyle: REQUEST_ICON_SIZE },
-    { key: 'Jobs', label: 'Jobs', activeIcon: require('../assets/icon_tools_white.png'), inactiveIcon: require('../assets/icon_tools_colored.png') },
-    { key: 'MessageServiceProvider', label: 'Chat', activeIcon: require('../assets/icon_chatbubble_white.png'), inactiveIcon: require('../assets/icon_chatbubble_colored.png') },
-    { key: 'ServiceProviderProfile', label: 'Profile', activeIcon: require('../assets/icon_profile_white.png'), inactiveIcon: require('../assets/icon_profile_colored.png') },
+    { key: 'ServiceProviderDashboard', label: 'Home', icon: 'house' },
+    { key: 'IncomingServiceRequest', label: 'Requests', icon: 'inbox' },
+    { key: 'Jobs', label: 'Jobs', icon: 'wrench' },
+    { key: 'MessageServiceProvider', label: 'Chat', icon: 'message-circle' },
+    { key: 'ServiceProviderProfile', label: 'Profile', icon: 'user-round' },
 ];
 
 const ACTIVE_TAB_BY_ROUTE = {
@@ -124,7 +158,7 @@ const ServiceProviderNavBar = ({ navigationRef, routeName }) => {
                         >
                             <View style={styles.iconSlot}>
                                 <View style={[styles.iconWrap, isActive && styles.iconWrapActive]}>
-                                    <Image source={tab.inactiveIcon} style={[styles.icon, tab.iconStyle, isActive ? styles.iconActive : styles.iconInactive]} />
+                                    <Icon name={tab.icon} size={22} color={isActive ? '#FFFFFF' : COLORS.muted} />
                                 </View>
                                 {badgeCount > 0 && (
                                     <View style={styles.badge}>
@@ -175,19 +209,6 @@ const styles = StyleSheet.create({
     },
     iconWrapActive: {
         backgroundColor: NAVY,
-    },
-    icon: {
-        width: 22,
-        height: 22,
-        resizeMode: 'contain',
-    },
-    // The same glyph is tinted: white on the navy pill, muted grey when inactive
-    // (instead of a separate *_white.png, which can carry its own square background).
-    iconActive: {
-        tintColor: '#FFFFFF',
-    },
-    iconInactive: {
-        tintColor: COLORS.muted,
     },
     // Red unread badge, sits on the top-right of the icon pill (outside the clipped pill).
     iconSlot: {

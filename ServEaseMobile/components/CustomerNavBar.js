@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Image, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatUnreadCount, useChatUnreadPolling } from '../utils/chatUnread';
 import { useTrackBadges, useTrackBadgePolling } from '../utils/trackBadges';
 import { createMainTabState } from '../navigation/mainTabBackNavigation';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { HomeIcon, SearchIcon, WrenchIcon } from '../assets/icons/icons';
 
 // Local design values (self-contained on purpose: no shared file).
 const COLORS = {
@@ -21,14 +23,44 @@ const SHADOW_FLOAT = {
     elevation: 10,
 };
 
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    house: HomeIcon,
+    search: SearchIcon,
+    wrench: WrenchIcon,
+};
+
+const ICONS = {
+    'message-circle': (
+        <>
+            <Path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>
+        </>
+    ),
+    'user-round': (
+        <>
+            <Circle cx="12" cy="8" r="5"/><Path d="M20 21a8 8 0 0 0-16 0"/>
+        </>
+    ),
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+            {ICONS[name]}
+        </Svg>
+    );
+};
+
 const NAVY = COLORS.navy;
 
 const TAB_ITEMS = [
-    { key: 'CustomerDashboard', label: 'Home', activeIcon: require('../assets/icon_home_white.png'), inactiveIcon: require('../assets/icon_home_colored.png') },
-    { key: 'FindServiceProvider', label: 'Find', activeIcon: require('../assets/icon_search_white.png'), inactiveIcon: require('../assets/icon_search_colored.png') },
-    { key: 'Track', label: 'Track', activeIcon: require('../assets/icon_tools_white.png'), inactiveIcon: require('../assets/icon_tools_colored.png') },
-    { key: 'MessageCustomer', label: 'Chat', activeIcon: require('../assets/icon_chatbubble_white.png'), inactiveIcon: require('../assets/icon_chatbubble_colored.png') },
-    { key: 'CustomerProfile', label: 'Profile', activeIcon: require('../assets/icon_profile_white.png'), inactiveIcon: require('../assets/icon_profile_colored.png') },
+    { key: 'CustomerDashboard', label: 'Home', icon: 'house' },
+    { key: 'FindServiceProvider', label: 'Find', icon: 'search' },
+    { key: 'Track', label: 'Track', icon: 'wrench' },
+    { key: 'MessageCustomer', label: 'Chat', icon: 'message-circle' },
+    { key: 'CustomerProfile', label: 'Profile', icon: 'user-round' },
 ];
 
 const ACTIVE_TAB_BY_ROUTE = {
@@ -103,7 +135,7 @@ const CustomerNavBar = ({ navigationRef, routeName }) => {
                         >
                             <View style={styles.iconSlot}>
                                 <View style={[styles.iconWrap, isActive && styles.iconWrapActive]}>
-                                    <Image source={tab.inactiveIcon} style={[styles.icon, isActive ? styles.iconActive : styles.iconInactive]} />
+                                    <Icon name={tab.icon} size={22} color={isActive ? '#FFFFFF' : COLORS.muted} />
                                 </View>
                                 {badgeCount > 0 && (
                                     <View style={styles.badge}>
@@ -154,19 +186,6 @@ const styles = StyleSheet.create({
     },
     iconWrapActive: {
         backgroundColor: NAVY,
-    },
-    icon: {
-        width: 22,
-        height: 22,
-        resizeMode: 'contain',
-    },
-    // The same glyph is tinted: white on the navy pill, muted grey when inactive
-    // (instead of a separate *_white.png, which can carry its own square background).
-    iconActive: {
-        tintColor: '#FFFFFF',
-    },
-    iconInactive: {
-        tintColor: COLORS.muted,
     },
     // Red unread badge, sits on the top-right of the icon pill (outside the clipped pill).
     iconSlot: {

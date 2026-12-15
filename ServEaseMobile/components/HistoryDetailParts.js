@@ -4,6 +4,50 @@ import {
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { formatMoney } from '../utils/historyHelpers';
+import Svg, { Path } from 'react-native-svg';
+import { ChevronLeftIcon, CloseIcon } from '../assets/icons/icons';
+
+
+// Local design values (self-contained on purpose: no shared file).
+const COLORS = {
+    bg: '#F5F7FB',
+    blue: '#0057B8',
+    body: '#3B4557',
+    border: '#E6EAF2',
+    ink: '#0B1B4D',
+    muted: '#5B6475',
+    navy: '#0A1F7A',
+    star: '#E2A82C',
+    starEmpty: '#D5DAE5',
+    surface: '#FFFFFF',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
+const SHADOW_CARD = {
+    shadowColor: '#0A1F7A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
+};
+
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    'chevron-left': ChevronLeftIcon,
+    x: CloseIcon,
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return null;
+};
+
+// Filled play triangle (the icon set has no play icon).
+const PlayIcon = ({ size = 24 }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d="M8 5v14l11-7z" fill="#FFFFFF" />
+    </Svg>
+);
 
 // Figma specifies Roboto (header). Fill in the font name you load in the app (e.g. 'Roboto-Bold').
 export const FONTS = { header: undefined };
@@ -13,11 +57,10 @@ export const BackHeader = ({ onBack, title }) => (
         <TouchableOpacity
             style={styles.backButton}
             onPress={onBack}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Go back"
         >
-            <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+            <Icon name="chevron-left" size={22} color="#0A1F7A" />
         </TouchableOpacity>
         <Text style={styles.header} accessibilityRole="header">{title}</Text>
     </View>
@@ -62,10 +105,12 @@ export const AttachmentRow = ({ attachments }) => {
                     activeOpacity={0.85}
                     style={[styles.tile, index > 0 && styles.tileSpacing]}
                     onPress={() => setViewerIndex(index)}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={item.isVideo ? 'Open video' : 'Open photo'}
                 >
                     {!item.isVideo && <Image source={{ uri: item.url }} style={styles.tileImage} />}
                     {item.isVideo && (
-                        <Image source={require('../assets/icon_play_white.png')} style={styles.playIcon} />
+                        <PlayIcon size={28} />
                     )}
                     {extra > 0 && index === visible.length - 1 && (
                         <View style={styles.tileOverlay}>
@@ -87,7 +132,7 @@ export const AttachmentRow = ({ attachments }) => {
                             <View key={item.id} style={[styles.viewerPage, { width }]}>
                                 {item.isVideo ? (
                                     <TouchableOpacity onPress={() => Linking.openURL(item.url)} style={styles.viewerVideo}>
-                                        <Image source={require('../assets/icon_play_white.png')} style={styles.viewerPlay} />
+                                        <PlayIcon size={56} />
                                         <Text style={styles.viewerVideoText}>Tap to play video</Text>
                                     </TouchableOpacity>
                                 ) : (
@@ -96,8 +141,8 @@ export const AttachmentRow = ({ attachments }) => {
                             </View>
                         ))}
                     </ScrollView>
-                    <TouchableOpacity style={styles.viewerClose} onPress={() => setViewerIndex(null)}>
-                        <Text style={styles.viewerCloseText}>✕</Text>
+                    <TouchableOpacity style={styles.viewerClose} onPress={() => setViewerIndex(null)} accessibilityRole="button" accessibilityLabel="Close viewer">
+                        <Icon name="x" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
             </Modal>
@@ -145,7 +190,7 @@ export const ReviewSection = ({ review }) => {
                 <Text style={styles.sectionLabel}>Customer Review</Text>
                 <View style={styles.starsRow}>
                     {[0, 1, 2, 3, 4].map((i) => (
-                        <Text key={i} style={[styles.star, { color: i < filled ? '#FFDD03' : '#C4BEBE' }]}>★</Text>
+                        <Text key={i} style={[styles.star, { color: i < filled ? COLORS.star : COLORS.starEmpty }]}>★</Text>
                     ))}
                 </View>
             </View>
@@ -157,7 +202,7 @@ export const ReviewSection = ({ review }) => {
 export const GradientButton = ({ label, onPress, style }) => (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={[styles.buttonWrap, style]}>
         <LinearGradient
-            colors={['#0255AF', '#04A5A5']}
+            colors={GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.button}
@@ -170,46 +215,54 @@ export const GradientButton = ({ label, onPress, style }) => (
 export const GoldButton = ({ label, onPress, style }) => (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={[styles.buttonWrap, style]}>
         <View style={[styles.button, styles.goldButton]}>
-            <Text style={styles.buttonText}>{label}</Text>
+            <Text style={[styles.buttonText, styles.goldButtonText]}>{label}</Text>
         </View>
     </TouchableOpacity>
 );
 
 export const detailStyles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    content: { paddingHorizontal: 30, paddingTop: 16, paddingBottom: 40 },
-    requestTitle: { fontSize: 16, lineHeight: 24, fontWeight: '700', color: '#292727', marginTop: 4 },
-    sectionLabel: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: '#5B5959' },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
+    requestTitle: { fontSize: 18, lineHeight: 26, fontWeight: '700', color: COLORS.ink, marginTop: 4 },
+    // Section labels: small caps style, like the improved lists ("TODAY", "DECEMBER 2026")
+    sectionLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: '#4A5368' },
     labelSpacing: { marginTop: 22 },
-    concernText: { fontSize: 12, lineHeight: 19, color: '#292727', marginTop: 6 },
-    centerMessage: { fontSize: 15, lineHeight: 22, color: '#595959', textAlign: 'center', marginTop: 32 },
-    buttonRow: { flexDirection: 'row', marginTop: 26, marginHorizontal: -10 },
-    buttonRowItem: { flex: 1, marginHorizontal: 5 },
-    buttonFull: { marginTop: 26, marginHorizontal: -10 },
+    concernText: { fontSize: 14, lineHeight: 21, color: COLORS.body, marginTop: 6 },
+    centerMessage: { fontSize: 15, lineHeight: 22, color: COLORS.muted, textAlign: 'center', marginTop: 32 },
+    buttonRow: { flexDirection: 'row', marginTop: 26, marginHorizontal: -6 },
+    buttonRowItem: { flex: 1, marginHorizontal: 6 },
+    buttonFull: { marginTop: 26 },
 });
 
 const styles = StyleSheet.create({
-    backButton: { alignSelf: 'flex-start', marginBottom: 8 },
-    backIcon: { width: 24, height: 24, resizeMode: 'contain' },
-    // Figma: Roboto 700 / 24 / line-height 28 / #052680
-    header: { fontFamily: FONTS.header, fontSize: 24, lineHeight: 28, fontWeight: '700', color: '#052680', marginBottom: 14 },
+    // 44px round white back button, 28/700 navy title (Inter in the design; falls back to the system font)
+    backButton: {
+        alignSelf: 'flex-start', marginBottom: 8,
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
+    },
+    header: { fontFamily: FONTS.header, fontSize: 28, lineHeight: 34, fontWeight: '700', color: COLORS.navy, marginBottom: 14 },
 
-    personRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-    avatar: { width: 49, height: 49, borderRadius: 25, backgroundColor: '#D9D9D9' },
-    personBody: { flex: 1, marginLeft: 14 },
+    // Person card: white rounded card
+    personRow: {
+        flexDirection: 'row', alignItems: 'center', marginTop: 8, padding: 14,
+        backgroundColor: COLORS.surface, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, ...SHADOW_CARD,
+    },
+    avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#C9D1E0' },
+    personBody: { flex: 1, marginLeft: 12 },
     personTopRow: { flexDirection: 'row', alignItems: 'center' },
-    personName: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '700', color: '#5B5959' },
-    personRating: { marginLeft: 12, fontSize: 12, lineHeight: 16, color: '#5B5959' },
+    personName: { flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: COLORS.ink },
+    personRating: { marginLeft: 10, fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#8A5300' },
     personBottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    personAddress: { flex: 1, fontSize: 13, lineHeight: 20, color: '#5B5959' },
-    personDistance: { marginLeft: 8, fontSize: 11, lineHeight: 16, color: '#5B5959', textDecorationLine: 'underline' },
+    personAddress: { flex: 1, fontSize: 13, lineHeight: 18, color: COLORS.muted },
+    personDistance: { marginLeft: 8, fontSize: 12, lineHeight: 16, color: COLORS.muted },
 
     attachmentRow: { flexDirection: 'row', marginTop: 14 },
-    tile: { width: 70, height: 96, backgroundColor: '#D9D9D9', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    tile: { width: 72, height: 96, borderRadius: 14, backgroundColor: '#E6EBF4', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     tileSpacing: { marginLeft: 10 },
     tileImage: { width: '100%', height: '100%' },
-    playIcon: { width: 25, height: 25, resizeMode: 'contain' },
-    tileOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0, 0, 0, 0.35)', alignItems: 'center', justifyContent: 'center' },
+    playIcon: { width: 28, height: 28, resizeMode: 'contain' },
+    tileOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11, 27, 77, 0.45)', alignItems: 'center', justifyContent: 'center' },
     tileOverlayText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
     viewerBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.92)', justifyContent: 'center' },
     viewerPage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -217,27 +270,32 @@ const styles = StyleSheet.create({
     viewerVideo: { alignItems: 'center' },
     viewerPlay: { width: 56, height: 56, resizeMode: 'contain' },
     viewerVideoText: { color: '#FFFFFF', marginTop: 10, fontSize: 14 },
-    viewerClose: { position: 'absolute', top: 54, right: 24, padding: 8 },
+    viewerClose: { position: 'absolute', top: 48, right: 16, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     viewerCloseText: { color: '#FFFFFF', fontSize: 22 },
 
-    section: { marginTop: 22 },
-    stepRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-    stepDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#021E79' },
-    stepLabel: { flex: 1, marginLeft: 10, fontSize: 12, lineHeight: 16, fontWeight: '500', color: '#5B5959' },
-    stepDate: { fontSize: 12, lineHeight: 16, color: '#586880', textAlign: 'right' },
+    // Timeline / payment / review sections become white cards
+    section: {
+        marginTop: 16, padding: 16, backgroundColor: COLORS.surface,
+        borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, ...SHADOW_CARD,
+    },
+    stepRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+    stepDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.blue },
+    stepLabel: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, fontWeight: '500', color: COLORS.ink },
+    stepDate: { fontSize: 13, lineHeight: 18, color: COLORS.muted, textAlign: 'right' },
 
-    kvRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 },
-    kvLabel: { fontSize: 12, lineHeight: 16, color: '#5B5959' },
-    kvValue: { fontSize: 12, lineHeight: 16, fontWeight: '500', color: '#5B5959' },
-    kvBold: { fontWeight: '700' },
+    kvRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+    kvLabel: { fontSize: 14, lineHeight: 20, color: COLORS.muted },
+    kvValue: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: COLORS.ink },
+    kvBold: { fontWeight: '700', color: COLORS.ink },
 
     reviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     starsRow: { flexDirection: 'row' },
-    star: { fontSize: 16, lineHeight: 18, marginLeft: 3 },
-    reviewComment: { fontSize: 12, lineHeight: 16, color: '#5B5959', marginTop: 6 },
+    star: { fontSize: 18, lineHeight: 22, marginLeft: 3 },
+    reviewComment: { fontSize: 14, lineHeight: 21, color: COLORS.body, marginTop: 8 },
 
-    buttonWrap: { borderRadius: 10 },
-    button: { minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10 },
-    goldButton: { backgroundColor: 'rgba(202, 189, 103, 0.95)' },
-    buttonText: { fontSize: 15, lineHeight: 18, fontWeight: '700', color: '#FFFFFF' },
+    buttonWrap: { borderRadius: 16 },
+    button: { minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10 },
+    goldButton: { backgroundColor: COLORS.star },
+    buttonText: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: '#FFFFFF' },
+    goldButtonText: { color: COLORS.ink },
 });

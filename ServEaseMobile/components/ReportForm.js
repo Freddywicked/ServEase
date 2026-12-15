@@ -18,9 +18,44 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { MEDIA_LIMITS, REPORTER_ROLES, submitReport } from '../api/report_api';
+import Svg, { Path } from 'react-native-svg';
+import { ChevronLeftIcon, CloseIcon, ImageIcon } from '../assets/icons/icons';
 
-const UPLOAD_ICON = require('../assets/icon_image.png');
-const PLAY_ICON = require('../assets/icon_play_white.png');
+
+// Local design values (self-contained on purpose: no shared file).
+const COLORS = {
+    bg: '#F5F7FB',
+    blue: '#0057B8',
+    borderStrong: '#CBD3E3',
+    dangerDark: '#B3261E',
+    ink: '#0B1B4D',
+    muted: '#5B6475',
+    navy: '#0A1F7A',
+    surface: '#FFFFFF',
+    tint: '#EAF1FB',
+};
+const GRADIENT = ['#0057B8', '#00897B'];
+
+// Icons: the ones available in your icon files come from assets/icons; the rest are drawn inline.
+const LIB = {
+    'chevron-left': ChevronLeftIcon,
+    image: ImageIcon,
+    x: CloseIcon,
+};
+
+const Icon = ({ name, size = 24, color = '#0A1F7A', strokeWidth = 2 }) => {
+    const Lib = LIB[name];
+    if (Lib) return <Lib width={size} height={size} color={color} strokeWidth={strokeWidth} />;
+    return null;
+};
+
+// Filled play triangle (the icon set has no play icon).
+const PlayIcon = ({ size = 24 }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d="M8 5v14l11-7z" fill="#FFFFFF" />
+    </Svg>
+);
+
 
 const ReportForm = ({
     navigation,
@@ -160,21 +195,25 @@ const ReportForm = ({
                     <TouchableOpacity
                         style={styles.backButton}
                         onPress={() => navigation.goBack()}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Go back"
                     >
-                        <View style={styles.backChevron} />
+                        <Icon name="chevron-left" size={22} color="#0A1F7A" />
                     </TouchableOpacity>
 
-                    <Text style={styles.headerTitle}>Report a Problem</Text>
+                    <Text style={styles.headerTitle} accessibilityRole="header">Report a Problem</Text>
 
-                    <Text style={styles.formTitle}>Report Form</Text>
-                    <Text style={styles.formType}>{typeLabel}</Text>
+                    {typeLabel ? (
+                        <View style={styles.typeChip}>
+                            <Text style={styles.typeChipText}>{typeLabel}</Text>
+                        </View>
+                    ) : null}
 
                     <Text style={styles.fieldLabel}>Subject</Text>
                     <TextInput
                         style={[styles.input, errors.subject && styles.inputError]}
-                        placeholder="Enter subject report"
-                        placeholderTextColor="#6F6F6F"
+                        placeholder="What happened?"
+                        placeholderTextColor="#6B7385"
                         value={subject}
                         onChangeText={(t) => { setSubject(t); if (errors.subject) setErrors((e) => ({ ...e, subject: null })); }}
                         editable={!submitting}
@@ -183,7 +222,7 @@ const ReportForm = ({
 
                     {showUserName ? (
                         <>
-                            <Text style={[styles.fieldLabel, styles.userNameLabel]}>Name</Text>
+                            <Text style={[styles.fieldLabel, styles.userNameLabel]}>Name of the user</Text>
                             <TextInput
                                 style={[
                                     styles.input,
@@ -191,8 +230,8 @@ const ReportForm = ({
                                     // locked when the name came from the screen that opened this form
                                     prefilledUserName ? styles.inputLocked : null,
                                 ]}
-                                placeholder="Enter name"
-                                placeholderTextColor="#6F6F6F"
+                                placeholder="Enter the user's name"
+                                placeholderTextColor="#6B7385"
                                 value={userName}
                                 onChangeText={(t) => { setUserName(t); if (errors.userName) setErrors((e) => ({ ...e, userName: null })); }}
                                 editable={!submitting && !prefilledUserName}
@@ -204,8 +243,8 @@ const ReportForm = ({
                     <Text style={[styles.fieldLabel, styles.detailsLabel, showUserName && styles.detailsLabelAfterUser]}>Details</Text>
                     <TextInput
                         style={[styles.input, styles.detailsInput, errors.details && styles.inputError]}
-                        placeholder="Enter report details"
-                        placeholderTextColor="#6F6F6F"
+                        placeholder="Tell us what happened."
+                        placeholderTextColor="#6B7385"
                         value={details}
                         onChangeText={(t) => { setDetails(t); if (errors.details) setErrors((e) => ({ ...e, details: null })); }}
                         multiline
@@ -220,8 +259,15 @@ const ReportForm = ({
                         disabled={submitting}
                         activeOpacity={0.7}
                     >
-                        <Image source={UPLOAD_ICON} style={styles.uploadIcon} />
-                        <Text style={styles.uploadLabel}>Upload Image</Text>
+                        <View style={styles.uploadTile}>
+                            <Icon name="image" size={22} color={COLORS.blue} />
+                        </View>
+                        <View style={styles.uploadText}>
+                            <Text style={styles.uploadLabel}>Add photos or video</Text>
+                            <Text style={styles.uploadHint}>
+                                {`Up to ${MEDIA_LIMITS.MAX_IMAGES} photos and ${MEDIA_LIMITS.MAX_VIDEOS} video`}
+                            </Text>
+                        </View>
                     </TouchableOpacity>
 
                     {media.length > 0 ? (
@@ -232,15 +278,17 @@ const ReportForm = ({
                                         <Image source={{ uri: m.uri }} style={styles.thumb} />
                                     ) : (
                                         <View style={[styles.thumb, styles.videoThumb]}>
-                                            <Image source={PLAY_ICON} style={styles.playIcon} />
+                                            <PlayIcon size={24} />
                                         </View>
                                     )}
                                     <TouchableOpacity
                                         style={styles.removeBadge}
                                         onPress={() => removeMedia(m.uri)}
-                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Remove attachment"
                                     >
-                                        <Text style={styles.removeText}>×</Text>
+                                        <Icon name="x" size={12} color="#FFFFFF" strokeWidth={3} />
                                     </TouchableOpacity>
                                 </View>
                             ))}
@@ -252,9 +300,11 @@ const ReportForm = ({
                         onPress={handleSubmit}
                         disabled={submitting}
                         activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Send report"
                     >
                         <LinearGradient
-                            colors={['#0255AF', '#04A5A5']}
+                            colors={GRADIENT}
                             start={{ x: 0, y: 0.5 }}
                             end={{ x: 1, y: 0.5 }}
                             style={styles.sendButton}
@@ -277,21 +327,21 @@ const ReportForm = ({
             >
                 <Pressable style={styles.backdrop} onPress={() => setPickerVisible(false)}>
                     <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Upload</Text>
-                        <TouchableOpacity style={styles.sheetItem} onPress={openGallery}>
+                        <Text style={styles.sheetTitle} accessibilityRole="header">Add photos or video</Text>
+                        <TouchableOpacity style={styles.sheetItem} accessibilityRole="button" onPress={openGallery}>
                             <Text style={styles.sheetItemText}>Choose from gallery</Text>
                         </TouchableOpacity>
                         {imagesLeft > 0 ? (
-                            <TouchableOpacity style={styles.sheetItem} onPress={() => openCamera('photo')}>
+                            <TouchableOpacity style={styles.sheetItem} accessibilityRole="button" onPress={() => openCamera('photo')}>
                                 <Text style={styles.sheetItemText}>Take photo</Text>
                             </TouchableOpacity>
                         ) : null}
                         {videosLeft > 0 ? (
-                            <TouchableOpacity style={styles.sheetItem} onPress={() => openCamera('video')}>
+                            <TouchableOpacity style={styles.sheetItem} accessibilityRole="button" onPress={() => openCamera('video')}>
                                 <Text style={styles.sheetItemText}>Record video</Text>
                             </TouchableOpacity>
                         ) : null}
-                        <TouchableOpacity style={styles.sheetItem} onPress={() => setPickerVisible(false)}>
+                        <TouchableOpacity style={styles.sheetItem} accessibilityRole="button" onPress={() => setPickerVisible(false)}>
                             <Text style={[styles.sheetItemText, styles.sheetCancel]}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
@@ -301,208 +351,216 @@ const ReportForm = ({
     );
 };
 
-const SF = Platform.OS === 'ios' ? undefined : 'SF Pro';
-
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
     scrollContent: {
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
         paddingBottom: 140, // clears the static bottom navbar
     },
     backButton: {
         marginTop: 4,
-        height: 32,
-        width: 32,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: '#E3E8F2',
+        alignItems: 'center',
         justifyContent: 'center',
     },
-    backChevron: {
-        width: 11,
-        height: 11,
-        borderLeftWidth: 2.5,
-        borderBottomWidth: 2.5,
-        borderColor: '#000000',
-        transform: [{ rotate: '45deg' }],
-        marginLeft: 1,
-    },
     headerTitle: {
-        marginTop: 10,
+        marginTop: 14,
         fontFamily: 'Roboto',
-        fontSize: 24,
-        lineHeight: 28,
+        fontSize: 28,
+        lineHeight: 34,
         fontWeight: '700',
-        color: '#021E79',
+        color: COLORS.navy,
     },
-    formTitle: {
-        marginTop: 33,
-        fontFamily: SF,
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '700',
-        color: '#484040',
+    // "User report" / "System error" pill under the title
+    typeChip: {
+        alignSelf: 'flex-start',
+        marginTop: 8,
+        marginBottom: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
+        backgroundColor: '#FDECEA',
     },
-    formType: {
-        marginTop: 4,
-        fontFamily: SF,
-        fontSize: 10,
-        lineHeight: 12,
-        fontWeight: '700',
-        fontStyle: 'italic',
-        color: '#484040',
+    typeChipText: {
+        fontSize: 12,
+        lineHeight: 16,
+        fontWeight: '600',
+        color: COLORS.dangerDark,
     },
     fieldLabel: {
-        marginTop: 19,
-        marginBottom: 2,
-        marginLeft: 3,
-        fontFamily: SF,
-        fontSize: 9,
-        lineHeight: 15,
-        color: '#484040',
+        marginTop: 18,
+        marginBottom: 6,
+        fontSize: 12,
+        lineHeight: 16,
+        fontWeight: '600',
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        color: '#4A5368',
     },
-    detailsLabel: { marginTop: 12 },
-    userNameLabel: { marginTop: 15 },
-    detailsLabelAfterUser: { marginTop: 15 },
+    detailsLabel: { marginTop: 18 },
+    userNameLabel: { marginTop: 18 },
+    detailsLabelAfterUser: { marginTop: 18 },
     input: {
-        height: 40,
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 8,
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 8,
+        height: 52,
+        borderWidth: 1.5,
+        borderColor: COLORS.borderStrong,
+        borderRadius: 14,
+        backgroundColor: COLORS.surface,
+        paddingHorizontal: 14,
         paddingVertical: 0,
-        fontFamily: SF,
-        fontSize: 10,
-        color: '#000000',
+        fontSize: 15,
+        color: COLORS.ink,
     },
     detailsInput: {
-        height: 115,
-        paddingTop: 8,
-        paddingBottom: 8,
+        height: 140,
+        paddingTop: 12,
+        paddingBottom: 12,
     },
-    inputError: { borderColor: '#C62828' },
-    inputLocked: { backgroundColor: '#F2F2F2' },
+    inputError: { borderColor: COLORS.dangerDark },
+    inputLocked: { backgroundColor: '#EEF1F6', color: COLORS.muted },
     errorText: {
-        marginTop: 3,
-        marginLeft: 3,
-        fontFamily: SF,
-        fontSize: 9,
-        color: '#C62828',
+        marginTop: 4,
+        marginLeft: 2,
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.dangerDark,
     },
+    // Dashed upload card: icon tile + two lines of text
     uploadBox: {
-        marginTop: 28,
-        height: 65,
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
+        marginTop: 22,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: '#9AA7C2',
+        borderRadius: 16,
+        backgroundColor: COLORS.surface,
+    },
+    uploadTile: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: COLORS.tint,
         alignItems: 'center',
         justifyContent: 'center',
     },
     uploadIcon: {
-        width: 24,
-        height: 24,
+        width: 22,
+        height: 22,
         resizeMode: 'contain',
-        tintColor: '#3F3F3F',
-        marginBottom: 4,
+        tintColor: COLORS.blue,
     },
+    uploadText: { flex: 1, marginLeft: 14 },
     uploadLabel: {
-        fontFamily: SF,
-        fontSize: 10,
-        lineHeight: 12,
-        color: '#484040',
+        fontSize: 15,
+        lineHeight: 21,
+        fontWeight: '600',
+        color: COLORS.ink,
+    },
+    uploadHint: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: COLORS.muted,
     },
     thumbRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginTop: 12,
+        marginTop: 14,
     },
     thumbWrap: {
-        marginRight: 10,
-        marginBottom: 8,
+        marginRight: 12,
+        marginBottom: 10,
     },
     thumb: {
-        width: 56,
-        height: 56,
-        borderRadius: 8,
-        backgroundColor: '#D9D9D9',
+        width: 64,
+        height: 64,
+        borderRadius: 12,
+        backgroundColor: '#E6EBF4',
     },
     videoThumb: {
-        backgroundColor: '#1F1F1F',
+        backgroundColor: COLORS.ink,
         alignItems: 'center',
         justifyContent: 'center',
     },
     playIcon: {
-        width: 22,
-        height: 22,
+        width: 24,
+        height: 24,
         resizeMode: 'contain',
     },
     removeBadge: {
         position: 'absolute',
-        top: -6,
-        right: -6,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        backgroundColor: '#484040',
+        top: -7,
+        right: -7,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: COLORS.ink,
+        borderWidth: 1.5,
+        borderColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
     },
     removeText: {
         color: '#FFFFFF',
-        fontSize: 13,
-        lineHeight: 15,
+        fontSize: 14,
+        lineHeight: 16,
         fontWeight: '700',
     },
     sendWrap: {
-        marginTop: 55,
-        alignSelf: 'center',
+        marginTop: 32,
+        alignSelf: 'stretch',
+        borderRadius: 16,
+        overflow: 'hidden',
     },
     sendButton: {
-        width: 265,
-        height: 40,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
+        height: 54,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
     sendText: {
-        fontFamily: SF,
-        fontSize: 12,
-        lineHeight: 20,
+        fontSize: 16,
+        lineHeight: 22,
         fontWeight: '700',
         color: '#FFFFFF',
         textAlign: 'center',
     },
     backdrop: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: 'rgba(11,27,77,0.5)',
         justifyContent: 'center',
-        paddingHorizontal: 40,
+        paddingHorizontal: 28,
     },
     sheet: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 12,
+        backgroundColor: COLORS.surface,
+        borderRadius: 24,
         paddingVertical: 8,
     },
     sheetTitle: {
-        fontFamily: SF,
-        fontSize: 14,
+        fontSize: 17,
         fontWeight: '700',
-        color: '#484040',
+        color: COLORS.navy,
         paddingHorizontal: 20,
-        paddingVertical: 12,
+        paddingVertical: 14,
     },
     sheetItem: {
+        minHeight: 52,
         paddingHorizontal: 20,
-        paddingVertical: 13,
+        justifyContent: 'center',
     },
     sheetItemText: {
-        fontFamily: SF,
-        fontSize: 13,
-        color: '#484040',
+        fontSize: 15,
+        color: COLORS.ink,
     },
-    sheetCancel: { color: '#C62828' },
+    sheetCancel: { color: COLORS.dangerDark, fontWeight: '600' },
 });
 
 export default ReportForm;
