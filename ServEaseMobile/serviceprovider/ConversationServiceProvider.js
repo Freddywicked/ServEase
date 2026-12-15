@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     View,
-    Image,
     Text,
     TouchableOpacity,
     TextInput,
@@ -19,9 +18,169 @@ import { useFocusEffect } from '@react-navigation/native';
 // marks the thread read for whichever side opens it.
 import { getConversationMessages, sendConversationMessage } from '../api/providerWork_api';
 import { formatDateTime } from '../utils/provider_formatters';
-import { COLORS } from '../constants/theme';
+import { SendIcon, ChevronLeftIcon } from '../assets/icons';
 import { closeConversation, openConversation } from '../utils/chatUnread';
 import { POLL_INTERVAL_MS, SENDER, TEXT } from '../constants/messaging';
+
+// ---- Shared look (kept local so this screen is self-contained) ----
+// Design tokens from the improved ServEase UI (Service Provider screens).
+const P = {
+    bg: '#F5F7FB',
+    surface: '#FFFFFF',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    label: '#4A5368',
+    border: '#E6EAF2',
+    borderStrong: '#CBD3E3',
+    divider: '#EEF1F6',
+    tint: '#EAF1FB',
+    tintInk: '#1A3A6B',
+    greenBg: '#E3F6EA', greenInk: '#176B3A', green: '#2E9E57',
+    blueBg: '#E6EFFD', blueInk: '#1A4FA3',
+    amberBg: '#FFF1D6', amberInk: '#8A5300', amberSoft: '#FFF8E6', amberBorder: '#F0DDA8',
+    redBg: '#FDECEA', redInk: '#B3261E', redBorder: '#F0C4C0',
+    gradient: ['#0057B8', '#00897B'],
+};
+
+// Tone -> chip colours.
+const TONES = {
+    blue: { bg: P.blueBg, fg: P.blueInk },
+    green: { bg: P.greenBg, fg: P.greenInk },
+    amber: { bg: P.amberBg, fg: P.amberInk },
+    red: { bg: P.redBg, fg: P.redInk },
+    muted: { bg: '#F1F3F8', fg: P.muted },
+};
+
+// Pick a chip tone from a status label such as "Completed", "Declined", "Waiting for customer".
+const toneForStatus = (label) => {
+    const text = String(label || '').toLowerCase();
+    if (/(declin|reject|cancel|closed|fail)/.test(text)) return 'red';
+    if (/(complete|done|paid|approved)/.test(text)) return 'green';
+    if (/(wait|negotiat|pending|payment|due)/.test(text)) return 'amber';
+    return 'blue';
+};
+
+const Chip = ({ label, tone = 'blue', style }) => {
+    if (!label) return null;
+    const t = TONES[tone] || TONES.blue;
+    return (
+        <View style={[ui.chip, { backgroundColor: t.bg }, style]}>
+            <Text style={[ui.chipText, { color: t.fg }]} numberOfLines={1}>{label}</Text>
+        </View>
+    );
+};
+
+const initialsOf = (name) =>
+    String(name || '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('') || '?';
+
+const Avatar = ({ name, size = 44 }) => (
+    <LinearGradient
+        colors={P.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}
+    >
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: Math.max(11, Math.round(size * 0.32)) }}>
+            {initialsOf(name)}
+        </Text>
+    </LinearGradient>
+);
+
+const BackButton = ({ onPress, label = 'Go back', icon: Icon = ChevronLeftIcon }) => (
+    <TouchableOpacity
+        style={ui.roundButton}
+        onPress={onPress}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+    >
+        <Icon width={22} height={22} color={P.navy} />
+    </TouchableOpacity>
+);
+
+const ui = StyleSheet.create({
+    chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+    chipText: { fontSize: 12, fontWeight: '600' },
+    roundButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
+    },
+    title: { fontSize: 28, fontWeight: '700', color: P.navy, marginBottom: 14, letterSpacing: -0.3 },
+    sectionLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label, marginBottom: 6,
+    },
+    groupLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label,
+        marginTop: 16, marginBottom: 8,
+    },
+    card: {
+        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.border, borderRadius: 20, padding: 16,
+        shadowColor: '#0A1F7A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
+    },
+    searchBar: {
+        flexDirection: 'row', alignItems: 'center', height: 48, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', borderRadius: 24, paddingHorizontal: 16,
+    },
+    searchInput: { flex: 1, marginLeft: 10, paddingVertical: 0, fontSize: 14, color: P.ink },
+    filterRow: { flexDirection: 'row', marginTop: 12, marginBottom: 14 },
+    filterChip: {
+        flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, marginRight: 8,
+        borderRadius: 22, borderWidth: 1, borderColor: '#E3E8F2', backgroundColor: '#FFFFFF',
+    },
+    filterChipOn: { backgroundColor: P.navy, borderColor: P.navy },
+    filterText: { fontSize: 13, fontWeight: '600', color: P.ink },
+    filterTextOn: { color: '#FFFFFF' },
+    badge: {
+        position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9,
+        backgroundColor: '#D32F2F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
+    },
+    badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+    tabRow: { flexDirection: 'row', marginTop: 8, marginBottom: 14 },
+    tab: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#E3E8F2' },
+    tabOn: { borderBottomColor: P.navy },
+    tabText: { fontSize: 14, color: P.muted },
+    tabTextOn: { color: P.navy, fontWeight: '700' },
+    buttonBase: { flex: 1, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    gradientLabel: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
+    outlineLabel: { fontWeight: '600', textAlign: 'center' },
+    disabled: { opacity: 0.5 },
+    footer: {
+        flexDirection: 'row', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: P.border,
+        paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14,
+    },
+    infoBox: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+    infoIcon: { marginTop: 1, marginRight: 10 },
+    infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    empty: { fontSize: 14, lineHeight: 20, color: P.muted, textAlign: 'center', marginTop: 28 },
+    errorBanner: { backgroundColor: P.redBg, borderRadius: 14, padding: 14, marginBottom: 12 },
+    errorText: { fontSize: 13, color: P.redInk },
+    stepRow: { flexDirection: 'row' },
+    step: { flex: 1, height: 6, borderRadius: 3 },
+    stepGap: { marginRight: 6 },
+    sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26 },
+    grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: P.borderStrong, marginBottom: 14 },
+    sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+    sheetTitle: { fontSize: 20, fontWeight: '700', color: P.ink, marginBottom: 4 },
+    sheetSubtitle: { fontSize: 14, lineHeight: 20, color: P.muted },
+    field: {
+        flexDirection: 'row', alignItems: 'center', minHeight: 52, backgroundColor: '#FFFFFF',
+        borderWidth: 1.5, borderColor: P.borderStrong, borderRadius: 14, paddingHorizontal: 14,
+    },
+    fieldMulti: { alignItems: 'flex-start', minHeight: 96, paddingTop: 10 },
+    prefix: { fontSize: 15, fontWeight: '700', color: P.ink, marginRight: 6 },
+    fieldInput: { flex: 1, fontSize: 15, color: P.ink, paddingVertical: 0, minWidth: 0 },
+    fieldInputMulti: { minHeight: 76 },
+});
+
+
 
 const ConversationServiceProvider = ({ navigation, route }) => {
     const conversationId = route?.params?.conversationId;
@@ -129,10 +288,21 @@ const ConversationServiceProvider = ({ navigation, route }) => {
         const isSent = item.sender === SENDER.PROVIDER;
         return (
             <View>
-                <Text style={styles.timestamp}>{formatDateTime(item.createdAt)}</Text>
-                <View style={isSent ? styles.bubbleSent : styles.bubbleReceived}>
-                    <Text style={isSent ? styles.bubbleTextSent : styles.bubbleTextReceived}>{item.text}</Text>
-                </View>
+                <Text style={[styles.timestamp, isSent && styles.timestampSent]}>{formatDateTime(item.createdAt)}</Text>
+                {isSent ? (
+                    <LinearGradient
+                        colors={[P.navy, P.blue]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[styles.bubble, styles.bubbleSent]}
+                    >
+                        <Text style={styles.bubbleTextSent}>{item.text}</Text>
+                    </LinearGradient>
+                ) : (
+                    <View style={[styles.bubble, styles.bubbleReceived]}>
+                        <Text style={styles.bubbleTextReceived}>{item.text}</Text>
+                    </View>
+                )}
             </View>
         );
     };
@@ -141,10 +311,25 @@ const ConversationServiceProvider = ({ navigation, route }) => {
         <View ref={rootRef} collapsable={false} style={[styles.flex, { paddingBottom: keyboardOffset }]}>
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <View style={styles.topBar}>
-                <TouchableOpacity onPress={() => navigation.goBack()}>
-                    <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
-                </TouchableOpacity>
-                <Text style={styles.header}>{TEXT.messagesTitle}</Text>
+                <View style={styles.topRow}>
+                    <BackButton onPress={() => navigation.goBack()} />
+                    <View style={styles.avatarWrap}>
+                        <Avatar name={contactName} size={44} />
+                        {isOnline && <View style={styles.onlineDot} accessibilityLabel={TEXT.online} />}
+                    </View>
+                    <View style={styles.topText}>
+                        <Text style={styles.senderName} numberOfLines={1}>{contactName}</Text>
+                        {!!subject && <Text style={styles.subject} numberOfLines={1}>{subject}</Text>}
+                    </View>
+                </View>
+                {!!requestNumber && (
+                    <View style={styles.requestIndicator}>
+                        <Text style={styles.requestIndicatorText}>Request #{requestNumber}</Text>
+                        {!!requestStatus && (
+                            <Chip label={requestStatus} tone={toneForStatus(requestStatus)} style={styles.statusChip} />
+                        )}
+                    </View>
+                )}
             </View>
 
             <FlatList
@@ -157,33 +342,13 @@ const ConversationServiceProvider = ({ navigation, route }) => {
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
                 ListHeaderComponent={
-                    <View style={styles.conversationCard}>
-                        <View style={styles.conversationTopRow}>
-                            <Text style={styles.senderName}>{contactName}</Text>
-                            {isOnline && (
-                                <View style={styles.onlineBadge}>
-                                    <Text style={styles.onlineBadgeText}>{TEXT.online}</Text>
-                                </View>
-                            )}
-                        </View>
-                        {!!requestNumber && (
-                            <View style={styles.requestIndicator}>
-                                <Text style={styles.requestIndicatorText}>Request #{requestNumber}</Text>
-                                {!!requestStatus && (
-                                    <View style={styles.requestStatusPill}>
-                                        <Text style={styles.requestStatusText}>{requestStatus}</Text>
-                                    </View>
-                                )}
-                            </View>
-                        )}
-                        {!!subject && <Text style={styles.subject}>{subject}</Text>}
+                    <View>
                         {loadFailed && (
                             <TouchableOpacity onPress={loadMessages}>
                                 <Text style={styles.loadErrorText}>{TEXT.loadMessagesFailed}</Text>
                             </TouchableOpacity>
                         )}
-                        {loading && <ActivityIndicator color={COLORS.accent} style={styles.loader} />}
-                        <View style={styles.divider} />
+                        {loading && <ActivityIndicator color={P.blue} style={styles.loader} />}
                     </View>
                 }
                 ListEmptyComponent={
@@ -195,19 +360,26 @@ const ConversationServiceProvider = ({ navigation, route }) => {
                 <TextInput
                     style={styles.textInput}
                     placeholder={TEXT.messagePlaceholder}
-                    placeholderTextColor={COLORS.placeholder}
+                    placeholderTextColor="#8A93A6"
                     value={draft}
                     onChangeText={setDraft}
                     multiline
+                    accessibilityLabel="Message"
                 />
-                <TouchableOpacity onPress={handleSend} activeOpacity={0.8} disabled={sending}>
+                <TouchableOpacity
+                    onPress={handleSend}
+                    activeOpacity={0.8}
+                    disabled={sending}
+                    accessibilityRole="button"
+                    accessibilityLabel="Send"
+                >
                     <LinearGradient
-                        colors={[COLORS.primary, COLORS.primaryGradientEnd]}
+                        colors={P.gradient}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
-                        style={styles.sendButton}
+                        style={[styles.sendButton, sending && styles.sendDisabled]}
                     >
-                        <Text style={styles.sendButtonText}>{TEXT.send}</Text>
+                        <SendIcon width={22} height={22} color="#FFFFFF" />
                     </LinearGradient>
                 </TouchableOpacity>
             </View>
@@ -217,173 +389,45 @@ const ConversationServiceProvider = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-    flex: {
-        flex: 1,
-        backgroundColor: COLORS.white,
-    },
-    loadErrorText: {
-        fontSize: 12,
-        color: COLORS.error,
-        textAlign: 'center',
-        marginVertical: 8,
-    },
-    emptyThreadText: {
-        fontSize: 13,
-        color: COLORS.grey400,
-        textAlign: 'center',
-        marginTop: 24,
-    },
-    loader: {
-        marginVertical: 8,
-    },
-    safeArea: {
-        flex: 1,
-        backgroundColor: COLORS.white,
-    },
+    flex: { flex: 1, backgroundColor: P.bg },
+    safeArea: { flex: 1, backgroundColor: P.bg },
     topBar: {
-        paddingHorizontal: 24,
-        paddingTop: 16,
-        paddingBottom: 4,
+        backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: P.border,
+        paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12,
     },
-    backIcon: {
-        width: 22,
-        height: 22,
-        resizeMode: 'contain',
-        marginBottom: 12,
+    topRow: { flexDirection: 'row', alignItems: 'center' },
+    avatarWrap: { marginLeft: 10 },
+    onlineDot: {
+        position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6,
+        backgroundColor: P.green, borderWidth: 2, borderColor: '#FFFFFF',
     },
-    header: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: COLORS.primary,
-    },
-    listContent: {
-        paddingHorizontal: 24,
-        paddingTop: 8,
-        paddingBottom: 24,
-        flexGrow: 1,
-    },
-    conversationCard: {
-        marginBottom: 16,
-    },
-    conversationTopRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    senderName: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: COLORS.ink800,
-    },
-    onlineBadge: {
-        backgroundColor: COLORS.online,
-        borderRadius: 14,
-        paddingHorizontal: 14,
-        paddingVertical: 5,
-    },
-    onlineBadgeText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: COLORS.white,
-    },
-    requestIndicator: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 6,
-    },
-    requestIndicatorText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: COLORS.primary,
-    },
-    requestStatusPill: {
-        marginLeft: 8,
-        backgroundColor: '#577FBB',
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        paddingHorizontal: 10,
-        paddingVertical: 2,
-    },
-    requestStatusText: {
-        fontSize: 10,
-        fontWeight: '500',
-        color: COLORS.white,
-    },
-    subject: {
-        fontSize: 13,
-        color: COLORS.grey600,
-        marginTop: 4,
-        marginBottom: 14,
-    },
-    divider: {
-        height: 1,
-        backgroundColor: COLORS.border,
-    },
-    timestamp: {
-        fontSize: 11,
-        color: COLORS.placeholder,
-        textAlign: 'center',
-        marginTop: 14,
-        marginBottom: 8,
-    },
-    bubbleReceived: {
-        alignSelf: 'flex-start',
-        backgroundColor: COLORS.bubbleIncomingCustomer,
-        borderRadius: 16,
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        maxWidth: '75%',
-    },
-    bubbleSent: {
-        alignSelf: 'flex-end',
-        backgroundColor: COLORS.primary,
-        borderRadius: 16,
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        maxWidth: '75%',
-    },
-    bubbleTextReceived: {
-        fontSize: 14,
-        color: COLORS.ink800,
-    },
-    bubbleTextSent: {
-        fontSize: 14,
-        color: COLORS.white,
-    },
+    topText: { flex: 1, minWidth: 0, marginLeft: 10 },
+    senderName: { fontSize: 17, fontWeight: '700', color: P.ink },
+    subject: { fontSize: 13, color: P.muted, marginTop: 1 },
+    requestIndicator: { flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingLeft: 2 },
+    requestIndicatorText: { fontSize: 13, fontWeight: '700', color: P.navy },
+    statusChip: { marginLeft: 8 },
+    listContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, flexGrow: 1 },
+    loadErrorText: { fontSize: 13, color: P.redInk, textAlign: 'center', marginVertical: 8 },
+    emptyThreadText: { fontSize: 14, color: P.muted, textAlign: 'center', marginTop: 24 },
+    loader: { marginVertical: 8 },
+    timestamp: { fontSize: 11, color: P.muted, marginTop: 10, marginBottom: 3, marginLeft: 4 },
+    timestampSent: { textAlign: 'right', marginRight: 4 },
+    bubble: { maxWidth: '78%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18 },
+    bubbleReceived: { alignSelf: 'flex-start', backgroundColor: '#EEF1F6', borderBottomLeftRadius: 6 },
+    bubbleSent: { alignSelf: 'flex-end', borderBottomRightRadius: 6, overflow: 'hidden' },
+    bubbleTextReceived: { fontSize: 15, lineHeight: 21, color: P.ink },
+    bubbleTextSent: { fontSize: 15, lineHeight: 21, color: '#FFFFFF' },
     inputBar: {
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        paddingHorizontal: 24,
-        paddingVertical: 12,
-        borderTopWidth: 1,
-        borderTopColor: COLORS.border,
-        backgroundColor: COLORS.white,
+        flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 12,
+        borderTopWidth: 1, borderTopColor: P.border, backgroundColor: '#FFFFFF',
     },
     textInput: {
-        flex: 1,
-        borderWidth: 1,
-        borderColor: COLORS.borderInput,
-        borderRadius: 20,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        fontSize: 14,
-        color: COLORS.ink600,
-        marginRight: 10,
-        maxHeight: 110,
+        flex: 1, minHeight: 48, maxHeight: 110, borderWidth: 1.5, borderColor: P.borderStrong, borderRadius: 24,
+        paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13, fontSize: 15, color: P.ink, marginRight: 10,
     },
-    sendButton: {
-        paddingHorizontal: 22,
-        paddingVertical: 10,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    sendButtonText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: COLORS.white,
-    },
+    sendButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+    sendDisabled: { opacity: 0.5 },
 });
 
 export default ConversationServiceProvider;

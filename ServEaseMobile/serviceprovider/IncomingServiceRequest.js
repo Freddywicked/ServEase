@@ -1,5 +1,15 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, Image, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, StyleSheet, Platform } from 'react-native';
+import {
+    View,
+    Text,
+    ScrollView,
+    ActivityIndicator,
+    RefreshControl,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { ROUTES } from '../navigation/routes';
@@ -7,7 +17,286 @@ import { ROUTES as CHAT_ROUTES } from '../constants/messaging';
 import { getIncomingRequests } from '../api/servicerequest_api';
 import { formatShortDate, formatAiSuggestion } from '../utils/formatters';
 import { subscribeToProviderTabActivity } from '../utils/providerTabBadges';
-import LinearGradient from 'react-native-linear-gradient';
+import { MapPinIcon, SparklesIcon, SearchIcon, XIcon } from '../assets/icons';
+
+// ---- Shared look (kept local so this screen is self-contained) ----
+// Design tokens from the improved ServEase UI (Service Provider screens).
+const P = {
+    bg: '#F5F7FB',
+    surface: '#FFFFFF',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    label: '#4A5368',
+    border: '#E6EAF2',
+    borderStrong: '#CBD3E3',
+    divider: '#EEF1F6',
+    tint: '#EAF1FB',
+    tintInk: '#1A3A6B',
+    greenBg: '#E3F6EA', greenInk: '#176B3A', green: '#2E9E57',
+    blueBg: '#E6EFFD', blueInk: '#1A4FA3',
+    amberBg: '#FFF1D6', amberInk: '#8A5300', amberSoft: '#FFF8E6', amberBorder: '#F0DDA8',
+    redBg: '#FDECEA', redInk: '#B3261E', redBorder: '#F0C4C0',
+    gradient: ['#0057B8', '#00897B'],
+};
+
+// Tone -> chip colours.
+const TONES = {
+    blue: { bg: P.blueBg, fg: P.blueInk },
+    green: { bg: P.greenBg, fg: P.greenInk },
+    amber: { bg: P.amberBg, fg: P.amberInk },
+    red: { bg: P.redBg, fg: P.redInk },
+    muted: { bg: '#F1F3F8', fg: P.muted },
+};
+
+// Pick a chip tone from a status label such as "Completed", "Declined", "Waiting for customer".
+const toneForStatus = (label) => {
+    const text = String(label || '').toLowerCase();
+    if (/(declin|reject|cancel|closed|fail)/.test(text)) return 'red';
+    if (/(complete|done|paid|approved)/.test(text)) return 'green';
+    if (/(wait|negotiat|pending|payment|due)/.test(text)) return 'amber';
+    return 'blue';
+};
+
+const Chip = ({ label, tone = 'blue', style }) => {
+    if (!label) return null;
+    const t = TONES[tone] || TONES.blue;
+    return (
+        <View style={[ui.chip, { backgroundColor: t.bg }, style]}>
+            <Text style={[ui.chipText, { color: t.fg }]} numberOfLines={1}>{label}</Text>
+        </View>
+    );
+};
+
+const initialsOf = (name) =>
+    String(name || '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('') || '?';
+
+const Avatar = ({ name, size = 44 }) => (
+    <LinearGradient
+        colors={P.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}
+    >
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: Math.max(11, Math.round(size * 0.32)) }}>
+            {initialsOf(name)}
+        </Text>
+    </LinearGradient>
+);
+
+const ScreenTitle = ({ children, style }) => (
+    <Text style={[ui.title, style]} accessibilityRole="header">{children}</Text>
+);
+
+const Card = ({ children, style, onPress, ...rest }) => {
+    if (onPress) {
+        return (
+            <TouchableOpacity style={[ui.card, style]} onPress={onPress} activeOpacity={0.85} {...rest}>
+                {children}
+            </TouchableOpacity>
+        );
+    }
+    return <View style={[ui.card, style]} {...rest}>{children}</View>;
+};
+
+const SearchBar = ({ value, onChangeText, placeholder }) => (
+    <View style={ui.searchBar}>
+        <SearchIcon width={20} height={20} color={P.muted} />
+        <TextInput
+            style={ui.searchInput}
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={P.muted}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+            accessibilityLabel={placeholder}
+        />
+        {value ? (
+            <TouchableOpacity
+                onPress={() => onChangeText('')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+            >
+                <XIcon width={18} height={18} color={P.muted} />
+            </TouchableOpacity>
+        ) : null}
+    </View>
+);
+
+// options: [{ key, label, badge? }]
+const FilterChips = ({ options, selected, onSelect, style }) => (
+    <View style={[ui.filterRow, style]}>
+        {options.map((option) => {
+            const on = option.key === selected;
+            return (
+                <TouchableOpacity
+                    key={option.key}
+                    style={[ui.filterChip, on && ui.filterChipOn]}
+                    onPress={() => onSelect(option.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                >
+                    <Text style={[ui.filterText, on && ui.filterTextOn]}>{option.label}</Text>
+                    {option.badge ? (
+                        <View style={ui.badge}>
+                            <Text style={ui.badgeText}>{option.badge}</Text>
+                        </View>
+                    ) : null}
+                </TouchableOpacity>
+            );
+        })}
+    </View>
+);
+
+const GradientButton = ({ label, onPress, loading, disabled, style, height = 52, fontSize = 16 }) => (
+    <TouchableOpacity
+        style={[ui.buttonBase, { height }, style, (disabled || loading) && ui.disabled]}
+        onPress={onPress}
+        disabled={disabled || loading}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+    >
+        <LinearGradient colors={P.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+        ) : (
+            <Text style={[ui.gradientLabel, { fontSize }]} numberOfLines={1}>{label}</Text>
+        )}
+    </TouchableOpacity>
+);
+
+// tone: 'default' | 'danger' | 'amber' | 'success'
+const OutlineButton = ({ label, onPress, disabled, tone = 'default', style, height = 52, fontSize = 15 }) => {
+    const palette = {
+        default: { fg: P.navy, border: '#C9D1E0', bg: '#FFFFFF' },
+        danger: { fg: P.redInk, border: P.redBorder, bg: '#FFFFFF' },
+        amber: { fg: P.amberInk, border: '#EBC77A', bg: P.amberSoft },
+        success: { fg: P.greenInk, border: '#9ED3B0', bg: '#FFFFFF' },
+    }[tone];
+    return (
+        <TouchableOpacity
+            style={[
+                ui.buttonBase,
+                { height, borderWidth: 1.5, borderColor: palette.border, backgroundColor: palette.bg },
+                style,
+                disabled && ui.disabled,
+            ]}
+            onPress={onPress}
+            disabled={disabled}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+        >
+            <Text style={[ui.outlineLabel, { color: palette.fg, fontSize }]} numberOfLines={1}>{label}</Text>
+        </TouchableOpacity>
+    );
+};
+
+// Info banner (AI suggestion, hints). Icon is an svg component.
+const InfoBox = ({ icon: Icon, children, tone = 'blue', style }) => {
+    const palette = tone === 'amber'
+        ? { bg: P.amberSoft, fg: P.amberInk, icon: P.amberInk }
+        : { bg: P.tint, fg: P.tintInk, icon: P.blue };
+    return (
+        <View style={[ui.infoBox, { backgroundColor: palette.bg }, style]}>
+            {Icon ? <Icon width={18} height={18} color={palette.icon} style={ui.infoIcon} /> : null}
+            <Text style={[ui.infoText, { color: palette.fg }]}>{children}</Text>
+        </View>
+    );
+};
+
+const EmptyText = ({ children, onPress }) => (
+    onPress ? (
+        <TouchableOpacity onPress={onPress}><Text style={ui.empty}>{children}</Text></TouchableOpacity>
+    ) : (
+        <Text style={ui.empty}>{children}</Text>
+    )
+);
+
+const ui = StyleSheet.create({
+    chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+    chipText: { fontSize: 12, fontWeight: '600' },
+    roundButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
+    },
+    title: { fontSize: 28, fontWeight: '700', color: P.navy, marginBottom: 14, letterSpacing: -0.3 },
+    sectionLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label, marginBottom: 6,
+    },
+    groupLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label,
+        marginTop: 16, marginBottom: 8,
+    },
+    card: {
+        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.border, borderRadius: 20, padding: 16,
+        shadowColor: '#0A1F7A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
+    },
+    searchBar: {
+        flexDirection: 'row', alignItems: 'center', height: 48, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', borderRadius: 24, paddingHorizontal: 16,
+    },
+    searchInput: { flex: 1, marginLeft: 10, paddingVertical: 0, fontSize: 14, color: P.ink },
+    filterRow: { flexDirection: 'row', marginTop: 12, marginBottom: 14 },
+    filterChip: {
+        flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, marginRight: 8,
+        borderRadius: 22, borderWidth: 1, borderColor: '#E3E8F2', backgroundColor: '#FFFFFF',
+    },
+    filterChipOn: { backgroundColor: P.navy, borderColor: P.navy },
+    filterText: { fontSize: 13, fontWeight: '600', color: P.ink },
+    filterTextOn: { color: '#FFFFFF' },
+    badge: {
+        position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9,
+        backgroundColor: '#D32F2F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
+    },
+    badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+    tabRow: { flexDirection: 'row', marginTop: 8, marginBottom: 14 },
+    tab: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#E3E8F2' },
+    tabOn: { borderBottomColor: P.navy },
+    tabText: { fontSize: 14, color: P.muted },
+    tabTextOn: { color: P.navy, fontWeight: '700' },
+    buttonBase: { flex: 1, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    gradientLabel: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
+    outlineLabel: { fontWeight: '600', textAlign: 'center' },
+    disabled: { opacity: 0.5 },
+    footer: {
+        flexDirection: 'row', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: P.border,
+        paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14,
+    },
+    infoBox: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+    infoIcon: { marginTop: 1, marginRight: 10 },
+    infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    empty: { fontSize: 14, lineHeight: 20, color: P.muted, textAlign: 'center', marginTop: 28 },
+    errorBanner: { backgroundColor: P.redBg, borderRadius: 14, padding: 14, marginBottom: 12 },
+    errorText: { fontSize: 13, color: P.redInk },
+    stepRow: { flexDirection: 'row' },
+    step: { flex: 1, height: 6, borderRadius: 3 },
+    stepGap: { marginRight: 6 },
+    sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26 },
+    grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: P.borderStrong, marginBottom: 14 },
+    sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+    sheetTitle: { fontSize: 20, fontWeight: '700', color: P.ink, marginBottom: 4 },
+    sheetSubtitle: { fontSize: 14, lineHeight: 20, color: P.muted },
+    field: {
+        flexDirection: 'row', alignItems: 'center', minHeight: 52, backgroundColor: '#FFFFFF',
+        borderWidth: 1.5, borderColor: P.borderStrong, borderRadius: 14, paddingHorizontal: 14,
+    },
+    fieldMulti: { alignItems: 'flex-start', minHeight: 96, paddingTop: 10 },
+    prefix: { fontSize: 15, fontWeight: '700', color: P.ink, marginRight: 6 },
+    fieldInput: { flex: 1, fontSize: 15, color: P.ink, paddingVertical: 0, minWidth: 0 },
+    fieldInputMulti: { minHeight: 76 },
+});
+
+
 
 const FILTER_OPTIONS = [
     { key: 'all', label: 'All' },
@@ -17,8 +306,6 @@ const FILTER_OPTIONS = [
 ];
 
 const DEFAULT_FILTER = 'all';
-const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
-const FONT_QUICKSAND_MEDIUM = { fontFamily: 'Quicksand-Medium' };
 const getRequestNumber = (item, fallback = '') => {
     const raw = item?.requestNumber ?? item?.request_number ?? item?.referenceNumber ?? item?.reference ?? item?.id;
     const text = raw === null || raw === undefined ? '' : String(raw).replace(/^#/, '').trim();
@@ -78,12 +365,7 @@ const getQuote = (item) => {
 const CustomerConcern = ({ item }) => {
     const concern = item?.concern || item?.description;
     if (!concern) return null;
-    return (
-        <>
-            <Text style={styles.concernLabel}>Customer Concern</Text>
-            <Text style={styles.concernText}>{concern}</Text>
-        </>
-    );
+    return <Text style={styles.concernText} numberOfLines={3}>{concern}</Text>;
 };
 
 const IncomingServiceRequest = ({ navigation }) => {
@@ -199,47 +481,43 @@ const IncomingServiceRequest = ({ navigation }) => {
         };
     };
 
+    const CardHeader = ({ item, label, tone }) => (
+        <View style={styles.cardHeader}>
+            <Text style={styles.requestNumber} numberOfLines={1}>Request #{getRequestNumber(item)}</Text>
+            {label ? <Chip label={label} tone={tone} /> : null}
+        </View>
+    );
+
     // Closed card: read-only details remain available; there are no workflow or Message actions.
     const renderClosedCard = (item) => {
         const { diagnosis, confidence } = getAiParts(item);
+        const label = item.statusLabel || 'Declined';
         return (
-            <View key={item.id} style={styles.requestCard}>
-                <View style={styles.cardHeader}>
-                    <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
-                    <View style={styles.declinedPill}>
-                        <Text style={styles.statusPillText} numberOfLines={1}>{item.statusLabel || 'Declined'}</Text>
-                    </View>
-                    <View style={styles.cardHeaderDetails}>
-                        <Text style={styles.closedSentTo}>
-                            sent to <Text style={styles.closedSentToName}>{item.customerName || 'Customer'}</Text>
-                        </Text>
-                    </View>
-                </View>
+            <Card key={item.id} style={styles.requestCard}>
+                <CardHeader item={item} label={label} tone="red" />
+                <Text style={styles.closedSentTo}>
+                    Customer: <Text style={styles.closedSentToName}>{item.customerName || 'Customer'}</Text>
+                </Text>
 
                 {diagnosis ? (
                     <>
-                        <View style={styles.divider} />
-                        <Text style={styles.closedCauseLabel}>Probable Cause</Text>
+                        <Text style={styles.closedCauseLabel}>Probable cause</Text>
                         <Text style={styles.closedCause}>{diagnosis}</Text>
                         {confidence !== null ? (
-                            <Text style={styles.closedConfidence}>{confidence}% AI Confidence based on similar reported cases</Text>
+                            <Text style={styles.closedConfidence}>{confidence}% AI confidence based on similar reported cases</Text>
                         ) : null}
                     </>
                 ) : null}
 
                 <View style={styles.actionRow}>
-                    <TouchableOpacity
-                        style={[styles.viewButton, styles.closedViewButton]}
+                    <GradientButton
+                        label="View"
+                        height={46}
+                        fontSize={15}
                         onPress={() => handleViewRequest(item)}
-                        activeOpacity={0.85}
-                        accessibilityRole="button"
-                        accessibilityLabel={`View details for request ${getRequestNumber(item)}`}
-                    >
-                        <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                        <Text style={[styles.viewButtonText, styles.closedViewButtonText]}>View</Text>
-                    </TouchableOpacity>
+                    />
                 </View>
-            </View>
+            </Card>
         );
     };
 
@@ -248,7 +526,7 @@ const IncomingServiceRequest = ({ navigation }) => {
         const distance = formatDistance(item.distanceKm);
         const locationTypeLabel =
             item.serviceLocationType === 'home' ? 'Home-based' : item.serviceLocationType === 'shop' ? 'Shop-based' : null;
-        const locationLine = [locationTypeLabel, distance !== null ? `${distance} km away` : null].filter(Boolean).join(' ');
+        const locationLine = [locationTypeLabel, distance !== null ? `${distance} km away` : null].filter(Boolean).join(' · ');
         if (item.status === 'closed') return renderClosedCard(item);
         const quote = getQuote(item);
         const isQuoted = !!quote || item.status === 'quoted';
@@ -256,100 +534,70 @@ const IncomingServiceRequest = ({ navigation }) => {
         const canAccept = item.canApprove ?? item.status === 'new';
 
         return (
-            <View key={item.id} style={styles.requestCard}>
-                <View style={styles.cardHeader}>
-                    <Text style={styles.requestNumber}>Request #{getRequestNumber(item)}</Text>
-                    {isQuoted ? (
-                        <View style={styles.statusPill}>
-                            <Text style={styles.statusPillText} numberOfLines={1}>{statusLabel}</Text>
-                        </View>
-                    ) : null}
-                    <View style={styles.cardHeaderDetails}>
-                        <Text style={styles.requestSubtitle}>
-                            {item.customerName || 'Customer'} | {formatShortDate(item.createdAt)}
-                        </Text>
-                        {locationLine ? (
-                            <View style={styles.locationRow}>
-                                <Image source={require('../assets/icon_pinloc.png')} style={styles.pinIcon} />
-                                <Text style={styles.locationText}>{locationLine}</Text>
-                            </View>
-                        ) : null}
-                    </View>
+            <Card key={item.id} style={styles.requestCard}>
+                <CardHeader
+                    item={item}
+                    label={isQuoted ? statusLabel : 'New'}
+                    tone={isQuoted ? toneForStatus(statusLabel) : 'blue'}
+                />
+                <View style={styles.customerRow}>
+                    <Avatar name={item.customerName} size={28} />
+                    <Text style={styles.requestSubtitle} numberOfLines={1}>
+                        {item.customerName || 'Customer'} · {formatShortDate(item.createdAt)}
+                    </Text>
                 </View>
+                {locationLine ? (
+                    <View style={styles.locationRow}>
+                        <MapPinIcon width={16} height={16} color={P.muted} />
+                        <Text style={styles.locationText}>{locationLine}</Text>
+                    </View>
+                ) : null}
 
                 <CustomerConcern item={item} />
 
                 {aiSuggestion ? (
-                    <View style={styles.aiBanner}>
-                        <Image source={require('../assets/icon_lightning.png')} style={styles.aiIcon} />
-                        <Text style={styles.aiBannerText}>{aiSuggestion}</Text>
-                    </View>
+                    <InfoBox icon={SparklesIcon} style={styles.aiBox}>{aiSuggestion}</InfoBox>
                 ) : null}
 
                 {isQuoted ? (
                     <>
-                        <View style={styles.divider} />
                         {quote ? (
-                            <>
-                                <Text style={styles.quoteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                                    Quote sent: {formatPeso(quote.labor)} pesos (Labor), {formatPeso(quote.parts)} pesos (Parts)
+                            <View style={styles.quoteBox}>
+                                <Text style={styles.quoteText}>
+                                    Quote sent: ₱{formatPeso(quote.labor)} labor · ₱{formatPeso(quote.parts)} parts
                                 </Text>
-                                <Text style={styles.totalText}>TOTAL: {formatPeso(quote.total)}</Text>
-                            </>
+                                <Text style={styles.totalText}>Total ₱{formatPeso(quote.total)}</Text>
+                            </View>
                         ) : null}
-                        <TouchableOpacity
-                            style={styles.messageButton}
-                            onPress={() => handleMessageCustomer(item)}
-                            activeOpacity={0.85}
-                            accessibilityRole="button"
-                        >
-                            <Text style={styles.messageButtonText}>Message Customer</Text>
-                        </TouchableOpacity>
+                        <View style={styles.actionRow}>
+                            <OutlineButton
+                                label="Message customer"
+                                height={46}
+                                onPress={() => handleMessageCustomer(item)}
+                            />
+                        </View>
                     </>
                 ) : (
                     <View style={styles.actionRow}>
-                        <TouchableOpacity
-                            style={styles.viewButton}
-                            onPress={() => handleViewRequest(item)}
-                            activeOpacity={0.85}
-                            accessibilityRole="button"
-                        >
-                            <Text style={styles.viewButtonText}>View</Text>
-                        </TouchableOpacity>
+                        <OutlineButton label="View" height={46} style={styles.actionGap} onPress={() => handleViewRequest(item)} />
                         {canAccept ? (
-                            <TouchableOpacity
-                                style={styles.acceptButton}
-                                onPress={() => handleAcceptRequest(item)}
-                                activeOpacity={0.85}
-                                accessibilityRole="button"
-                            >
-                                <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                                <Text style={styles.acceptButtonText}>Accept</Text>
-                            </TouchableOpacity>
+                            <GradientButton label="Accept" height={46} fontSize={15} onPress={() => handleAcceptRequest(item)} />
                         ) : null}
                     </View>
                 )}
-            </View>
+            </Card>
         );
     };
 
     const renderBody = () => {
         if (isLoading) {
-            return <ActivityIndicator color="#0255AF" style={styles.loadingIndicator} />;
+            return <ActivityIndicator color={P.blue} style={styles.loadingIndicator} />;
         }
         if (errorMessage) {
-            return (
-                <TouchableOpacity onPress={() => loadRequests()}>
-                    <Text style={styles.emptyStateText}>{errorMessage} Tap to retry.</Text>
-                </TouchableOpacity>
-            );
+            return <EmptyText onPress={() => loadRequests()}>{errorMessage} Tap to retry.</EmptyText>;
         }
         if (visibleRequests.length === 0) {
-            return (
-                <Text style={styles.emptyStateText}>
-                    {searchText.trim() ? 'No requests match your search' : 'No requests found'}
-                </Text>
-            );
+            return <EmptyText>{searchText.trim() ? 'No requests match your search' : 'No requests found'}</EmptyText>;
         }
         return visibleRequests.map(renderRequestCard);
     };
@@ -361,41 +609,9 @@ const IncomingServiceRequest = ({ navigation }) => {
                 keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => loadRequests({ refresh: true })} />}
             >
-                <Text style={styles.headerTitle}>Incoming Service Requests</Text>
-
-                <View style={styles.searchBar}>
-                    <Image source={require('../assets/icon_search_colored.png')} style={styles.searchIcon} />
-                    <TextInput
-                        style={styles.searchInput}
-                        placeholder="Search request details"
-                        placeholderTextColor="#727272"
-                        value={searchText}
-                        onChangeText={setSearchText}
-                        returnKeyType="search"
-                        autoCorrect={false}
-                    />
-                </View>
-
-                <View style={styles.filterRow}>
-                    {FILTER_OPTIONS.map((filter, index) => {
-                        const isActive = filter.key === selectedFilter;
-                        return (
-                            <TouchableOpacity
-                                key={filter.key}
-                                style={[
-                                    isActive ? styles.filterPillActive : styles.filterPill,
-                                    index < FILTER_OPTIONS.length - 1 && styles.filterPillSpacing,
-                                ]}
-                                onPress={() => setSelectedFilter(filter.key)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: isActive }}
-                            >
-                                <Text style={isActive ? styles.filterTextActive : styles.filterText}>{filter.label}</Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
-
+                <ScreenTitle>Incoming Requests</ScreenTitle>
+                <SearchBar value={searchText} onChangeText={setSearchText} placeholder="Search request details" />
+                <FilterChips options={FILTER_OPTIONS} selected={selectedFilter} onSelect={setSelectedFilter} />
                 {renderBody()}
             </ScrollView>
         </SafeAreaView>
@@ -403,340 +619,28 @@ const IncomingServiceRequest = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    scrollContent: {
-        paddingHorizontal: 28,
-        paddingTop: 18,
-        paddingBottom: 28,
-    },
-    headerTitle: {
-        fontSize: 24,
-        lineHeight: 28,
-        ...FONT_ROBOTO_BOLD,
-        color: '#021E79',
-        marginBottom: 16,
-    },
-
-    // Search bar: 346 x 37, 1px #9E9898, radius 10
-    searchBar: {
-        minHeight: 44,
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#9E9898',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
-        marginBottom: 14,
-    },
-    searchIcon: {
-        width: 14,
-        height: 14,
-        resizeMode: 'contain',
-        tintColor: '#9A9A9A',
-        marginRight: 9,
-    },
-    searchInput: {
-        flex: 1,
-        paddingVertical: 0,
-        ...FONT_QUICKSAND_MEDIUM,
-        fontSize: 13,
-        color: '#292727',
-    },
-
-    // Filter chips: equal width, 32 high, pill, 1px #B1A8A8
-    filterRow: {
-        flexDirection: 'row',
-        marginBottom: 18,
-    },
-    filterPill: {
-        minHeight: 38,
-        flex: 1,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    filterPillActive: {
-        minHeight: 38,
-        flex: 1,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
-        backgroundColor: '#021E79',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    filterPillSpacing: {
-        marginRight: 8,
-    },
-    filterText: {
-        ...FONT_QUICKSAND_MEDIUM,
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#414141',
-        textAlign: 'center',
-    },
-    filterTextActive: {
-        ...FONT_QUICKSAND_MEDIUM,
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#FFFFFF',
-        textAlign: 'center',
-    },
-
-    // Request card: 1px #818080, radius 10
-    requestCard: {
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        paddingTop: 9,
-        paddingHorizontal: 14,
-        paddingBottom: 15,
-        marginBottom: 18,
-    },
-    cardHeader: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    cardHeaderDetails: {
-        width: '100%',
-    },
-    requestNumber: {
-        flexShrink: 0, // the request number never breaks onto two lines
-        marginRight: 9,
-        fontSize: 15,
-        lineHeight: 25,
-        fontWeight: '700',
-        color: '#292727',
-    },
-    requestSubtitle: {
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#5B5959',
-    },
-    locationRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    pinIcon: {
-        width: 10,
-        height: 10,
-        resizeMode: 'contain',
-        marginRight: 5,
-    },
-    locationText: {
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#5B5959',
-    },
-    statusPill: {
-        minWidth: 79,
-        minHeight: 22,
-        paddingVertical: 2,
-        paddingHorizontal: 12,
-        flexShrink: 0,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
-        backgroundColor: '#BBAE57',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 2,
-    },
-    statusPillText: {
-        ...FONT_QUICKSAND_MEDIUM,
-        fontSize: 11,
-        lineHeight: 15,
-        textAlign: 'center',
-        includeFontPadding: false,
-        color: '#FFFFFF',
-    },
-    concernLabel: {
-        fontSize: 12,
-        lineHeight: 18,
-        color: '#5B5959',
-        marginTop: 10,
-    },
-    concernText: {
-        fontSize: 13,
-        lineHeight: 20,
-        color: '#292727',
-        marginTop: 3,
-    },
-    aiBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        minHeight: 35,
-        backgroundColor: '#262728',
-        borderRadius: 10,
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        marginTop: 9,
-    },
-    aiIcon: {
-        width: 10,
-        height: 10,
-        resizeMode: 'contain',
-        marginRight: 7,
-    },
-    aiBannerText: {
-        flex: 1,
-        flexShrink: 1,
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#FFFFFF',
-    },
-
-    // New tab: View + Accept (95 x 35)
-    actionRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        marginTop: 25,
-    },
-    viewButton: {
-        minHeight: 41,
-        minWidth: 95,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        backgroundColor: '#FFFDFD',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 7,
-    },
-    viewButtonText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#414141',
-    },
-    // Closed tab: View is the card's only action, so it uses the same gradient as the customer's Closed tab.
-    closedViewButton: {
-        overflow: 'hidden',
-        marginRight: 0,
-    },
-    closedViewButtonText: {
-        color: '#FFFFFF',
-    },
-    // Figma gradient button: the LinearGradient fills it, the label sits on top.
-    acceptButton: {
-        minHeight: 41,
-        minWidth: 95,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    acceptButtonText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
-
-    // Closed tab: Declined pill (#DA5555) + probable cause
-    declinedPill: {
-        minHeight: 22,
-        minWidth: 79,
-        paddingVertical: 2,
-        paddingHorizontal: 12,
-        flexShrink: 0,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
-        backgroundColor: '#DA5555',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 2,
-    },
-    closedSentTo: {
-        fontSize: 13,
-        lineHeight: 17,
-        color: '#484040',
-    },
-    closedSentToName: {
-        fontWeight: '700',
-    },
-    closedCauseLabel: {
-        fontSize: 13,
-        lineHeight: 17,
-        color: '#484040',
-        marginTop: 5,
-    },
-    closedCause: {
-        fontSize: 15,
-        lineHeight: 20,
-        fontWeight: '700',
-        color: '#484040',
-        marginTop: 5,
-    },
-    closedConfidence: {
-        fontSize: 12,
-        lineHeight: 16,
-        fontWeight: '500',
-        color: '#484040',
-        marginTop: 6,
-    },
-
-    // Pending tab: quotation summary + Message Customer
-    divider: {
-        height: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        marginTop: 14,
-        marginBottom: 3,
-    },
-    quoteText: {
-        fontSize: 11, // sized so "Quote sent: ... (Labor), ... (Parts)" stays on one line
-        lineHeight: 20,
-        fontWeight: '700',
-        color: '#5B5959',
-    },
-    totalText: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#5B5959',
-        textAlign: 'right',
-        marginTop: 5,
-    },
-    messageButton: {
-        minHeight: 47,
-        alignSelf: 'center',
-        width: '82%',
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        backgroundColor: '#FFFDFD',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 25,
-    },
-    messageButtonText: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#414141',
-    },
-
-    emptyStateText: {
-        fontSize: 15,
-        color: '#999999',
-        textAlign: 'center',
-        marginTop: 23,
-    },
-    loadingIndicator: {
-        marginTop: 23,
-    },
+    safeArea: { flex: 1, backgroundColor: P.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 120 }, // clears the floating tab bar
+    loadingIndicator: { marginTop: 32 },
+    requestCard: { marginBottom: 12 },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    requestNumber: { flex: 1, fontSize: 17, fontWeight: '700', color: P.ink, marginRight: 8 },
+    customerRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+    requestSubtitle: { flex: 1, fontSize: 14, color: P.muted, marginLeft: 8 },
+    locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+    locationText: { fontSize: 13, color: P.muted, marginLeft: 4 },
+    concernText: { fontSize: 14, lineHeight: 20, color: P.ink, marginTop: 10 },
+    aiBox: { marginTop: 10 },
+    quoteBox: { marginTop: 12, backgroundColor: P.amberSoft, borderWidth: 1, borderColor: P.amberBorder, borderRadius: 14, padding: 12 },
+    quoteText: { fontSize: 13, color: P.amberInk },
+    totalText: { fontSize: 18, fontWeight: '700', color: P.ink, marginTop: 4 },
+    actionRow: { flexDirection: 'row', marginTop: 12 },
+    actionGap: { marginRight: 10 },
+    closedSentTo: { fontSize: 14, color: P.muted, marginTop: 2 },
+    closedSentToName: { fontWeight: '700', color: P.ink },
+    closedCauseLabel: { fontSize: 13, color: P.muted, marginTop: 10 },
+    closedCause: { fontSize: 15, fontWeight: '600', color: P.ink, marginTop: 2 },
+    closedConfidence: { fontSize: 12, color: P.muted, marginTop: 4 },
 });
 
 export default IncomingServiceRequest;

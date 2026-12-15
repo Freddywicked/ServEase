@@ -12,16 +12,29 @@ import {
     Linking,
     Alert,
     Dimensions,
-    Platform,
     AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { getRepairDetails } from '../api/servicerequest_api';
 import { formatDateTime } from '../utils/formatters';
+import { ChevronLeftIcon, CheckIcon, CloseIcon } from '../assets/icons';
 
-const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
-const FONT_QUICKSAND_MEDIUM = { fontFamily: 'Quicksand-Medium' };
+// Local palette (this screen is self-contained on purpose).
+const C = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    muted: '#5B6475',
+    border: '#E3E8F2',
+    cardBorder: '#E6EAF2',
+    rail: '#D9DFEB',
+    pendingBorder: '#C9D1E0',
+    tile: '#EEF1F6',
+    chipBg: '#E6EFFD',
+    chipFg: '#1A4FA3',
+};
 
 const MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -101,6 +114,8 @@ const RepairDetails = ({ navigation, route }) => {
                             style={[styles.mediaTile, index < shown.length - 1 && styles.mediaTileSpacing]}
                             onPress={() => handleOpenMedia(media, item)}
                             activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel={item.type === 'video' ? 'Play video' : 'View photo'}
                         >
                             {item.type === 'video' ? (
                                 <View style={styles.videoTile}>
@@ -139,7 +154,7 @@ const RepairDetails = ({ navigation, route }) => {
             <View key={step.key} style={styles.stepRow}>
                 <View style={styles.railColumn}>
                     <View style={[styles.stepCircle, step.done ? styles.stepCircleDone : styles.stepCirclePending]}>
-                        {step.done ? <View style={styles.check} /> : null}
+                        {step.done ? <CheckIcon width={14} height={14} color="#FFFFFF" /> : null}
                     </View>
                     {!isLast ? <View style={styles.railLine} /> : null}
                 </View>
@@ -155,7 +170,7 @@ const RepairDetails = ({ navigation, route }) => {
     };
 
     const renderBody = () => {
-        if (loading) return <ActivityIndicator style={styles.loader} color="#0255AF" />;
+        if (loading) return <ActivityIndicator style={styles.loader} color={C.blue} />;
         if (loadFailed && !details) {
             return (
                 <TouchableOpacity style={styles.errorBanner} onPress={load}>
@@ -166,29 +181,31 @@ const RepairDetails = ({ navigation, route }) => {
         if (!details) return null;
         return (
             <>
-                <View style={styles.requestHeader}>
-                    <View style={styles.requestHeaderText}>
-                        <Text style={styles.requestNumber}>Request #{details.requestNumber}</Text>
-                        <Text style={styles.providerName}>{details.providerName}</Text>
-                    </View>
-                    {details.statusLabel ? (
-                        <View style={styles.statusBadge}>
-                            <Text style={styles.statusBadgeText}>{details.statusLabel}</Text>
+                <View style={styles.card}>
+                    <View style={styles.requestHeader}>
+                        <View style={styles.requestHeaderText}>
+                            <Text style={styles.requestNumber}>Request #{details.requestNumber}</Text>
+                            <Text style={styles.providerName}>{details.providerName}</Text>
                         </View>
-                    ) : null}
+                        {details.statusLabel ? (
+                            <View style={styles.statusBadge}>
+                                <Text style={styles.statusBadgeText}>{details.statusLabel}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+                    {!!details.description && (
+                        <View style={styles.concernBlock}>
+                            <Text style={styles.concernLabel}>Your Concern</Text>
+                            <Text style={styles.concernText}>{details.description}</Text>
+                        </View>
+                    )}
                 </View>
                 {loadFailed ? (
                     <TouchableOpacity style={styles.errorBanner} onPress={load}>
                         <Text style={styles.errorBannerText}>Couldn’t refresh. Tap to retry.</Text>
                     </TouchableOpacity>
                 ) : null}
-                {!!details.description && (
-                    <View style={styles.concernBlock}>
-                        <Text style={styles.concernLabel}>Your Concern</Text>
-                        <Text style={styles.concernText}>{details.description}</Text>
-                    </View>
-                )}
-                <View style={styles.timeline}>{details.steps.map(renderStep)}</View>
+                <View style={[styles.card, styles.timeline]}>{details.steps.map(renderStep)}</View>
             </>
         );
     };
@@ -197,27 +214,31 @@ const RepairDetails = ({ navigation, route }) => {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
             >
                 <TouchableOpacity
-                style={styles.backButton}
-                onPress={handleBack}
-                activeOpacity={0.6}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 16 }}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
+                    style={styles.backButton}
+                    onPress={handleBack}
+                    activeOpacity={0.6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
-                <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+                    <ChevronLeftIcon width={22} height={22} color={C.navy} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>My Requests</Text>
+                <Text style={styles.headerTitle} accessibilityRole="header">My Requests</Text>
                 {renderBody()}
             </ScrollView>
 
-            {}
             <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
                 <View style={styles.viewerBackdrop}>
-                    <TouchableOpacity style={styles.viewerClose} onPress={() => setViewer(null)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                        <Text style={styles.viewerCloseText}>×</Text>
+                    <TouchableOpacity
+                        style={styles.viewerClose}
+                        onPress={() => setViewer(null)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <CloseIcon width={24} height={24} color="#FFFFFF" />
                     </TouchableOpacity>
                     {viewer ? (
                         <ScrollView
@@ -242,61 +263,71 @@ const RepairDetails = ({ navigation, route }) => {
 const WINDOW_WIDTH = Dimensions.get('window').width;
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    backButton: { alignSelf: 'flex-start', paddingVertical: 9, paddingRight: 18, marginBottom: 5 },
-    backIcon: { width: 11, height: 19, resizeMode: 'contain' },
-    scrollContent: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 37 },
-    headerTitle: { ...FONT_ROBOTO_BOLD, fontSize: 24, lineHeight: 28, color: '#021E79', marginTop: 9, marginBottom: 18 },
-
-    requestHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 25 },
-    requestHeaderText: { flex: 1, paddingRight: 12 },
-    requestNumber: { fontSize: 16, lineHeight: 27, fontWeight: '700', color: '#292727' },
-    providerName: { fontSize: 13, lineHeight: 22, color: '#5B5959' },
-    statusBadge: {
-        backgroundColor: '#577FBB',
+    safeArea: { flex: 1, backgroundColor: C.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 37 },
+    backButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
-        paddingVertical: 1,
-        paddingHorizontal: 16,
-        marginTop: 5,
+        borderColor: C.border,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    statusBadgeText: { ...FONT_QUICKSAND_MEDIUM, fontSize: 13, lineHeight: 22, fontWeight: '500', color: '#FFFFFF' },
-    concernBlock: { marginBottom: 24 },
-    concernLabel: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#5B5959' },
-    concernText: { fontSize: 13, lineHeight: 21, color: '#292727', marginTop: 4 },
+    headerTitle: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: C.navy, marginTop: 12, marginBottom: 14 },
+
+    card: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: C.cardBorder,
+        borderRadius: 20,
+        padding: 16,
+        marginBottom: 14,
+        shadowColor: C.navy,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 1,
+    },
+    requestHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+    requestHeaderText: { flex: 1, paddingRight: 12 },
+    requestNumber: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: C.ink },
+    providerName: { fontSize: 14, lineHeight: 20, color: C.muted, marginTop: 2 },
+    statusBadge: {
+        backgroundColor: C.chipBg,
+        borderRadius: 999,
+        paddingVertical: 4,
+        paddingHorizontal: 10,
+    },
+    statusBadgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: C.chipFg },
+    concernBlock: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#EEF1F6' },
+    concernLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.96, textTransform: 'uppercase', color: '#4A5368' },
+    concernText: { fontSize: 14, lineHeight: 21, color: C.ink, marginTop: 6 },
 
     // Timeline
-    timeline: { paddingLeft: 0 },
+    timeline: { paddingBottom: 20 },
     stepRow: { flexDirection: 'row' },
     railColumn: { width: 26, alignItems: 'center' },
     stepCircle: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-    stepCircleDone: { backgroundColor: '#577FBB' },
-    stepCirclePending: { backgroundColor: '#414141' },
-    check: {
-        width: 11,
-        height: 6,
-        borderLeftWidth: 2,
-        borderBottomWidth: 2,
-        borderColor: '#FFEFEF',
-        transform: [{ rotate: '-45deg' }, { translateY: -1 }],
-    },
-    railLine: { flex: 1, width: 1, backgroundColor: '#D9D9D9', marginVertical: 2 },
-    stepBody: { flex: 1, paddingLeft: 14, paddingBottom: 30 },
+    stepCircleDone: { backgroundColor: C.navy },
+    stepCirclePending: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: C.pendingBorder },
+    railLine: { flex: 1, width: 2, backgroundColor: C.rail, marginVertical: 2 },
+    stepBody: { flex: 1, paddingLeft: 14, paddingBottom: 24 },
     stepBodyLast: { paddingBottom: 0 },
-    stepLabel: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#191818', marginTop: 2 },
-    stepLabelPending: { color: '#414141' },
-    stepTime: { fontSize: 12, lineHeight: 19, color: '#5B5959' },
+    stepLabel: { fontSize: 15, lineHeight: 24, fontWeight: '700', color: C.navy },
+    stepLabelPending: { color: C.muted, fontWeight: '600' },
+    stepTime: { fontSize: 12, lineHeight: 18, color: C.muted },
 
-    updateBlock: { marginTop: 12 },
-    noteTitle: { fontSize: 13, lineHeight: 22, fontWeight: '700', color: '#5B5959' },
-    noteText: { fontSize: 12, lineHeight: 20, color: '#292727', marginBottom: 9 },
+    updateBlock: { marginTop: 10, backgroundColor: C.bg, borderRadius: 14, padding: 12 },
+    noteTitle: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: C.muted },
+    noteText: { fontSize: 14, lineHeight: 20, color: C.ink, marginTop: 2 },
 
-    mediaRow: { flexDirection: 'row' },
-    mediaTile: { width: TILE_WIDTH, height: TILE_HEIGHT, backgroundColor: '#D9D9D9', overflow: 'hidden' },
-    mediaTileSpacing: { marginRight: 20 },
+    mediaRow: { flexDirection: 'row', marginTop: 10 },
+    mediaTile: { width: TILE_WIDTH, height: TILE_HEIGHT, backgroundColor: C.tile, borderRadius: 12, overflow: 'hidden' },
+    mediaTileSpacing: { marginRight: 10 },
     mediaImage: { width: '100%', height: '100%' },
-    videoTile: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D9D9D9' },
+    videoTile: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tile },
     playTriangle: {
         width: 0,
         height: 0,
@@ -305,12 +336,12 @@ const styles = StyleSheet.create({
         borderLeftWidth: 16,
         borderTopColor: 'transparent',
         borderBottomColor: 'transparent',
-        borderLeftColor: '#3F3F3F',
+        borderLeftColor: C.navy,
         marginLeft: 5,
     },
     moreOverlay: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.35)',
+        backgroundColor: 'rgba(11, 27, 77, 0.45)',
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -319,17 +350,27 @@ const styles = StyleSheet.create({
     loader: { marginTop: 34 },
     errorBanner: {
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 12,
-        backgroundColor: '#F9F9F9',
+        borderColor: C.cardBorder,
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
         padding: 16,
-        marginBottom: 18,
+        marginBottom: 14,
     },
-    errorBannerText: { fontSize: 15, color: '#555555' },
+    errorBannerText: { fontSize: 14, color: C.muted },
 
     viewerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' },
-    viewerClose: { position: 'absolute', top: 48, right: 20, zIndex: 2 },
-    viewerCloseText: { fontSize: 36, lineHeight: 38, color: '#FFFFFF' },
+    viewerClose: {
+        position: 'absolute',
+        top: 48,
+        right: 20,
+        zIndex: 2,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     viewerPage: { width: WINDOW_WIDTH, alignItems: 'center', justifyContent: 'center' },
     viewerImage: { width: WINDOW_WIDTH, height: '80%' },
 });

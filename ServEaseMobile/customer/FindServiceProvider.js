@@ -1,12 +1,26 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Image, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
 import { getCategories, browseServiceProviders } from '../api/servicerequest_api';
+import { SearchIcon, PinIcon, StarIcon, ShieldIcon } from '../assets/icons';
 
-// Icons (assets folder). NOTE: icon_location.png is the map-pin next to the address.
-const ICON_PIN = require('../assets/icon_location.png');
-const ICON_ELLIPSE = require('../assets/icon_ellipse.png');
-const ICON_CHECK = require('../assets/icon_check.png');
+// Local palette (this screen is self-contained on purpose).
+const C = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    border: '#E3E8F2',
+    cardBorder: '#E6EAF2',
+    star: '#B7791F',
+    availableBg: '#E3F6EA',
+    availableFg: '#176B3A',
+    unavailableBg: '#FDECEA',
+    unavailableFg: '#C62828',
+};
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -16,6 +30,22 @@ const STATIC_FILTERS = [
     { id: 'available', label: 'Available' },
     { id: 'top_rated', label: 'Top-rated' },
 ];
+
+const getInitials = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+};
+
+const Avatar = ({ name, uri, size = 48 }) => {
+    const box = { width: size, height: size, borderRadius: size / 2 };
+    if (uri) return <Image source={{ uri }} style={[box, styles.avatarImage]} />;
+    return (
+        <LinearGradient colors={[C.blue, C.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[box, styles.avatarFallback]}>
+            <Text style={styles.avatarText}>{getInitials(name)}</Text>
+        </LinearGradient>
+    );
+};
 
 const FindServiceProvider = ({ navigation }) => {
     const [categories, setCategories] = useState([]);
@@ -97,37 +127,52 @@ const FindServiceProvider = ({ navigation }) => {
             style={styles.providerCard}
             onPress={() => handleProviderPress(provider)}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`${provider.name}, ${provider.available ? 'available' : 'unavailable'}. View profile`}
         >
-            <View style={styles.cardTopRow}>
-                <Text style={styles.providerName} numberOfLines={1}>{provider.name}</Text>
+            <Avatar name={provider.name} uri={provider.photoUrl} />
 
-                <View style={styles.badgeRow}>
-                    <View style={styles.verifiedBadge}>
-                        <View style={styles.verifiedIconWrap}>
-                            <Image source={ICON_ELLIPSE} style={styles.verifiedEllipse} />
-                            <Image source={ICON_CHECK} style={styles.verifiedCheck} />
-                        </View>
-                        <Text style={styles.verifiedText}>Verified</Text>
+            <View style={styles.cardBody}>
+                <View style={styles.nameRow}>
+                    <Text style={styles.providerName} numberOfLines={1}>{provider.name}</Text>
+                    <View accessible accessibilityRole="image" accessibilityLabel="Verified">
+                        <ShieldIcon width={16} height={16} color={C.blue} />
                     </View>
-                    <View style={[styles.availabilityBadge, provider.available ? styles.availableBadge : styles.unavailableBadge]}>
-                        <Text style={styles.availabilityText}>{provider.available ? 'Available' : 'Unavailable'}</Text>
+                </View>
+
+                <View style={styles.locationRow}>
+                    <PinIcon width={14} height={14} color={C.muted} />
+                    <Text style={styles.locationText} numberOfLines={1}>{provider.locationName}</Text>
+                </View>
+
+                <View style={styles.bottomRow}>
+                    <View style={styles.ratingRow}>
+                        <StarIcon width={14} height={14} color={C.star} />
+                        <Text style={styles.ratingValue}>{provider.rating ?? '—'}</Text>
+                        <Text style={styles.ratingLabel}>· Reviews</Text>
+                    </View>
+                    <View
+                        style={[
+                            styles.availabilityChip,
+                            { backgroundColor: provider.available ? C.availableBg : C.unavailableBg },
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.availabilityText,
+                                { color: provider.available ? C.availableFg : C.unavailableFg },
+                            ]}
+                        >
+                            {provider.available ? 'Available' : 'Unavailable'}
+                        </Text>
                     </View>
                 </View>
             </View>
-
-            <View style={styles.locationRow}>
-                <Image source={ICON_PIN} style={styles.pinIcon} />
-                <Text style={styles.locationText} numberOfLines={1}>{provider.locationName}</Text>
-            </View>
-
-            <Text style={styles.reviewsText}>Reviews ({provider.rating ?? '—'})</Text>
-
-            <Text style={styles.viewProfileText}>View Profile</Text>
         </TouchableOpacity>
     );
 
     const renderBody = () => {
-        if (isLoading) return <ActivityIndicator color="#0255AF" style={styles.loader} />;
+        if (isLoading) return <ActivityIndicator color={C.blue} style={styles.loader} />;
         if (loadError) {
             return (
                 <TouchableOpacity onPress={() => loadProviders(selectedFilter, searchQuery)}>
@@ -154,10 +199,10 @@ const FindServiceProvider = ({ navigation }) => {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
             >
-                <Text style={styles.headerTitle}>Find Service Providers</Text>
+                <Text style={styles.headerTitle} accessibilityRole="header">Find Service Providers</Text>
 
                 <View style={styles.searchBox}>
-                    <SearchIcon />
+                    <SearchIcon width={20} height={20} color={C.muted} />
                     <TextInput
                         style={styles.searchInput}
                         value={searchQuery}
@@ -171,10 +216,10 @@ const FindServiceProvider = ({ navigation }) => {
                         multiline={false}
                         numberOfLines={1}
                         allowFontScaling={false}
+                        accessibilityLabel="Search services or service providers"
                     />
                 </View>
 
-                {}
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -189,6 +234,8 @@ const FindServiceProvider = ({ navigation }) => {
                                 key={chip.id}
                                 style={[styles.chip, isSelected && styles.chipSelected]}
                                 onPress={() => setSelectedFilter(chip)}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isSelected }}
                             >
                                 <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{chip.label}</Text>
                             </TouchableOpacity>
@@ -202,232 +249,174 @@ const FindServiceProvider = ({ navigation }) => {
     );
 };
 
-const SearchIcon = () => (
-    <View style={styles.searchIcon}>
-        <View style={styles.searchIconCircle} />
-        <View style={styles.searchIconHandle} />
-    </View>
-);
-
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: C.bg,
     },
     scrollContent: {
         paddingTop: 28,
         paddingBottom: 24,
     },
     headerTitle: {
-        fontSize: 24,
-        lineHeight: 28,
+        fontSize: 28,
+        lineHeight: 34,
         fontWeight: '700',
-        color: '#021E79',
-        paddingHorizontal: 24,
-        marginBottom: 10,
+        color: C.navy,
+        paddingHorizontal: 20,
+        marginBottom: 14,
+        letterSpacing: -0.28,
     },
-    // Figma search bar: 346x37 (28px side margins), white, 1px #9E9898 outline, radius 10.
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        height: 37,
-        marginHorizontal: 28,
+        height: 48,
+        marginHorizontal: 20,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#9E9898',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-    },
-    searchIcon: {
-        width: 18,
-        height: 18,
-    },
-    searchIconCircle: {
-        width: 13,
-        height: 13,
-        borderRadius: 7,
-        borderWidth: 1.6,
-        borderColor: '#9A9A9A',
-    },
-    searchIconHandle: {
-        position: 'absolute',
-        right: 0,
-        bottom: 1.5,
-        width: 6,
-        height: 1.8,
-        borderRadius: 1,
-        backgroundColor: '#9A9A9A',
-        transform: [{ rotate: '45deg' }],
+        borderColor: C.border,
+        borderRadius: 24,
+        paddingHorizontal: 16,
     },
     searchInput: {
         flex: 1,
         marginLeft: 10,
         paddingVertical: 0,
-        fontFamily: 'Quicksand',
-        fontSize: 10,
-        fontWeight: '500',
-        color: '#414141',
+        fontSize: 14,
+        color: C.ink,
         textAlignVertical: 'center',
         includeFontPadding: false,
     },
     chipScroll: {
-        marginTop: 20,
+        marginTop: 12,
         flexGrow: 0,
     },
     chipRow: {
-        paddingHorizontal: 26,
-        paddingRight: 40,
+        paddingHorizontal: 20,
+        paddingRight: 32,
     },
     chip: {
-        height: 32,
+        height: 44,
         paddingHorizontal: 18,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: '#FFFDFD',
+        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 20,
+        borderColor: C.border,
+        borderRadius: 22,
         marginRight: 8,
     },
     chipSelected: {
-        backgroundColor: '#021E79',
+        backgroundColor: C.navy,
+        borderColor: C.navy,
     },
     chipText: {
-        fontSize: 10,
-        fontWeight: '500',
-        color: '#414141',
+        fontSize: 13,
+        fontWeight: '600',
+        color: C.ink,
     },
     chipTextSelected: {
         color: '#FFFFFF',
     },
     list: {
-        marginTop: 34,
-        paddingHorizontal: 26,
+        marginTop: 4,
+        paddingHorizontal: 20,
     },
     loader: {
         marginTop: 24,
     },
     emptyText: {
-        fontSize: 13,
-        color: '#777777',
+        fontSize: 14,
+        color: C.muted,
         textAlign: 'center',
         marginTop: 24,
-        lineHeight: 19,
+        lineHeight: 20,
     },
     providerCard: {
+        flexDirection: 'row',
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#818080',
+        borderColor: C.cardBorder,
         borderRadius: 20,
-        paddingTop: 9,
-        paddingBottom: 8,
-        paddingLeft: 11,
-        paddingRight: 6,
-        marginBottom: 13,
-        minHeight: 88,
+        padding: 14,
+        marginTop: 10,
+        shadowColor: C.navy,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 1,
     },
-    cardTopRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
+    avatarImage: {
+        backgroundColor: '#D9D9D9',
     },
-    providerName: {
-        flex: 1,
-        fontSize: 13,
-        lineHeight: 16,
-        fontWeight: '700',
-        color: '#484040',
-        marginRight: 6,
-    },
-    badgeRow: {
-        flexDirection: 'row',
-    },
-    verifiedBadge: {
-        width: 70,
-        height: 19,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(2, 85, 175, 0.46)',
-        borderRadius: 10,
-        paddingLeft: 2,
-        marginRight: 4,
-    },
-    verifiedIconWrap: {
-        width: 14,
-        height: 14,
-        marginRight: 6,
-    },
-    verifiedEllipse: {
-        width: 14,
-        height: 14,
-        resizeMode: 'contain',
-        tintColor: '#0255AF',
-        position: 'absolute',
-    },
-    verifiedCheck: {
-        width: 7,
-        height: 7,
-        resizeMode: 'contain',
-        tintColor: '#FFFFFF',
-        position: 'absolute',
-        top: 3.5,
-        left: 3.5,
-    },
-    verifiedText: {
-        fontSize: 10,
-        lineHeight: 12,
-        color: '#0255AF',
-    },
-    availabilityBadge: {
-        width: 70,
-        height: 19,
-        borderRadius: 10,
+    avatarFallback: {
         alignItems: 'center',
         justifyContent: 'center',
     },
-    availableBadge: {
-        backgroundColor: '#2E7D32',
-    },
-    unavailableBadge: {
-        backgroundColor: '#C62828',
-    },
-    availabilityText: {
-        fontSize: 10,
-        lineHeight: 12,
+    avatarText: {
+        fontSize: 15,
+        fontWeight: '700',
         color: '#FFFFFF',
+    },
+    cardBody: {
+        flex: 1,
+        minWidth: 0,
+        marginLeft: 12,
+    },
+    nameRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    providerName: {
+        flexShrink: 1,
+        fontSize: 15,
+        lineHeight: 20,
+        fontWeight: '600',
+        color: C.ink,
+        marginRight: 6,
     },
     locationRow: {
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 3,
     },
-    pinIcon: {
-        width: 14,
-        height: 14,
-        resizeMode: 'contain',
-        opacity: 0.88,
-        marginRight: 4,
-    },
     locationText: {
         flex: 1,
-        fontSize: 11,
-        lineHeight: 13,
-        color: '#484040',
+        fontSize: 13,
+        lineHeight: 18,
+        color: C.muted,
+        marginLeft: 4,
     },
-    reviewsText: {
-        fontSize: 11,
-        lineHeight: 13,
-        color: '#484040',
-        textDecorationLine: 'underline',
-        marginTop: 3,
+    bottomRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 8,
     },
-    viewProfileText: {
-        fontSize: 9,
-        lineHeight: 11,
-        color: '#484040',
-        textAlign: 'center',
-        textDecorationLine: 'underline',
-        marginTop: 2,
+    ratingRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    ratingValue: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: C.ink,
+        marginLeft: 4,
+    },
+    ratingLabel: {
+        fontSize: 13,
+        color: C.muted,
+        marginLeft: 4,
+    },
+    availabilityChip: {
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    availabilityText: {
+        fontSize: 12,
+        lineHeight: 16,
+        fontWeight: '600',
     },
 });
 

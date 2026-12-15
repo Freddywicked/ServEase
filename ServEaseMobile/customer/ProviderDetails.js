@@ -5,17 +5,40 @@ import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
 import { useServiceRequestDraftStore } from '../store/ServiceRequestDraftStore';
 import { getServiceProviderDetails } from '../api/servicerequest_api';
+import {
+    ChevronLeftIcon, StarIcon, ShieldIcon, WrenchIcon, PinIcon, LocateIcon, ClockIcon, HomeIcon, SparkleIcon,
+} from '../assets/icons';
 
-const ICON_BACK = require('../assets/icon_back_button.png');
-const ICON_STAR = require('../assets/icon_star.png');
-const ICON_ELLIPSE = require('../assets/icon_ellipse.png');
-const ICON_CHECK = require('../assets/icon_check.png');
-const AVAILABLE_COLOR = '#2E7D32';
-const UNAVAILABLE_COLOR = '#C62828';
+// Local palette (this screen is self-contained on purpose).
+const C = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    border: '#E3E8F2',
+    cardBorder: '#E6EAF2',
+    divider: '#EEF1F6',
+    tile: '#EAF1FB',
+    star: '#B7791F',
+    availableBg: '#E3F6EA',
+    availableFg: '#176B3A',
+    unavailableBg: '#FDECEA',
+    unavailableFg: '#C62828',
+    chipBg: '#E6EFFD',
+    chipFg: '#1A4FA3',
+};
+
+const getInitials = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+};
 
 const renderStars = (count, size, keyPrefix) =>
     Array.from({ length: Math.max(0, Math.round(count ?? 0)) }, (_, index) => (
-        <Image key={`${keyPrefix}-${index}`} source={ICON_STAR} style={{ width: size, height: size, resizeMode: 'contain' }} />
+        <StarIcon key={`${keyPrefix}-${index}`} width={size} height={size} color={C.star} />
     ));
 
 const ProviderDetails = ({ navigation, route }) => {
@@ -53,19 +76,26 @@ const ProviderDetails = ({ navigation, route }) => {
         navigation.navigate(ROUTES.CREATE_SERVICE_REQUEST);
     };
 
-    const renderInfoLine = (label, value) =>
+    const renderInfoRow = (Icon, label, value, isLast) =>
         value ? (
-            <Text style={styles.infoLine}>
-                <Text style={styles.infoLabel}>{label}: </Text>
-                {value}
-            </Text>
+            <View key={label} style={[styles.infoRow, !isLast && styles.infoRowDivider]}>
+                <View style={styles.infoIcon}>
+                    <Icon width={20} height={20} color={C.blue} />
+                </View>
+                <View style={styles.infoText}>
+                    <Text style={styles.infoLabel}>{label}</Text>
+                    <Text style={styles.infoValue}>{value}</Text>
+                </View>
+            </View>
         ) : null;
 
     const renderReview = (review, index) => (
         <View key={review.id ?? index} style={styles.reviewCard}>
-            <Text style={styles.reviewerName}>{review.reviewerName}</Text>
-            <View style={styles.reviewStars}>{renderStars(review.rating, 11, `review-${index}`)}</View>
-            {!!review.serviceAvailed && <Text style={styles.reviewService}>Service Availed: {review.serviceAvailed}</Text>}
+            <View style={styles.reviewTop}>
+                <Text style={styles.reviewerName} numberOfLines={1}>{review.reviewerName}</Text>
+                <View style={styles.reviewStars}>{renderStars(review.rating, 14, `review-${index}`)}</View>
+            </View>
+            {!!review.serviceAvailed && <Text style={styles.reviewService}>Service availed: {review.serviceAvailed}</Text>}
             {!!review.comment && <Text style={styles.reviewComment}>{review.comment}</Text>}
         </View>
     );
@@ -73,7 +103,7 @@ const ProviderDetails = ({ navigation, route }) => {
     const renderContent = () => {
         if (!provider) {
             return isLoading ? (
-                <ActivityIndicator color="#0255AF" style={styles.loader} />
+                <ActivityIndicator color={C.blue} style={styles.loader} />
             ) : (
                 <TouchableOpacity onPress={loadProvider}>
                     <Text style={styles.stateText}>Couldn't load this provider. Tap to retry.{'\n'}{loadError}</Text>
@@ -87,50 +117,81 @@ const ProviderDetails = ({ navigation, route }) => {
         ].filter(Boolean).join(' · ');
         const headline = provider.headline || (provider.specialty ? `${provider.specialty} Service Provider` : 'Service Provider');
         const reviews = Array.isArray(provider.reviews) ? provider.reviews : [];
+        const reviewCount = provider.reviewCount ?? reviews.length;
+        const infoRows = [
+            [WrenchIcon, 'Specialities', provider.specialities || provider.specialty],
+            [PinIcon, 'Location', locationText],
+            [LocateIcon, 'Home service', provider.homeServiceRadiusKm ? `Up to ${provider.homeServiceRadiusKm} km` : null],
+            [ClockIcon, 'Available', provider.availabilitySchedule],
+            [HomeIcon, 'Workplace', provider.workplace],
+        ].filter((row) => row[2]);
 
         return (
             <>
-                {provider.photoUrl ? (
-                    <Image source={{ uri: provider.photoUrl }} style={styles.avatar} />
-                ) : (
-                    <View style={styles.avatar} />
-                )}
+                <View style={styles.hero}>
+                    {provider.photoUrl ? (
+                        <Image source={{ uri: provider.photoUrl }} style={styles.avatar} />
+                    ) : (
+                        <LinearGradient
+                            colors={[C.blue, C.teal]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                            style={[styles.avatar, styles.avatarFallback]}
+                        >
+                            <Text style={styles.avatarText}>{getInitials(provider.name)}</Text>
+                        </LinearGradient>
+                    )}
 
-                <Text style={styles.name}>{provider.name}</Text>
-                <Text style={styles.headline}>{headline}</Text>
+                    <Text style={styles.name}>{provider.name}</Text>
+                    <Text style={styles.headline}>{headline}</Text>
 
-                <View style={styles.pillRow}>
-                    <View style={styles.verifiedBadge}>
-                        <View style={styles.verifiedIconWrap}>
-                            <Image source={ICON_ELLIPSE} style={styles.verifiedEllipse} />
-                            <Image source={ICON_CHECK} style={styles.verifiedCheck} />
+                    <View style={styles.pillRow}>
+                        <View style={[styles.pill, { backgroundColor: C.chipBg }]}>
+                            <ShieldIcon width={14} height={14} color={C.chipFg} />
+                            <Text style={[styles.pillText, { color: C.chipFg }]}>Verified</Text>
                         </View>
-                        <Text style={styles.verifiedText}>Verified</Text>
-                    </View>
-                    <View style={[styles.availabilityBadge, { backgroundColor: provider.available ? AVAILABLE_COLOR : UNAVAILABLE_COLOR }]}>
-                        <Text style={styles.availabilityText}>{provider.available ? 'Available' : 'Unavailable'}</Text>
+                        <View style={[styles.pill, { backgroundColor: provider.available ? C.availableBg : C.unavailableBg }]}>
+                            <Text style={[styles.pillText, { color: provider.available ? C.availableFg : C.unavailableFg, marginLeft: 0 }]}>
+                                {provider.available ? 'Available' : 'Unavailable'}
+                            </Text>
+                        </View>
                     </View>
                 </View>
 
-                {provider.experienceYears != null && (
-                    <Text style={styles.experience}>{provider.experienceYears} years experience</Text>
-                )}
-
-                <View style={styles.infoBlock}>
-                    {renderInfoLine('Specialities', provider.specialities || provider.specialty)}
-                    {renderInfoLine('Location', locationText)}
-                    {renderInfoLine('Home service', provider.homeServiceRadiusKm ? `Up to ${provider.homeServiceRadiusKm} km` : null)}
-                    {renderInfoLine('Available', provider.availabilitySchedule)}
-                    {renderInfoLine('Workplace', provider.workplace)}
+                <View style={styles.statsRow}>
+                    <View style={styles.statCard}>
+                        <View style={styles.statValueRow}>
+                            <StarIcon width={18} height={18} color={C.star} />
+                            <Text style={styles.statValue}>{provider.rating ?? '—'}</Text>
+                        </View>
+                        <Text style={styles.statLabel}>{reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}</Text>
+                    </View>
+                    <View style={styles.statCard}>
+                        <Text style={styles.statValue}>
+                            {provider.experienceYears != null ? `${provider.experienceYears} yrs` : '—'}
+                        </Text>
+                        <Text style={styles.statLabel}>Experience</Text>
+                    </View>
+                    <View style={styles.statCard}>
+                        <Text style={styles.statValue}>
+                            {provider.positiveFeedbackPercent != null ? `${provider.positiveFeedbackPercent}%` : '—'}
+                        </Text>
+                        <Text style={styles.statLabel}>Positive feedback</Text>
+                    </View>
                 </View>
 
-                {provider.positiveFeedbackPercent != null && (
-                    <Text style={styles.positiveFeedback}>{provider.positiveFeedbackPercent}% Positive Feedback</Text>
+                {infoRows.length > 0 && (
+                    <View style={styles.infoCard}>
+                        {infoRows.map((row, index) => renderInfoRow(row[0], row[1], row[2], index === infoRows.length - 1))}
+                    </View>
                 )}
 
                 {(provider.aiSummaryTags ?? []).length > 0 && (
                     <>
-                        <Text style={styles.aiTitle}>AI Summary Insights</Text>
+                        <View style={styles.sectionTitleRow}>
+                            <SparkleIcon width={18} height={18} color={C.blue} />
+                            <Text style={styles.sectionTitle}>AI summary insights</Text>
+                        </View>
                         <View style={styles.tagRow}>
                             {provider.aiSummaryTags.map((tag) => (
                                 <View key={tag} style={styles.tag}>
@@ -141,58 +202,63 @@ const ProviderDetails = ({ navigation, route }) => {
                     </>
                 )}
 
-                <View style={styles.ratingRow}>
-                    <Image source={ICON_STAR} style={styles.ratingStar} />
-                    <Text style={styles.ratingValue}>{provider.rating ?? '—'}</Text>
-                    <Text style={styles.ratingCount}>{provider.reviewCount ?? reviews.length} reviews</Text>
-                </View>
+                {reviews.length > 0 && (
+                    <>
+                        <Text style={[styles.sectionTitle, styles.sectionTitleSolo]}>Reviews</Text>
+                        {reviews.slice(0, 2).map(renderReview)}
+                    </>
+                )}
 
-                {reviews.slice(0, 2).map(renderReview)}
-
-                {isLoading && <ActivityIndicator color="#0255AF" style={styles.inlineLoader} />}
+                {isLoading && <ActivityIndicator color={C.blue} style={styles.inlineLoader} />}
                 {!!loadError && (
                     <TouchableOpacity onPress={loadProvider}>
                         <Text style={styles.stateText}>Couldn't load the full profile. Tap to retry.</Text>
                     </TouchableOpacity>
                 )}
-
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={handleChooseProvider}
-                    style={[styles.ctaWrap, !provider.available && styles.ctaDisabled]}
-                    disabled={!provider.available}
-                    accessibilityRole="button"
-                    accessibilityLabel="Choose this Service Provider"
-                    accessibilityState={{ disabled: !provider.available }}
-                >
-                    <LinearGradient
-                        colors={provider.available ? ['#0255AF', '#04A5A5'] : ['#9E9E9E', '#BDBDBD']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.cta}
-                    >
-                        <Text style={styles.ctaText}>Choose this Service Provider</Text>
-                    </LinearGradient>
-                </TouchableOpacity>
             </>
         );
     };
 
+    const canChoose = !!provider?.available;
+
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={handleBack}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     accessibilityRole="button"
                     accessibilityLabel="Back to Find Service Providers"
                 >
-                    <Image source={ICON_BACK} style={styles.backIcon} />
+                    <ChevronLeftIcon width={22} height={22} color={C.navy} />
                 </TouchableOpacity>
+                <Text style={styles.screenTitle} accessibilityRole="header">Provider details</Text>
 
                 {renderContent()}
             </ScrollView>
+
+            {!!provider && (
+                <View style={styles.footer}>
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={handleChooseProvider}
+                        style={[styles.ctaWrap, !canChoose && styles.ctaDisabled]}
+                        disabled={!canChoose}
+                        accessibilityRole="button"
+                        accessibilityLabel="Choose this Service Provider"
+                        accessibilityState={{ disabled: !canChoose }}
+                    >
+                        <LinearGradient
+                            colors={canChoose ? [C.blue, C.teal] : ['#9E9E9E', '#BDBDBD']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                            style={styles.cta}
+                        >
+                            <Text style={styles.ctaText}>Choose this Service Provider</Text>
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </View>
+            )}
         </SafeAreaView>
     );
 };
@@ -200,21 +266,30 @@ const ProviderDetails = ({ navigation, route }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: C.bg,
     },
     scrollContent: {
-        paddingHorizontal: 26,
-        paddingTop: 12,
+        paddingHorizontal: 20,
+        paddingTop: 28,
         paddingBottom: 24,
     },
     backButton: {
-        alignSelf: 'flex-start',
-        marginLeft: -2,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: C.border,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    backIcon: {
-        width: 24,
-        height: 24,
-        resizeMode: 'contain',
+    screenTitle: {
+        fontSize: 28,
+        lineHeight: 34,
+        fontWeight: '700',
+        color: C.navy,
+        marginTop: 12,
+        marginBottom: 4,
     },
     loader: {
         marginTop: 80,
@@ -223,222 +298,233 @@ const styles = StyleSheet.create({
         marginTop: 12,
     },
     stateText: {
-        fontSize: 13,
-        color: '#777777',
+        fontSize: 14,
+        color: C.muted,
         textAlign: 'center',
         marginTop: 24,
-        lineHeight: 19,
+        lineHeight: 20,
+    },
+    hero: {
+        alignItems: 'center',
+        marginTop: 8,
     },
     avatar: {
-        width: 101,
-        height: 101,
-        borderRadius: 51,
+        width: 96,
+        height: 96,
+        borderRadius: 48,
         backgroundColor: '#D9D9D9',
-        alignSelf: 'center',
-        marginTop: 4,
+    },
+    avatarFallback: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarText: {
+        fontSize: 32,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
     name: {
-        fontSize: 16,
-        lineHeight: 19,
+        fontSize: 22,
+        lineHeight: 28,
         fontWeight: '700',
-        color: '#484040',
+        color: C.ink,
         textAlign: 'center',
-        marginTop: 15,
+        marginTop: 12,
     },
     headline: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
+        fontSize: 14,
+        lineHeight: 20,
+        color: C.muted,
         textAlign: 'center',
-        marginTop: 3,
+        marginTop: 2,
     },
     pillRow: {
         flexDirection: 'row',
-        alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 8,
+        marginTop: 10,
     },
-    verifiedBadge: {
-        width: 92,
-        height: 22,
+    pill: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(87, 127, 187, 0.46)',
-        borderRadius: 10,
-        paddingLeft: 2,
-        marginRight: 5,
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        marginHorizontal: 4,
     },
-    verifiedIconWrap: {
-        width: 17,
-        height: 17,
-        marginRight: 8,
-    },
-    verifiedEllipse: {
-        width: 17,
-        height: 17,
-        resizeMode: 'contain',
-        tintColor: '#0255AF',
-        position: 'absolute',
-    },
-    verifiedCheck: {
-        width: 10,
-        height: 10,
-        resizeMode: 'contain',
-        tintColor: '#FFFFFF',
-        position: 'absolute',
-        top: 3.5,
-        left: 3.5,
-    },
-    verifiedText: {
+    pillText: {
         fontSize: 12,
-        lineHeight: 14,
-        color: '#0255AF',
+        lineHeight: 16,
+        fontWeight: '600',
+        marginLeft: 4,
     },
-    availabilityBadge: {
-        width: 86,
-        height: 22,
+    statsRow: {
+        flexDirection: 'row',
+        marginTop: 18,
+        marginBottom: 12,
+    },
+    statCard: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: C.cardBorder,
+        borderRadius: 16,
+        paddingVertical: 12,
+        paddingHorizontal: 6,
+        marginHorizontal: 5,
+        alignItems: 'center',
+    },
+    statValueRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    statValue: {
+        fontSize: 18,
+        lineHeight: 24,
+        fontWeight: '700',
+        color: C.ink,
+        marginLeft: 0,
+        textAlign: 'center',
+    },
+    statLabel: {
+        fontSize: 12,
+        lineHeight: 16,
+        color: C.muted,
+        marginTop: 2,
+        textAlign: 'center',
+    },
+    infoCard: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: C.cardBorder,
+        borderRadius: 20,
+        paddingHorizontal: 16,
+    },
+    infoRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        paddingVertical: 12,
+    },
+    infoRowDivider: {
+        borderBottomWidth: 1,
+        borderBottomColor: C.divider,
+    },
+    infoIcon: {
+        width: 36,
+        height: 36,
         borderRadius: 10,
+        backgroundColor: C.tile,
         alignItems: 'center',
         justifyContent: 'center',
+        marginRight: 12,
     },
-    availabilityText: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#FFFFFF',
-    },
-    experience: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        textAlign: 'center',
-        marginTop: 7,
-    },
-    infoBlock: {
-        marginTop: 13,
-        paddingLeft: 4,
-    },
-    infoLine: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
+    infoText: {
+        flex: 1,
     },
     infoLabel: {
-        fontWeight: '700',
+        fontSize: 13,
+        lineHeight: 18,
+        color: C.muted,
     },
-    positiveFeedback: {
-        fontSize: 12,
-        lineHeight: 14,
+    infoValue: {
+        fontSize: 15,
+        lineHeight: 21,
         fontWeight: '700',
-        color: '#484040',
-        textAlign: 'center',
-        marginTop: 14,
+        color: C.ink,
     },
-    aiTitle: {
-        fontSize: 12,
-        lineHeight: 14,
+    sectionTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 18,
+        marginBottom: 8,
+    },
+    sectionTitle: {
+        fontSize: 16,
+        lineHeight: 22,
         fontWeight: '700',
-        color: '#484040',
-        marginTop: 8,
-        paddingLeft: 4,
+        color: C.navy,
+        marginLeft: 6,
+    },
+    sectionTitleSolo: {
+        marginLeft: 0,
+        marginTop: 18,
+        marginBottom: 8,
     },
     tagRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginTop: 8,
-        paddingLeft: 4,
     },
     tag: {
-        height: 21,
-        paddingHorizontal: 14,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        marginRight: 4,
+        backgroundColor: C.chipBg,
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        marginRight: 8,
+        marginBottom: 8,
     },
     tagText: {
-        fontSize: 9,
-        lineHeight: 11,
-        color: '#484040',
-        textAlign: 'center',
-    },
-    ratingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 8,
-        marginBottom: 7,
-        paddingLeft: 4,
-    },
-    ratingStar: {
-        width: 21,
-        height: 21,
-        resizeMode: 'contain',
-        marginRight: 6,
-    },
-    ratingValue: {
         fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        marginRight: 10,
-    },
-    ratingCount: {
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-        textDecorationLine: 'underline',
+        lineHeight: 16,
+        fontWeight: '600',
+        color: C.chipFg,
     },
     reviewCard: {
-        minHeight: 83,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        paddingTop: 10,
-        paddingHorizontal: 10,
-        paddingBottom: 8,
-        marginBottom: 7,
+        borderColor: C.cardBorder,
+        borderRadius: 20,
+        padding: 16,
+        marginBottom: 10,
+    },
+    reviewTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
     },
     reviewerName: {
-        fontSize: 11,
-        lineHeight: 13,
-        color: '#484040',
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '700',
+        color: C.ink,
+        marginRight: 8,
     },
     reviewStars: {
         flexDirection: 'row',
-        marginTop: 1,
     },
     reviewService: {
-        fontSize: 9,
-        lineHeight: 11,
-        color: '#484040',
-        marginTop: 3,
+        fontSize: 13,
+        lineHeight: 18,
+        color: C.muted,
+        marginTop: 2,
     },
     reviewComment: {
-        fontSize: 8,
-        lineHeight: 10,
-        color: '#484040',
-        marginTop: 3,
+        fontSize: 14,
+        lineHeight: 20,
+        color: C.ink,
+        marginTop: 6,
+    },
+    footer: {
+        backgroundColor: '#FFFFFF',
+        borderTopWidth: 1,
+        borderTopColor: C.cardBorder,
+        paddingHorizontal: 20,
+        paddingTop: 14,
+        paddingBottom: 14,
     },
     ctaWrap: {
-        marginTop: 12,
+        borderRadius: 16,
     },
     ctaDisabled: {
         opacity: 0.65,
     },
     cta: {
-        height: 46,
-        borderRadius: 5,
-        borderWidth: 1,
-        borderColor: 'rgba(0, 0, 0, 0.3)',
+        height: 52,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
     ctaText: {
         fontSize: 16,
-        lineHeight: 23,
-        fontWeight: '700',
+        fontWeight: '600',
         color: '#FFFFFF',
     },
 });

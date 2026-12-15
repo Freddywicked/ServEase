@@ -3,7 +3,6 @@ import {
     View,
     Image,
     Text,
-    TextInput,
     TouchableOpacity,
     ScrollView,
     Modal,
@@ -15,13 +14,273 @@ import {
     Linking,
     FlatList,
     useWindowDimensions,
+    TextInput,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getProviderServiceRequest, submitQuotation, declineServiceRequest } from '../api/servicerequest_api';
-import LinearGradient from 'react-native-linear-gradient';
+import { MapPinIcon, SparklesIcon, XIcon, ChevronLeftIcon } from '../assets/icons';
+
+// ---- Shared look (kept local so this screen is self-contained) ----
+// Design tokens from the improved ServEase UI (Service Provider screens).
+const P = {
+    bg: '#F5F7FB',
+    surface: '#FFFFFF',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    label: '#4A5368',
+    border: '#E6EAF2',
+    borderStrong: '#CBD3E3',
+    divider: '#EEF1F6',
+    tint: '#EAF1FB',
+    tintInk: '#1A3A6B',
+    greenBg: '#E3F6EA', greenInk: '#176B3A', green: '#2E9E57',
+    blueBg: '#E6EFFD', blueInk: '#1A4FA3',
+    amberBg: '#FFF1D6', amberInk: '#8A5300', amberSoft: '#FFF8E6', amberBorder: '#F0DDA8',
+    redBg: '#FDECEA', redInk: '#B3261E', redBorder: '#F0C4C0',
+    gradient: ['#0057B8', '#00897B'],
+};
+
+// Tone -> chip colours.
+const TONES = {
+    blue: { bg: P.blueBg, fg: P.blueInk },
+    green: { bg: P.greenBg, fg: P.greenInk },
+    amber: { bg: P.amberBg, fg: P.amberInk },
+    red: { bg: P.redBg, fg: P.redInk },
+    muted: { bg: '#F1F3F8', fg: P.muted },
+};
+
+const Chip = ({ label, tone = 'blue', style }) => {
+    if (!label) return null;
+    const t = TONES[tone] || TONES.blue;
+    return (
+        <View style={[ui.chip, { backgroundColor: t.bg }, style]}>
+            <Text style={[ui.chipText, { color: t.fg }]} numberOfLines={1}>{label}</Text>
+        </View>
+    );
+};
+
+const initialsOf = (name) =>
+    String(name || '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('') || '?';
+
+const Avatar = ({ name, size = 44 }) => (
+    <LinearGradient
+        colors={P.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}
+    >
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: Math.max(11, Math.round(size * 0.32)) }}>
+            {initialsOf(name)}
+        </Text>
+    </LinearGradient>
+);
+
+const BackButton = ({ onPress, label = 'Go back', icon: Icon = ChevronLeftIcon }) => (
+    <TouchableOpacity
+        style={ui.roundButton}
+        onPress={onPress}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+    >
+        <Icon width={22} height={22} color={P.navy} />
+    </TouchableOpacity>
+);
+
+const ScreenTitle = ({ children, style }) => (
+    <Text style={[ui.title, style]} accessibilityRole="header">{children}</Text>
+);
+
+const SectionLabel = ({ children, style }) => <Text style={[ui.sectionLabel, style]}>{children}</Text>;
+
+const Card = ({ children, style, onPress, ...rest }) => {
+    if (onPress) {
+        return (
+            <TouchableOpacity style={[ui.card, style]} onPress={onPress} activeOpacity={0.85} {...rest}>
+                {children}
+            </TouchableOpacity>
+        );
+    }
+    return <View style={[ui.card, style]} {...rest}>{children}</View>;
+};
+
+const GradientButton = ({ label, onPress, loading, disabled, style, height = 52, fontSize = 16 }) => (
+    <TouchableOpacity
+        style={[ui.buttonBase, { height }, style, (disabled || loading) && ui.disabled]}
+        onPress={onPress}
+        disabled={disabled || loading}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+    >
+        <LinearGradient colors={P.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+        ) : (
+            <Text style={[ui.gradientLabel, { fontSize }]} numberOfLines={1}>{label}</Text>
+        )}
+    </TouchableOpacity>
+);
+
+// tone: 'default' | 'danger' | 'amber' | 'success'
+const OutlineButton = ({ label, onPress, disabled, tone = 'default', style, height = 52, fontSize = 15 }) => {
+    const palette = {
+        default: { fg: P.navy, border: '#C9D1E0', bg: '#FFFFFF' },
+        danger: { fg: P.redInk, border: P.redBorder, bg: '#FFFFFF' },
+        amber: { fg: P.amberInk, border: '#EBC77A', bg: P.amberSoft },
+        success: { fg: P.greenInk, border: '#9ED3B0', bg: '#FFFFFF' },
+    }[tone];
+    return (
+        <TouchableOpacity
+            style={[
+                ui.buttonBase,
+                { height, borderWidth: 1.5, borderColor: palette.border, backgroundColor: palette.bg },
+                style,
+                disabled && ui.disabled,
+            ]}
+            onPress={onPress}
+            disabled={disabled}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+        >
+            <Text style={[ui.outlineLabel, { color: palette.fg, fontSize }]} numberOfLines={1}>{label}</Text>
+        </TouchableOpacity>
+    );
+};
+
+// Sticky bottom action bar.
+const FooterBar = ({ children }) => <View style={ui.footer}>{children}</View>;
+
+// Info banner (AI suggestion, hints). Icon is an svg component.
+const InfoBox = ({ icon: Icon, children, tone = 'blue', style }) => {
+    const palette = tone === 'amber'
+        ? { bg: P.amberSoft, fg: P.amberInk, icon: P.amberInk }
+        : { bg: P.tint, fg: P.tintInk, icon: P.blue };
+    return (
+        <View style={[ui.infoBox, { backgroundColor: palette.bg }, style]}>
+            {Icon ? <Icon width={18} height={18} color={palette.icon} style={ui.infoIcon} /> : null}
+            <Text style={[ui.infoText, { color: palette.fg }]}>{children}</Text>
+        </View>
+    );
+};
+
+// Bottom-sheet look for modals: <Sheet title subtitle onClose>{children}</Sheet> inside a <Modal transparent>.
+const Sheet = ({ title, subtitle, onClose, children }) => (
+    <View style={ui.sheet}>
+        <View style={ui.grabber} />
+        <View style={ui.sheetHeader}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={ui.sheetTitle}>{title}</Text>
+                {subtitle ? <Text style={ui.sheetSubtitle}>{subtitle}</Text> : null}
+            </View>
+            <BackButton onPress={onClose} label="Close" icon={XIcon} />
+        </View>
+        {children}
+    </View>
+);
+
+// Labelled text field with a peso prefix option and multiline mode.
+const Field = ({ label, prefix, multiline, style, inputStyle, ...inputProps }) => (
+    <View style={style}>
+        {label ? <Text style={ui.sectionLabel}>{label}</Text> : null}
+        <View style={[ui.field, multiline && ui.fieldMulti]}>
+            {prefix ? <Text style={ui.prefix}>{prefix}</Text> : null}
+            <TextInput
+                style={[ui.fieldInput, multiline && ui.fieldInputMulti, inputStyle]}
+                placeholderTextColor="#8A93A6"
+                multiline={multiline}
+                textAlignVertical={multiline ? 'top' : 'center'}
+                {...inputProps}
+            />
+        </View>
+    </View>
+);
+
+const ui = StyleSheet.create({
+    chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+    chipText: { fontSize: 12, fontWeight: '600' },
+    roundButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
+    },
+    title: { fontSize: 28, fontWeight: '700', color: P.navy, marginBottom: 14, letterSpacing: -0.3 },
+    sectionLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label, marginBottom: 6,
+    },
+    groupLabel: {
+        fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: P.label,
+        marginTop: 16, marginBottom: 8,
+    },
+    card: {
+        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.border, borderRadius: 20, padding: 16,
+        shadowColor: '#0A1F7A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
+    },
+    searchBar: {
+        flexDirection: 'row', alignItems: 'center', height: 48, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', borderRadius: 24, paddingHorizontal: 16,
+    },
+    searchInput: { flex: 1, marginLeft: 10, paddingVertical: 0, fontSize: 14, color: P.ink },
+    filterRow: { flexDirection: 'row', marginTop: 12, marginBottom: 14 },
+    filterChip: {
+        flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, marginRight: 8,
+        borderRadius: 22, borderWidth: 1, borderColor: '#E3E8F2', backgroundColor: '#FFFFFF',
+    },
+    filterChipOn: { backgroundColor: P.navy, borderColor: P.navy },
+    filterText: { fontSize: 13, fontWeight: '600', color: P.ink },
+    filterTextOn: { color: '#FFFFFF' },
+    badge: {
+        position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9,
+        backgroundColor: '#D32F2F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
+    },
+    badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+    tabRow: { flexDirection: 'row', marginTop: 8, marginBottom: 14 },
+    tab: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#E3E8F2' },
+    tabOn: { borderBottomColor: P.navy },
+    tabText: { fontSize: 14, color: P.muted },
+    tabTextOn: { color: P.navy, fontWeight: '700' },
+    buttonBase: { flex: 1, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    gradientLabel: { color: '#FFFFFF', fontWeight: '600', textAlign: 'center' },
+    outlineLabel: { fontWeight: '600', textAlign: 'center' },
+    disabled: { opacity: 0.5 },
+    footer: {
+        flexDirection: 'row', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: P.border,
+        paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14,
+    },
+    infoBox: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+    infoIcon: { marginTop: 1, marginRight: 10 },
+    infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    empty: { fontSize: 14, lineHeight: 20, color: P.muted, textAlign: 'center', marginTop: 28 },
+    errorBanner: { backgroundColor: P.redBg, borderRadius: 14, padding: 14, marginBottom: 12 },
+    errorText: { fontSize: 13, color: P.redInk },
+    stepRow: { flexDirection: 'row' },
+    step: { flex: 1, height: 6, borderRadius: 3 },
+    stepGap: { marginRight: 6 },
+    sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26 },
+    grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: P.borderStrong, marginBottom: 14 },
+    sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+    sheetTitle: { fontSize: 20, fontWeight: '700', color: P.ink, marginBottom: 4 },
+    sheetSubtitle: { fontSize: 14, lineHeight: 20, color: P.muted },
+    field: {
+        flexDirection: 'row', alignItems: 'center', minHeight: 52, backgroundColor: '#FFFFFF',
+        borderWidth: 1.5, borderColor: P.borderStrong, borderRadius: 14, paddingHorizontal: 14,
+    },
+    fieldMulti: { alignItems: 'flex-start', minHeight: 96, paddingTop: 10 },
+    prefix: { fontSize: 15, fontWeight: '700', color: P.ink, marginRight: 6 },
+    fieldInput: { flex: 1, fontSize: 15, color: P.ink, paddingVertical: 0, minWidth: 0 },
+    fieldInputMulti: { minHeight: 76 },
+});
+
+
 
 const MAX_VISIBLE_TILES = 4;
-const FONT_ROBOTO_BOLD = Platform.OS === 'ios' ? { fontFamily: 'Roboto-Bold' } : { fontWeight: '700' };
 const getRequestNumber = (item, fallback = '') => {
     const raw = item?.requestNumber ?? item?.request_number ?? item?.referenceNumber ?? item?.reference ?? item?.id;
     const text = raw === null || raw === undefined ? '' : String(raw).replace(/^#/, '').trim();
@@ -151,7 +410,7 @@ const MediaViewerModal = ({ visible, images = [], initialIndex = 0, onClose }) =
                         accessibilityRole="button"
                         accessibilityLabel="Close photo viewer"
                     >
-                        <Image source={require('../assets/icon_close.png')} style={styles.viewerCloseIcon} />
+                        <XIcon width={26} height={26} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -310,138 +569,144 @@ const ViewServiceRequest = ({ navigation, route }) => {
     const closedReason = isClosed ? request?.declinedReason : null;
     const canRespond = request?.canApprove !== false && !['quoted', 'closed'].includes(request?.status);
 
+    const total = (Number(laborCost) || 0) + (Number(partsCost) || 0);
+    const peso = (value) => `₱${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const locationType = request?.serviceLocationType === 'home' ? 'Home-based' : request?.serviceLocationType === 'shop' ? 'Shop-based' : null;
+
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={handleBack}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 20 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <View style={styles.backChevron} />
-                </TouchableOpacity>
-
-                <Text style={styles.headerTitle}>Service Request</Text>
+            <ScrollView contentContainerStyle={[styles.scrollContent, canRespond && styles.scrollWithFooter]}>
+                <BackButton onPress={handleBack} />
+                <ScreenTitle style={styles.title}>Service Request</ScreenTitle>
 
                 {loading ? (
-                    <ActivityIndicator color="#0255AF" style={{ marginTop: 24 }} />
+                    <ActivityIndicator color={P.blue} style={styles.loader} />
                 ) : loadError ? (
-                    <Text style={styles.concernText}>{loadError}</Text>
+                    <Text style={styles.bodyText}>{loadError}</Text>
                 ) : !request ? null : (
                     <>
-                        <Text style={styles.requestNumber}>
-                            Request #{getRequestNumber(request, route?.params?.requestNumber)}
-                        </Text>
+                        <View style={styles.numberRow}>
+                            <Text style={styles.requestNumber}>
+                                Request #{getRequestNumber(request, route?.params?.requestNumber)}
+                            </Text>
+                            {request.statusLabel ? (
+                                <Chip label={request.statusLabel} tone={isClosed ? 'red' : 'blue'} style={styles.numberChip} />
+                            ) : null}
+                        </View>
 
                         {statusNote ? <Text style={styles.closedStatusNote}>{statusNote}</Text> : null}
                         {closedReason ? (
-                            <>
-                                <Text style={styles.closedReasonLabel}>Decline Reason</Text>
-                                <Text style={styles.concernText}>{closedReason}</Text>
-                            </>
+                            <Card style={styles.block}>
+                                <SectionLabel>Decline reason</SectionLabel>
+                                <Text style={styles.bodyText}>{closedReason}</Text>
+                            </Card>
                         ) : null}
 
-                        <Text style={styles.sectionLabel}>Customer Information</Text>
-                        <View style={styles.customerRow}>
-                            {customer.avatarUrl ? (
-                                <Image source={{ uri: customer.avatarUrl }} style={styles.customerAvatar} />
-                            ) : (
-                                <View style={styles.customerAvatar} />
-                            )}
-                            <View style={styles.customerInfo}>
-                                <Text style={styles.customerName}>{customer.name || 'Customer'}</Text>
-                                <View style={styles.addressRow}>
+                        <Card style={styles.block}>
+                            <SectionLabel>Customer</SectionLabel>
+                            <View style={styles.customerRow}>
+                                {customer.avatarUrl ? (
+                                    <Image source={{ uri: customer.avatarUrl }} style={styles.customerAvatar} />
+                                ) : (
+                                    <Avatar name={customer.name} size={52} />
+                                )}
+                                <View style={styles.customerInfo}>
+                                    <Text style={styles.customerName}>{customer.name || 'Customer'}</Text>
                                     <Text style={styles.customerAddress}>{customer.address || 'No address given'}</Text>
+                                </View>
+                            </View>
+                            {(mapLabel || locationType) ? (
+                                <View style={styles.chipRow}>
                                     {mapLabel ? (
-                                        <TouchableOpacity style={styles.distanceInline} onPress={handleViewLocation} accessibilityRole="link">
-                                            <Image source={require('../assets/icon_pinloc.png')} style={styles.pinIcon} />
-                                            <Text style={styles.distanceText}>{mapLabel}</Text>
+                                        <TouchableOpacity onPress={handleViewLocation} accessibilityRole="link" style={styles.mapChip}>
+                                            <MapPinIcon width={14} height={14} color={P.blueInk} />
+                                            <Text style={styles.mapChipText}>{mapLabel}</Text>
                                         </TouchableOpacity>
                                     ) : null}
+                                    {locationType ? <Chip label={locationType} tone="green" /> : null}
                                 </View>
-                            </View>
-                        </View>
+                            ) : null}
+                        </Card>
 
-                        <Text style={styles.sectionLabel}>Customer Concern</Text>
-                        <Text style={styles.concernText}>{request.concern || request.description || 'No description provided.'}</Text>
+                        <Card style={styles.block}>
+                            <SectionLabel>Customer concern</SectionLabel>
+                            <Text style={styles.bodyText}>{request.concern || request.description || 'No description provided.'}</Text>
 
-                        {attachments.length > 0 ? (
-                            <View style={styles.mediaRow}>
-                                {visibleTiles.map((item, position) => {
-                                    const isVideo = item.type === 'video';
-                                    const isLastTile = position === MAX_VISIBLE_TILES - 1;
-                                    const showMore = isLastTile && hiddenCount > 0;
-                                    const previewUrl = isVideo ? item.thumbnailUrl : item.thumbnailUrl || item.url;
-                                    return (
-                                        <TouchableOpacity
-                                            key={`${item.url}-${position}`}
-                                            style={[styles.mediaTile, isLastTile && styles.mediaTileLast]}
-                                            activeOpacity={0.8}
-                                            onPress={() => handleOpenAttachment(position)}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={
-                                                showMore
-                                                    ? `Open attachment, ${hiddenCount} more`
-                                                    : isVideo
-                                                        ? 'Play attached video'
-                                                        : 'View attached photo'
-                                            }
-                                        >
-                                            {previewUrl ? (
-                                                <Image source={{ uri: previewUrl }} style={styles.mediaImage} />
-                                            ) : null}
-                                            {isVideo ? (
-                                                <View style={styles.playOverlay}>
-                                                    <Image source={require('../assets/icon_play_white.png')} style={styles.playIcon} />
-                                                </View>
-                                            ) : null}
-                                            {showMore ? (
-                                                <View style={styles.moreOverlay}>
-                                                    <Text style={styles.moreText}>+{hiddenCount}</Text>
-                                                </View>
-                                            ) : null}
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                        ) : null}
+                            {attachments.length > 0 ? (
+                                <View style={styles.mediaRow}>
+                                    {visibleTiles.map((item, position) => {
+                                        const isVideo = item.type === 'video';
+                                        const isLastTile = position === MAX_VISIBLE_TILES - 1;
+                                        const showMore = isLastTile && hiddenCount > 0;
+                                        const previewUrl = isVideo ? item.thumbnailUrl : item.thumbnailUrl || item.url;
+                                        return (
+                                            <TouchableOpacity
+                                                key={`${item.url}-${position}`}
+                                                style={[styles.mediaTile, isLastTile && styles.mediaTileLast]}
+                                                activeOpacity={0.8}
+                                                onPress={() => handleOpenAttachment(position)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={
+                                                    showMore
+                                                        ? `Open attachment, ${hiddenCount} more`
+                                                        : isVideo
+                                                            ? 'Play attached video'
+                                                            : 'View attached photo'
+                                                }
+                                            >
+                                                {previewUrl ? <Image source={{ uri: previewUrl }} style={styles.mediaImage} /> : null}
+                                                {isVideo ? (
+                                                    <View style={styles.playOverlay}>
+                                                        <Image source={require('../assets/icon_play_white.png')} style={styles.playIcon} />
+                                                    </View>
+                                                ) : null}
+                                                {showMore ? (
+                                                    <View style={styles.moreOverlay}>
+                                                        <Text style={styles.moreText}>+{hiddenCount}</Text>
+                                                    </View>
+                                                ) : null}
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            ) : null}
+                        </Card>
 
                         {request.ai && (
-                            <>
-                                <Text style={[styles.sectionLabel, attachments.length > 0 && styles.sectionLabelAfterMedia]}>AI Diagnosis (Preliminary)</Text>
-                                <View style={styles.aiBanner}>
-                                    <Image source={require('../assets/icon_lightning.png')} style={styles.aiIcon} />
-                                    <Text style={styles.aiBannerText}>
-                                        AI suggests {request.ai.diagnosis} ({request.ai.confidence}% confidence)
-                                    </Text>
+                            <Card style={styles.block}>
+                                <View style={styles.aiHeader}>
+                                    <SparklesIcon width={16} height={16} color={P.blue} />
+                                    <SectionLabel style={styles.aiLabel}>AI diagnosis (preliminary)</SectionLabel>
                                 </View>
-
+                                <Text style={styles.aiTitle}>{request.ai.diagnosis}</Text>
+                                {request.ai.confidence !== undefined && request.ai.confidence !== null ? (
+                                    <>
+                                        <View style={styles.meter}>
+                                            <View style={[styles.meterFill, { width: `${Math.max(0, Math.min(100, Number(request.ai.confidence) || 0))}%` }]} />
+                                        </View>
+                                        <Text style={styles.meterLabel}>{request.ai.confidence}% confidence</Text>
+                                    </>
+                                ) : null}
                                 {possibleCauses.length > 0 ? (
                                     <>
-                                        <Text style={styles.causesLabel}>Possible causes:</Text>
+                                        <SectionLabel style={styles.causesLabel}>Possible causes</SectionLabel>
                                         {possibleCauses.map((cause) => (
-                                            <Text key={cause} style={styles.causeItem}>{cause}</Text>
+                                            <Text key={cause} style={styles.causeItem}>• {cause}</Text>
                                         ))}
                                     </>
                                 ) : null}
-                            </>
+                            </Card>
                         )}
-
-                        {canRespond ? (
-                            <View style={styles.actionRow}>
-                                <TouchableOpacity style={styles.declineButton} onPress={handleDecline} disabled={acting} accessibilityRole="button">
-                                    <Text style={styles.actionButtonText}>Decline</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.acceptButton} onPress={handleAccept} activeOpacity={0.85} disabled={acting} accessibilityRole="button">
-                                    <Text style={styles.actionButtonText}>Accept</Text>
-                                </TouchableOpacity>
-                            </View>
-                        ) : null}
                     </>
                 )}
             </ScrollView>
+
+            {canRespond && !loading && request ? (
+                <FooterBar>
+                    <OutlineButton label="Decline" tone="danger" onPress={handleDecline} disabled={acting} style={styles.footerGap} />
+                    <GradientButton label="Accept" onPress={handleAccept} disabled={acting} />
+                </FooterBar>
+            ) : null}
 
             <MediaViewerModal
                 visible={viewer.visible}
@@ -450,118 +715,72 @@ const ViewServiceRequest = ({ navigation, route }) => {
                 onClose={() => setViewer((current) => ({ ...current, visible: false }))}
             />
 
-            {}
-            <Modal visible={showApprovedModal} transparent animationType="fade" onRequestClose={handleCloseModal}>
-                <KeyboardAvoidingView
-                    style={styles.modalOverlay}
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                >
-                    <View style={styles.modalCard}>
-                        <View style={styles.modalHeaderRow}>
-                            <Text style={styles.modalTitle}>Service Request Approved</Text>
-                            <TouchableOpacity onPress={handleCloseModal} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Close">
-                                <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <Text style={styles.modalSubtitle}>Send a pre-repair quotation to the customer.</Text>
-
+            {/* Send quotation */}
+            <Modal visible={showApprovedModal} transparent animationType="slide" onRequestClose={handleCloseModal}>
+                <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <TouchableOpacity style={styles.modalDismiss} activeOpacity={1} onPress={handleCloseModal} accessibilityLabel="Close" />
+                    <Sheet
+                        title="Send quotation"
+                        subtitle={`Request #${getRequestNumber(request, route?.params?.requestNumber)} approved. Send a pre-repair quotation to the customer.`}
+                        onClose={handleCloseModal}
+                    >
                         <View style={styles.costRow}>
-                            <View style={[styles.costField, styles.costFieldSpacing]}>
-                                <Text style={styles.costLabel}>Labor (Peso)</Text>
-                                <TextInput
-                                    style={styles.costInput}
-                                    placeholder="0.00"
-                                    placeholderTextColor="#B7B7B7"
-                                    keyboardType="decimal-pad"
-                                    value={laborCost}
-                                    onChangeText={(text) => setLaborCost(sanitizeAmount(text))}
-                                />
-                            </View>
-                            <View style={styles.costField}>
-                                <Text style={styles.costLabel}>Parts (Peso)</Text>
-                                <TextInput
-                                    style={styles.costInput}
-                                    placeholder="0.00"
-                                    placeholderTextColor="#B7B7B7"
-                                    keyboardType="decimal-pad"
-                                    value={partsCost}
-                                    onChangeText={(text) => setPartsCost(sanitizeAmount(text))}
-                                />
-                            </View>
+                            <Field
+                                style={[styles.costField, styles.costFieldSpacing]}
+                                label="Labor"
+                                prefix="₱"
+                                placeholder="0.00"
+                                keyboardType="decimal-pad"
+                                value={laborCost}
+                                onChangeText={(text) => setLaborCost(sanitizeAmount(text))}
+                            />
+                            <Field
+                                style={styles.costField}
+                                label="Parts"
+                                prefix="₱"
+                                placeholder="0.00"
+                                keyboardType="decimal-pad"
+                                value={partsCost}
+                                onChangeText={(text) => setPartsCost(sanitizeAmount(text))}
+                            />
                         </View>
-
-                        <Text style={styles.notesLabel}>Notes</Text>
-                        <TextInput
-                            style={styles.notesInput}
-                            placeholder="Parts needed, timeline....."
-                            placeholderTextColor="#B7B7B7"
+                        <Field
+                            label="Notes"
                             multiline
-                            numberOfLines={3}
+                            placeholder="Parts needed, timeline..."
                             value={notes}
                             onChangeText={setNotes}
                         />
-
-                        <TouchableOpacity
-                            style={[styles.modalPrimaryButton, acting && styles.modalPrimaryButtonDisabled]}
-                            onPress={handleSendQuote}
-                            disabled={acting}
-                            activeOpacity={0.85}
-                            accessibilityRole="button"
-                        >
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                            {acting ? (
-                                <ActivityIndicator color="#FFFFFF" />
-                            ) : (
-                                <Text style={styles.modalPrimaryButtonText}>Send Quotation</Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
+                        <View style={styles.totalRow}>
+                            <Text style={styles.totalLabel}>Labor + parts</Text>
+                            <Text style={styles.totalValue}>{peso(total)}</Text>
+                        </View>
+                        <Text style={styles.feeNote}>A service fee is added when the customer receives the quotation.</Text>
+                        <GradientButton label="Send quotation" onPress={handleSendQuote} loading={acting} style={styles.sheetButton} />
+                    </Sheet>
                 </KeyboardAvoidingView>
             </Modal>
 
-            {}
-            <Modal visible={showRejectModal} transparent animationType="fade" onRequestClose={handleCloseRejectModal}>
-                <KeyboardAvoidingView
-                    style={styles.modalOverlay}
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                >
-                    <View style={styles.modalCard}>
-                        <View style={styles.modalHeaderRow}>
-                            <Text style={styles.modalTitle}>Reason for Rejection</Text>
-                            <TouchableOpacity onPress={handleCloseRejectModal} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Close">
-                                <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <Text style={styles.modalSubtitle}>State a proper reason for rejection.</Text>
-
-                        <TextInput
-                            style={styles.rejectReasonInput}
-                            placeholder="Enter your reason here."
-                            placeholderTextColor="#B7B7B7"
+            {/* Reason for rejection */}
+            <Modal visible={showRejectModal} transparent animationType="slide" onRequestClose={handleCloseRejectModal}>
+                <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <TouchableOpacity style={styles.modalDismiss} activeOpacity={1} onPress={handleCloseRejectModal} accessibilityLabel="Close" />
+                    <Sheet title="Reason for rejection" subtitle="State a proper reason for rejection." onClose={handleCloseRejectModal}>
+                        <Field
                             multiline
-                            numberOfLines={4}
+                            placeholder="Enter your reason here."
                             value={rejectReason}
                             onChangeText={setRejectReason}
                             maxLength={500}
                         />
-
-                        <TouchableOpacity
-                            style={[styles.modalPrimaryButton, (acting || !rejectReason.trim()) && styles.modalPrimaryButtonDisabled]}
+                        <GradientButton
+                            label="Send"
                             onPress={handleSendRejection}
-                            disabled={acting || !rejectReason.trim()}
-                            activeOpacity={0.85}
-                            accessibilityRole="button"
-                        >
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                            {acting ? (
-                                <ActivityIndicator color="#FFFFFF" />
-                            ) : (
-                                <Text style={[styles.modalPrimaryButtonText, styles.sendRejectionText]}>Send</Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
+                            loading={acting}
+                            disabled={!rejectReason.trim()}
+                            style={styles.sheetButton}
+                        />
+                    </Sheet>
                 </KeyboardAvoidingView>
             </Modal>
         </SafeAreaView>
@@ -569,408 +788,70 @@ const ViewServiceRequest = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
+    safeArea: { flex: 1, backgroundColor: P.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
+    scrollWithFooter: { paddingBottom: 24 },
+    title: { marginTop: 12, marginBottom: 4 },
+    loader: { marginTop: 24 },
+    numberRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+    requestNumber: { fontSize: 14, color: P.muted },
+    numberChip: { marginLeft: 8 },
+    closedStatusNote: { fontSize: 14, fontWeight: '600', color: P.redInk, marginBottom: 12 },
+    block: { marginBottom: 12 },
+    bodyText: { fontSize: 15, lineHeight: 22, color: P.ink },
+    customerRow: { flexDirection: 'row', alignItems: 'flex-start' },
+    customerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#EEF1F6' },
+    customerInfo: { flex: 1, marginLeft: 12 },
+    customerName: { fontSize: 15, fontWeight: '600', color: P.ink },
+    customerAddress: { fontSize: 13, lineHeight: 18, color: P.muted, marginTop: 2 },
+    chipRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+    mapChip: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: P.blueBg, borderRadius: 999,
+        paddingHorizontal: 10, paddingVertical: 4, marginRight: 6,
     },
-    scrollContent: {
-        paddingHorizontal: 28,
-        paddingTop: 18,
-        paddingBottom: 28,
-    },
-    backButton: {
-        alignSelf: 'flex-start',
-        paddingVertical: 9,
-        paddingHorizontal: 5,
-        marginBottom: 9,
-    },
-    // Figma: thin black chevron
-    backChevron: {
-        width: 12,
-        height: 12,
-        marginLeft: 7,
-        borderLeftWidth: 2.5,
-        borderBottomWidth: 2.5,
-        borderColor: '#000000',
-        transform: [{ rotate: '45deg' }],
-    },
-    headerTitle: {
-        fontSize: 24,
-        lineHeight: 28,
-        ...FONT_ROBOTO_BOLD,
-        color: '#021E79',
-        marginBottom: 34,
-    },
-    requestNumber: {
-        fontSize: 15,
-        lineHeight: 25,
-        fontWeight: '700',
-        color: '#292727',
-        marginBottom: 7,
-    },
-    closedStatusNote: {
-        fontSize: 13,
-        lineHeight: 20,
-        color: '#5B5959',
-        marginBottom: 8,
-    },
-    closedReasonLabel: {
-        fontSize: 13,
-        lineHeight: 20,
-        fontWeight: '700',
-        color: '#5B5959',
-        marginBottom: 3,
-    },
-    sectionLabel: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#5B5959',
-        marginTop: 21,
-        marginBottom: 7,
-    },
-    sectionLabelAfterMedia: {
-        marginTop: 12,
-    },
-    customerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    customerAvatar: {
-        width: 49,
-        height: 49,
-        borderRadius: 25,
-        marginRight: 16,
-        backgroundColor: '#D9D9D9',
-    },
-    customerInfo: {
-        flex: 1,
-        justifyContent: 'center',
-    },
-    customerName: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#5B5959',
-    },
-    addressRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    customerAddress: {
-        flex: 1,
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#5B5959',
-    },
-    distanceInline: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginLeft: 9,
-    },
-    pinIcon: {
-        width: 10,
-        height: 10,
-        resizeMode: 'contain',
-        marginRight: 3,
-    },
-    distanceText: {
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#5B5959',
-        textDecorationLine: 'underline',
-    },
-    concernText: {
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#292727',
-    },
-
-    // Attachments: up to 4 tiles, 63 x 90, 12 apart, row centred; #D9D9D9 until the file loads
-    mediaRow: {
-        flexDirection: 'row',
-        alignSelf: 'center',
-        marginTop: 12,
-    },
+    mapChipText: { fontSize: 12, fontWeight: '600', color: P.blueInk, marginLeft: 4 },
+    mediaRow: { flexDirection: 'row', marginTop: 12 },
     mediaTile: {
-        width: 63,
-        height: 90,
-        marginRight: 14,
-        borderRadius: 4,
-        backgroundColor: '#D9D9D9',
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: 63, height: 90, marginRight: 12, borderRadius: 10, backgroundColor: '#D9D9D9',
+        overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
     },
-    mediaTileLast: {
-        marginRight: 0,
-    },
-    mediaImage: {
-        ...StyleSheet.absoluteFillObject,
-        resizeMode: 'cover',
-    },
-    playOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    playIcon: {
-        width: 25,
-        height: 25,
-        resizeMode: 'contain',
-    },
-    moreOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    moreText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
+    mediaTileLast: { marginRight: 0 },
+    mediaImage: { ...StyleSheet.absoluteFillObject, resizeMode: 'cover' },
+    playOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+    playIcon: { width: 25, height: 25, resizeMode: 'contain' },
+    moreOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+    moreText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+    aiHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+    aiLabel: { marginLeft: 6, marginBottom: 0 },
+    aiTitle: { fontSize: 15, fontWeight: '600', lineHeight: 21, color: P.ink },
+    meter: { height: 6, borderRadius: 3, backgroundColor: '#DDE3EF', marginTop: 10, overflow: 'hidden' },
+    meterFill: { height: 6, borderRadius: 3, backgroundColor: P.blue },
+    meterLabel: { fontSize: 13, color: P.muted, marginTop: 4 },
+    causesLabel: { marginTop: 12, marginBottom: 4 },
+    causeItem: { fontSize: 14, lineHeight: 22, color: P.ink },
+    footerGap: { marginRight: 10 },
 
-    aiBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        width: '91%',
-        minHeight: 34,
-        backgroundColor: '#262728',
-        borderRadius: 10,
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-    },
-    aiIcon: {
-        width: 10,
-        height: 10,
-        resizeMode: 'contain',
-        marginRight: 7,
-    },
-    aiBannerText: {
-        flex: 1,
-        flexShrink: 1,
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#FFFFFF',
-    },
-    causesLabel: {
-        fontSize: 12,
-        lineHeight: 20,
-        color: '#292727',
-        marginTop: 18,
-    },
-    causeItem: {
-        fontSize: 12,
-        lineHeight: 20,
-        fontWeight: '700',
-        color: '#292727',
-    },
-    actionRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        marginTop: 46,
-        paddingRight: '7.5%',
-    },
-    declineButton: {
-        minHeight: 38,
-        minWidth: 78,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        backgroundColor: '#C62828',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    acceptButton: {
-        minHeight: 38,
-        minWidth: 78,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        backgroundColor: '#167713',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionButtonText: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
-
-    // Modals: 345 wide, 1px #818080, radius 10, 35% black overlay
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 28,
-    },
-    modalCard: {
-        width: '100%',
-        maxWidth: 345,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
-        paddingHorizontal: 18,
-        paddingTop: 18,
-        paddingBottom: 21,
-    },
-    modalHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    modalTitle: {
-        flex: 1,
-        marginRight: 12,
-        fontSize: 15,
-        lineHeight: 25,
-        fontWeight: '700',
-        color: '#414141',
-    },
-    modalCloseIcon: {
-        width: 15,
-        height: 15,
-        resizeMode: 'contain',
-        marginTop: 5,
-    },
-    modalSubtitle: {
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#5B5959',
-        marginBottom: 14,
-    },
-    costRow: {
-        flexDirection: 'row',
-        marginBottom: 14,
-    },
-    costField: {
-        width: 75,
-    },
-    costFieldSpacing: {
-        marginRight: 32,
-    },
-    costLabel: {
-        fontSize: 12,
-        lineHeight: 19,
-        color: '#5B5959',
-        marginBottom: 5,
-    },
-    costInput: {
-        minHeight: 35,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 6,
-        backgroundColor: '#FFFDFD',
-        paddingVertical: 0,
-        paddingHorizontal: 9,
-        fontSize: 13,
-        color: '#292727',
-    },
-    notesLabel: {
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#5B5959',
-        marginBottom: 5,
-    },
-    notesInput: {
-        height: 70,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 6,
-        backgroundColor: '#FFFDFD',
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#292727',
-        textAlignVertical: 'top',
-        marginBottom: 21,
-    },
-    rejectReasonInput: {
-        height: 80,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 6,
-        backgroundColor: '#FFFDFD',
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#292727',
-        textAlignVertical: 'top',
-        marginBottom: 21,
-    },
-    // Figma gradient button: the LinearGradient fills it, the label sits on top.
-    modalPrimaryButton: {
-        minHeight: 47,
-        alignSelf: 'center',
-        width: '85%',
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    modalPrimaryButtonDisabled: {
-        opacity: 0.6,
-    },
-    modalPrimaryButtonText: {
-        fontSize: 13,
-        lineHeight: 22,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
-    sendRejectionText: {
-        fontSize: 14,
-        lineHeight: 23,
-    },
+    // Sheets
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(11,27,77,0.5)', justifyContent: 'flex-end' },
+    modalDismiss: { flex: 1 },
+    costRow: { flexDirection: 'row', marginBottom: 14 },
+    costField: { flex: 1 },
+    costFieldSpacing: { marginRight: 12 },
+    totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
+    totalLabel: { fontSize: 15, color: P.muted },
+    totalValue: { fontSize: 15, fontWeight: '700', color: P.ink },
+    feeNote: { fontSize: 13, color: P.muted, marginTop: 2 },
+    sheetButton: { flex: 0, alignSelf: 'stretch', marginTop: 14 },
 
     // Photo viewer
-    viewerContainer: {
-        flex: 1,
-        backgroundColor: '#000000',
-    },
+    viewerContainer: { flex: 1, backgroundColor: '#000000' },
     viewerTopBar: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        paddingHorizontal: 23,
-        paddingBottom: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
+        position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 23, paddingBottom: 14,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     },
-    viewerCounter: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: '#FFFFFF',
-    },
-    viewerCloseButton: {
-        position: 'absolute',
-        right: 20,
-        bottom: 12,
-    },
-    viewerCloseIcon: {
-        width: 20,
-        height: 20,
-        resizeMode: 'contain',
-        tintColor: '#FFFFFF',
-    },
-    viewerErrorText: {
-        position: 'absolute',
-        fontSize: 15,
-        color: '#FFFFFF',
-    },
+    viewerCounter: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
+    viewerCloseButton: { position: 'absolute', right: 20, bottom: 12 },
+    viewerErrorText: { position: 'absolute', fontSize: 15, color: '#FFFFFF' },
 });
 
 export default ViewServiceRequest;
