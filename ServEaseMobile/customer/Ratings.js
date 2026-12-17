@@ -17,17 +17,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { rateServiceRequest } from '../api/servicerequest_api';
+import { ChevronLeftIcon, StarIcon } from '../assets/icons';
 
 const COLORS = {
     background: '#FFFFFF',
-    title: '#021E79',
-    text: '#292727',
+    title: '#0A1F7A',
+    text: '#0B1B4D',
     placeholder: '#9F9F9F',
-    inputBorder: '#818080',
-    inputBorderFocused: '#0255AF',
-    buttonBorder: '#B1A8A8',
-    gradientStart: '#0255AF',
-    gradientEnd: '#04A5A5',
+    inputBorder: '#E3E8F2',
+    inputBorderFocused: '#0057B8',
+    buttonBorder: '#E3E8F2',
+    gradientStart: '#0057B8',
+    gradientEnd: '#00897B',
     onGradient: '#FFFFFF',
     error: '#C62828',
 };
@@ -51,12 +52,6 @@ const SIZES = {
 // The scale is derived from the number of stars, not typed in by hand.
 const STAR_COUNT = 5;
 const STAR_VALUES = Array.from({ length: STAR_COUNT }, (_, i) => i + 1);
-
-const ASSETS = {
-    back: require('../assets/icon_back_button.png'),
-    starFilled: require('../assets/icon_star.png'),
-    starEmpty: require('../assets/icon_star_grey.png'),
-};
 
 const TEXT = {
     title: 'Rating and Review',
@@ -101,10 +96,14 @@ const Star = ({ filled, onPress }) => {
 
     return (
         <TouchableOpacity onPress={handlePress} activeOpacity={0.8} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
-            <Animated.Image
-                source={filled ? ASSETS.starFilled : ASSETS.starEmpty}
-                style={[styles.starIcon, { transform: [{ scale }] }]}
-            />
+            <Animated.View style={[styles.starIcon, { transform: [{ scale }] }]}>
+                <StarIcon
+                    width={SIZES.star}
+                    height={SIZES.star}
+                    color={filled ? '#F5A623' : '#9AA3B5'}
+                    fill={filled ? '#F5A623' : 'none'}
+                />
+            </Animated.View>
         </TouchableOpacity>
     );
 };
@@ -173,7 +172,7 @@ const Ratings = ({ navigation, route }) => {
                         onPress={handleBack}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                        <Image source={ASSETS.back} style={styles.backIcon} />
+                        <ChevronLeftIcon width={24} height={24} color="#0A1F7A" />
                     </TouchableOpacity>
 
                     <Text style={styles.headerTitle}>{TEXT.title}</Text>
@@ -236,7 +235,7 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     safeArea: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F5F7FB',
     },
     scrollContent: {
         paddingHorizontal: 22,
@@ -245,7 +244,15 @@ const styles = StyleSheet.create({
     },
     backButton: {
         alignSelf: 'flex-start',
-        marginLeft: 2,
+        marginLeft: 0,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: '#E3E8F2',
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     backIcon: {
         width: 12,
@@ -288,7 +295,6 @@ const styles = StyleSheet.create({
     starIcon: {
         width: SIZES.star,
         height: SIZES.star,
-        resizeMode: 'contain',
         marginHorizontal: SIZES.starGap / 2,
     },
     errorText: {
@@ -306,12 +312,12 @@ const styles = StyleSheet.create({
         height: SIZES.inputHeight,
         borderWidth: 1,
         borderColor: COLORS.inputBorder,
-        borderRadius: 10,
+        borderRadius: 16,
         padding: 14,
         backgroundColor: COLORS.background,
         fontFamily: FONTS.sfRegular,
-        fontSize: 12,
-        lineHeight: 14,
+        fontSize: 14,
+        lineHeight: 20,
         color: COLORS.text,
     },
     reviewInputFocused: {
@@ -323,9 +329,9 @@ const styles = StyleSheet.create({
     },
     submitButton: {
         width: SIZES.buttonWidth,
-        height: SIZES.buttonHeight,
-        borderRadius: 10,
-        borderWidth: 1,
+        height: 48,
+        borderRadius: 22,
+        borderWidth: 0,
         borderColor: COLORS.buttonBorder,
         alignItems: 'center',
         justifyContent: 'center',

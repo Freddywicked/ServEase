@@ -5,6 +5,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { ROUTES } from '../navigation/routes';
 import { getServiceRequest, respondToQuotation } from '../api/servicerequest_api';
 import { AttachmentRow } from '../components/HistoryDetailParts';
+import { ChevronLeftIcon, CloseIcon } from '../assets/icons';
 
 const FONTS = { roboto: 'Roboto' };
 const CLOSED_STATUSES = ['Declined', 'Rejected', 'Cancelled'];
@@ -262,12 +263,12 @@ const RequestDetails = ({ navigation, route }) => {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+                    <ChevronLeftIcon width={24} height={24} color="#0A1F7A" />
                 </TouchableOpacity>
                 <Text style={styles.header}>My Requests</Text>
 
                 {loading ? (
-                    <ActivityIndicator color="#0255AF" style={styles.loadingIndicator} />
+                    <ActivityIndicator color="#0057B8" style={styles.loadingIndicator} />
                 ) : loadError ? (
                     <Text style={styles.reasonText}>{loadError}</Text>
                 ) : detail?.isClosed ? (
@@ -329,14 +330,14 @@ const RequestDetails = ({ navigation, route }) => {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCardCompact}>
                         <TouchableOpacity style={styles.modalCloseButton} onPress={() => setModalStep(null)}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                            <CloseIcon width={20} height={20} color="#5B6475" />
                         </TouchableOpacity>
 
                         <Text style={styles.modalTitle}>Service Request Approved</Text>
                         <Text style={styles.modalSubtitle}>You are required to pay {initialFeeSentence}.</Text>
 
                         <TouchableOpacity style={styles.gradientButton} onPress={handleProceedToPayment} activeOpacity={0.85} accessibilityRole="button">
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                            <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                             <Text style={styles.gradientButtonText}>Proceed to Payment</Text>
                         </TouchableOpacity>
                     </View>
@@ -348,7 +349,7 @@ const RequestDetails = ({ navigation, route }) => {
                 <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                     <View style={styles.modalCardReject}>
                         <TouchableOpacity style={styles.modalCloseButton} onPress={handleCloseRejectModal} disabled={acting}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                            <CloseIcon width={20} height={20} color="#5B6475" />
                         </TouchableOpacity>
 
                         <Text style={styles.rejectTitle}>Reason for Rejection</Text>
@@ -372,7 +373,7 @@ const RequestDetails = ({ navigation, route }) => {
                             activeOpacity={0.85}
                             accessibilityRole="button"
                         >
-                            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                            <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                             {acting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.gradientButtonText}>Send</Text>}
                         </TouchableOpacity>
                     </View>
@@ -385,7 +386,7 @@ const RequestDetails = ({ navigation, route }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F5F7FB',
     },
     scrollContent: {
         paddingHorizontal: 28,
@@ -404,14 +405,14 @@ const styles = StyleSheet.create({
         fontSize: 24,
         fontWeight: '700',
         lineHeight: 28,
-        color: '#021E79',
+        color: '#0A1F7A',
         marginBottom: 28,
     },
     requestNumber: {
         fontSize: 16,
         fontWeight: '700',
         lineHeight: 27,
-        color: '#292727',
+        color: '#0B1B4D',
         flexShrink: 1,
         marginRight: 10,
     },
@@ -440,14 +441,14 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginTop: 20,
         marginBottom: 5,
     },
     detailBody: {
         fontSize: 13,
         lineHeight: 21,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     detailRow: {
         flexDirection: 'row',
@@ -459,42 +460,46 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 13,
         lineHeight: 21,
-        color: '#5B5959',
+        color: '#5B6475',
         marginRight: 12,
     },
     detailValue: {
         flex: 1.5,
         fontSize: 13,
         lineHeight: 21,
-        color: '#292727',
+        color: '#0B1B4D',
         textAlign: 'right',
     },
     confidenceText: {
         fontSize: 12,
         lineHeight: 19,
-        color: '#5B5959',
+        color: '#5B6475',
         marginTop: 4,
     },
     possibleCausesLabel: {
         fontSize: 13,
         lineHeight: 21,
-        color: '#292727',
+        color: '#0B1B4D',
         marginTop: 10,
     },
     senderLine: {
         fontSize: 15,
         lineHeight: 25,
-        color: '#5B5959',
+        color: '#5B6475',
         marginBottom: 14,
     },
     reasonText: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginBottom: 16,
     },
     lineItemsCard: {
         marginBottom: 18,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#E6EAF2',
+        backgroundColor: '#FFFFFF',
     },
     lineItemRow: {
         flexDirection: 'row',
@@ -505,25 +510,25 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#191818',
+        color: '#0B1B4D',
     },
     lineItemAmount: {
         fontSize: 12,
         lineHeight: 19,
-        color: '#5B5959',
+        color: '#5B6475',
         textAlign: 'right',
     },
     totalLabel: {
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#191818',
+        color: '#0B1B4D',
     },
     totalAmount: {
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         textAlign: 'right',
     },
     divider: {
@@ -535,7 +540,7 @@ const styles = StyleSheet.create({
     noteText: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginBottom: 18,
     },
     actionRow: {
@@ -548,8 +553,8 @@ const styles = StyleSheet.create({
         minWidth: 96,
         marginLeft: 6,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -582,7 +587,7 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 340,
         backgroundColor: '#FFFFFF',
-        borderRadius: 10,
+        borderRadius: 24,
         paddingHorizontal: 23,
         paddingTop: 18,
         paddingBottom: 28,
@@ -592,7 +597,7 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 340,
         backgroundColor: '#FFFFFF',
-        borderRadius: 10,
+        borderRadius: 24,
         paddingHorizontal: 23,
         paddingTop: 18,
         paddingBottom: 28,
@@ -610,13 +615,13 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
-        color: '#414141',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginBottom: 7,
     },
     modalSubtitle: {
         fontSize: 13,
-        color: '#5B5959',
+        color: '#5B6475',
         textAlign: 'center',
         lineHeight: 22,
         marginBottom: 23,
@@ -626,8 +631,8 @@ const styles = StyleSheet.create({
         minHeight: 47,
         width: 150,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
@@ -643,28 +648,29 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
-        color: '#414141',
+        color: '#0B1B4D',
     },
     rejectSubtitle: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginBottom: 12,
     },
     rejectInput: {
         minHeight: 90,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         backgroundColor: '#FFFFFF',
         padding: 12,
         fontSize: 13,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 23,
     },
     sendButton: {
         width: '80%',
         alignSelf: 'center',
+        borderRadius: 22,
     },
 });
 

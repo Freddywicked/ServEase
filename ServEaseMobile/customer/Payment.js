@@ -5,6 +5,7 @@ import { captureRef } from 'react-native-view-shot';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { payForServiceRequest, getPaymentStatus, getPaymentDue } from '../api/servicerequest_api';
 import { useAuth } from '../context/auth_context';
+import { ChevronLeftIcon, CloseIcon } from '../assets/icons';
 
 const POLL_INTERVAL_MS = 4000;
 const POLL_TIMEOUT_MS = 3 * 60 * 1000;
@@ -343,7 +344,7 @@ const Payment = ({ navigation, route }) => {
             {!receiptOnly && (
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-                    <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+                    <ChevronLeftIcon width={24} height={24} color="#0A1F7A" />
                 </TouchableOpacity>
 
                 <Text style={styles.amountText}>{formattedAmount}</Text>
@@ -404,7 +405,7 @@ const Payment = ({ navigation, route }) => {
                         <View style={styles.modalHeaderRow}>
                             <Text style={styles.modalTitle}>{receiptOnly ? 'Payment Receipt' : isCashFinal ? 'Payment Completed' : 'Payment Processed'}</Text>
                             <TouchableOpacity onPress={handleCloseProcessedModal} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                                <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                                <CloseIcon width={20} height={20} color="#5B6475" />
                             </TouchableOpacity>
                         </View>
 
@@ -448,7 +449,7 @@ const Payment = ({ navigation, route }) => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F5F7FB',
     },
     scrollContent: {
         paddingHorizontal: 24,
@@ -460,6 +461,14 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
         paddingHorizontal: 4,
         marginBottom: 20,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: '#E3E8F2',
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     backIcon: {
         width: 20,
@@ -469,7 +478,7 @@ const styles = StyleSheet.create({
     amountText: {
         fontSize: 26,
         fontWeight: '800',
-        color: '#111111',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginBottom: 28,
     },
@@ -495,13 +504,13 @@ const styles = StyleSheet.create({
         marginRight: 14,
     },
     radioOuterSelected: {
-        borderColor: '#0255AF',
+        borderColor: '#0057B8',
     },
     radioInner: {
         width: 9,
         height: 9,
         borderRadius: 4.5,
-        backgroundColor: '#0255AF',
+        backgroundColor: '#0057B8',
     },
     methodIcon: {
         width: 30,
@@ -510,7 +519,7 @@ const styles = StyleSheet.create({
     },
     methodLabel: {
         fontSize: 14,
-        color: '#333333',
+        color: '#0B1B4D',
     },
     unavailableNotice: {
         color: '#B91C1C',
@@ -520,8 +529,8 @@ const styles = StyleSheet.create({
     continueButton: {
         alignSelf: 'flex-end',
         borderWidth: 1,
-        borderColor: '#DDDDDD',
-        borderRadius: 20,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         paddingVertical: 10,
         paddingHorizontal: 28,
         backgroundColor: '#FFFFFF',
@@ -530,7 +539,7 @@ const styles = StyleSheet.create({
     continueButtonText: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     modalOverlay: {
         flex: 1,
@@ -540,7 +549,7 @@ const styles = StyleSheet.create({
     },
     modalCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 16,
+        borderRadius: 24,
         padding: 18,
         maxHeight: '90%',
     },
@@ -553,7 +562,7 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
         flex: 1,
     },
     modalCloseIcon: {
@@ -563,7 +572,7 @@ const styles = StyleSheet.create({
     },
     modalSubtitle: {
         fontSize: 12,
-        color: '#666666',
+        color: '#5B6475',
         marginBottom: 14,
     },
     // White padding around the card so the saved image has a clean margin.
@@ -582,10 +591,10 @@ const styles = StyleSheet.create({
         marginTop: 16,
     },
     downloadButton: {
-        borderRadius: 20,
+        borderRadius: 22,
         paddingVertical: 10,
         paddingHorizontal: 18,
-        backgroundColor: '#0255AF', // Figma uses a blue→teal gradient; swap for a LinearGradient if the project has one
+        backgroundColor: '#0057B8', // Figma uses a blue→teal gradient; swap for a LinearGradient if the project has one
         marginRight: 10,
     },
     downloadButtonText: {
@@ -596,7 +605,7 @@ const styles = StyleSheet.create({
     primaryCtaButton: {
         borderWidth: 1,
         borderColor: '#CFCFCF',
-        borderRadius: 20,
+        borderRadius: 22,
         paddingVertical: 10,
         paddingHorizontal: 20,
         alignItems: 'center',
@@ -605,7 +614,7 @@ const styles = StyleSheet.create({
     primaryCtaText: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
 
     // ---- Receipt card ----
@@ -638,7 +647,7 @@ const styles = StyleSheet.create({
     },
     receiptMeta: {
         fontSize: 10.5,
-        color: '#111111',
+        color: '#0B1B4D',
         lineHeight: 17,
     },
     receiptMetaLabel: {
@@ -646,7 +655,7 @@ const styles = StyleSheet.create({
     },
     receiptDivider: {
         height: 1,
-        backgroundColor: '#1A1A1A',
+        backgroundColor: '#0B1B4D',
         marginVertical: 8,
     },
     partiesRow: {
@@ -660,7 +669,7 @@ const styles = StyleSheet.create({
     partyName: {
         fontSize: 10.5,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     partyCaption: {
         fontSize: 8.5,
@@ -676,16 +685,16 @@ const styles = StyleSheet.create({
     tableHead: {
         fontSize: 10.5,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     tableCell: {
         fontSize: 10.5,
-        color: '#111111',
+        color: '#0B1B4D',
     },
     totalText: {
         fontSize: 10.5,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     receiptFooter: {
         marginTop: 10,

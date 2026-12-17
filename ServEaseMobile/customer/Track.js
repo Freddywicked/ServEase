@@ -16,6 +16,7 @@ import { formatDateTime } from '../utils/formatters';
 import LinearGradient from 'react-native-linear-gradient';
 // Shared "new" indicator state (also drives the Track icon on CustomerNavBar).
 import { useTrackBadges, TAB_SOURCES, ACTION_CARD_TYPES } from '../utils/trackBadges';
+import { CloseIcon, CheckIcon } from '../assets/icons';
 
 const FONTS = { quicksand: 'Quicksand', roboto: 'Roboto' };
 
@@ -163,7 +164,7 @@ const GradientButton = ({ label, onPress, disabled, loading, style }) => (
         activeOpacity={0.85}
         accessibilityRole="button"
     >
-        <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
         {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.gradientButtonText}>{label}</Text>}
     </TouchableOpacity>
 );
@@ -463,7 +464,7 @@ const Track = ({ navigation, route }) => {
                                     isDone ? styles.timelineDotDone : isCompleted && styles.timelineDotCompletedPending,
                                 ]}
                             >
-                                {isDone && <Image source={require('../assets/icon_check.png')} style={styles.timelineCheckIcon} />}
+                                {isDone && <CheckIcon width={12} height={12} color="#FFFFFF" />}
                             </View>
                             <View style={styles.timelineTextWrap}>
                                 <Text style={styles.timelineLabel}>{step.label}</Text>
@@ -676,7 +677,7 @@ const Track = ({ navigation, route }) => {
 
     const renderViewButton = (request) => (
         <TouchableOpacity style={styles.viewButton} onPress={() => handleViewRepairDetails(request)} activeOpacity={0.85} accessibilityRole="button">
-            <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
             <Text style={styles.viewButtonText}>View</Text>
         </TouchableOpacity>
     );
@@ -759,7 +760,7 @@ const Track = ({ navigation, route }) => {
                         accessibilityRole="button"
                         accessibilityLabel={`View details for request ${request.requestNumber}`}
                     >
-                        <LinearGradient colors={['#0255AF', '#04A5A5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                        <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                         <Text style={styles.viewButtonText}>View</Text>
                     </TouchableOpacity>
                 </View>
@@ -801,7 +802,7 @@ const Track = ({ navigation, route }) => {
 
     const renderBody = () => {
         if (isLoading) {
-            return <ActivityIndicator color="#0255AF" style={styles.loadingIndicator} />;
+            return <ActivityIndicator color="#0057B8" style={styles.loadingIndicator} />;
         }
         if (errorMessage) {
             return (
@@ -884,7 +885,7 @@ const Track = ({ navigation, route }) => {
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, styles.modalCardApproved]}>
                         <TouchableOpacity style={styles.modalCloseButton} onPress={handleCloseApprovedPayment}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                            <CloseIcon width={20} height={20} color="#5B6475" />
                         </TouchableOpacity>
                         <Text style={styles.modalTitleApproved}>Confirm Additional Payment</Text>
                         <GradientButton
@@ -909,7 +910,7 @@ const Track = ({ navigation, route }) => {
                 <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                     <View style={styles.modalCard}>
                         <TouchableOpacity style={styles.modalCloseButton} onPress={handleCloseRejectModal}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                            <CloseIcon width={20} height={20} color="#5B6475" />
                         </TouchableOpacity>
                         {rejectStep === REJECT_STEP.WARNING ? (
                             <View style={styles.warningBody}>
@@ -955,7 +956,7 @@ const Track = ({ navigation, route }) => {
                 <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                     <View style={styles.modalCard}>
                         <TouchableOpacity style={styles.modalCloseButton} onPress={handleCloseNegotiateModal}>
-                            <Image source={require('../assets/icon_close.png')} style={styles.modalCloseIcon} />
+                            <CloseIcon width={20} height={20} color="#5B6475" />
                         </TouchableOpacity>
                         <Text style={styles.formModalTitle}>Request a Price Negotiation</Text>
 
@@ -999,7 +1000,7 @@ const badgeShape = {
     minHeight: 21,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#B1A8A8',
+    borderColor: '#E3E8F2',
     paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1015,7 +1016,7 @@ const badgeTextBase = {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F5F7FB',
     },
     scrollContent: {
         paddingHorizontal: 29,
@@ -1027,7 +1028,7 @@ const styles = StyleSheet.create({
         fontSize: 24,
         fontWeight: '700',
         lineHeight: 28,
-        color: '#021E79',
+        color: '#0A1F7A',
         marginBottom: 21,
     },
     searchBox: {
@@ -1069,7 +1070,7 @@ const styles = StyleSheet.create({
         fontFamily: FONTS.quicksand,
         fontSize: 13,
         fontWeight: '500',
-        color: '#414141',
+        color: '#0B1B4D',
     },
     statusTabRow: {
         flexDirection: 'row',
@@ -1084,21 +1085,21 @@ const styles = StyleSheet.create({
     statusTab: {
         height: 29,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 20,
         backgroundColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
     },
     statusTabSelected: {
-        backgroundColor: '#021E79',
+        backgroundColor: '#0A1F7A',
     },
     statusTabText: {
         fontFamily: FONTS.quicksand,
         fontSize: 10,
         fontWeight: '500',
         lineHeight: 17,
-        color: '#414141',
+        color: '#0B1B4D',
         includeFontPadding: false,
     },
     statusTabTextSelected: {
@@ -1126,8 +1127,8 @@ const styles = StyleSheet.create({
     requestCard: {
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#818080',
-        borderRadius: 10,
+        borderColor: '#E6EAF2',
+        borderRadius: 20,
         paddingHorizontal: 14,
         paddingTop: 9,
         paddingBottom: 14,
@@ -1144,7 +1145,7 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     // On-going / payment cards: keep the pill on the same row as the request number.
     cardTopRowSingleLine: {
@@ -1157,18 +1158,18 @@ const styles = StyleSheet.create({
     sentToLine: {
         fontSize: 13,
         lineHeight: 17,
-        color: '#484040',
+        color: '#0B1B4D',
         marginTop: 2,
         marginBottom: 8,
     },
     providerName: {
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     providerNameLine: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginTop: -4, // Figma: the name tucks under the request number's 22px line box
         marginBottom: 2,
     },
@@ -1176,6 +1177,10 @@ const styles = StyleSheet.create({
     ongoingCard: {
         paddingHorizontal: 10,
         paddingBottom: 16,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#E6EAF2',
+        backgroundColor: '#FFFFFF',
     },
     headerRule: {
         height: 1,
@@ -1185,27 +1190,27 @@ const styles = StyleSheet.create({
     probableCauseLabel: {
         fontSize: 13,
         lineHeight: 17,
-        color: '#484040',
+        color: '#0B1B4D',
         marginBottom: 5,
     },
     probableCauseText: {
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 20,
-        color: '#484040',
+        color: '#0B1B4D',
         marginBottom: 6,
     },
     concernText: {
         fontSize: 14,
         lineHeight: 21,
-        color: '#292727',
+        color: '#0B1B4D',
         marginBottom: 12,
     },
     confidenceText: {
         fontSize: 12,
         fontWeight: '500',
         lineHeight: 16,
-        color: '#484040',
+        color: '#0B1B4D',
     },
     progressCaption: {
         fontSize: 13,
@@ -1271,7 +1276,7 @@ const styles = StyleSheet.create({
     },
     cardDivider: {
         height: 1,
-        backgroundColor: '#E0E0E0',
+        backgroundColor: '#E3E8F2',
         marginTop: 12,
         marginBottom: 12,
     },
@@ -1284,36 +1289,36 @@ const styles = StyleSheet.create({
         fontSize: 8,
         fontWeight: '600',
         lineHeight: 14,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     lineItemAmount: {
         fontSize: 8,
         lineHeight: 14,
-        color: '#5B5959',
+        color: '#5B6475',
     },
     lineItemLabelBold: {
         fontSize: 10,
         fontWeight: '700',
         lineHeight: 17,
-        color: '#191818',
+        color: '#0B1B4D',
     },
     lineItemAmountBold: {
         fontSize: 10,
         fontWeight: '700',
         lineHeight: 17,
-        color: '#5B5959',
+        color: '#5B6475',
     },
     scheduleDateTime: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginVertical: 12,
     },
     reasonLabel: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 2,
     },
     reasonText: {
@@ -1329,16 +1334,16 @@ const styles = StyleSheet.create({
         flex: 1,
         marginHorizontal: 5,
         borderWidth: 1,
-        borderColor: '#DDDDDD',
+        borderColor: '#E3E8F2',
         backgroundColor: '#FFFFFF',
-        borderRadius: 10,
+        borderRadius: 22,
         paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
     actionButtonText: {
         fontSize: 15,
-        color: '#333333',
+        color: '#0B1B4D',
         fontWeight: '700',
     },
     actionButtonAccept: {
@@ -1357,7 +1362,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         backgroundColor: '#FFFED3',
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         paddingHorizontal: 10,
         paddingVertical: 8,
@@ -1376,7 +1381,7 @@ const styles = StyleSheet.create({
     paymentNoticeReason: {
         fontSize: 11,
         lineHeight: 15,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     paymentNoticeAmountWrap: {
         alignItems: 'flex-end',
@@ -1386,12 +1391,12 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
         lineHeight: 17,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     paymentNoticeCaption: {
         fontSize: 10,
         lineHeight: 14,
-        color: '#292727',
+        color: '#0B1B4D',
     },
     paymentActionRow: {
         flexDirection: 'row',
@@ -1405,8 +1410,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 4,
         height: 38,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1432,9 +1437,9 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-end',
         minWidth: 90,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         backgroundColor: '#FFFDFD',
-        borderRadius: 10,
+        borderRadius: 22,
         paddingHorizontal: 21,
         alignItems: 'center',
         justifyContent: 'center',
@@ -1443,7 +1448,7 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#414141',
+        color: '#0B1B4D',
     },
     footerButtonRow: {
         flexDirection: 'row',
@@ -1459,9 +1464,9 @@ const styles = StyleSheet.create({
         minWidth: 90,
         marginLeft: FOOTER_BUTTON_GAP,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         backgroundColor: '#FFFDFD',
-        borderRadius: 10,
+        borderRadius: 22,
         paddingHorizontal: 14,
         alignItems: 'center',
         justifyContent: 'center',
@@ -1475,8 +1480,8 @@ const styles = StyleSheet.create({
         minWidth: 90,
         marginLeft: FOOTER_BUTTON_GAP,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1491,14 +1496,14 @@ const styles = StyleSheet.create({
     negotiationNote: {
         fontSize: 12,
         lineHeight: 20,
-        color: '#5B5959',
+        color: '#5B6475',
         marginTop: 9,
     },
     footerButtonText: {
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#414141',
+        color: '#0B1B4D',
     },
     sectionTabRow: {
         flexDirection: 'row',
@@ -1518,7 +1523,7 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '500',
         lineHeight: 22,
-        color: '#292727',
+        color: '#0B1B4D',
         includeFontPadding: false,
     },
     sectionTabTextSelected: {
@@ -1555,7 +1560,7 @@ const styles = StyleSheet.create({
         width: TIMELINE_DOT_SIZE,
         height: TIMELINE_DOT_SIZE,
         borderRadius: TIMELINE_DOT_SIZE / 2,
-        backgroundColor: '#6B6B6B', // grey until the provider updates the status
+        backgroundColor: '#5B6475', // grey until the provider updates the status
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 9,
@@ -1564,7 +1569,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#577FBB',
     },
     timelineDotCompletedPending: {
-        backgroundColor: '#414141', // "Completed" dot is darker grey until fully paid
+        backgroundColor: '#0B1B4D', // "Completed" dot is darker grey until fully paid
     },
     timelineCheckIcon: {
         width: 10,
@@ -1579,12 +1584,12 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         lineHeight: 22,
-        color: '#191818',
+        color: '#0B1B4D',
     },
     timelineSubtext: {
         fontSize: 12,
         lineHeight: 19,
-        color: '#5B5959',
+        color: '#5B6475',
         marginTop: -5, // Figma: the date sits right under the label
     },
     // Figma: 1px rgba(0,0,0,0.4) rule, 12px above and below.
@@ -1596,7 +1601,7 @@ const styles = StyleSheet.create({
     },
     emptyState: {
         borderWidth: 1,
-        borderColor: '#E0E0E0',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         padding: 28,
         alignItems: 'center',
@@ -1627,7 +1632,7 @@ const styles = StyleSheet.create({
     },
     modalCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 16,
+        borderRadius: 24,
         padding: 23,
     },
     modalCloseButton: {
@@ -1642,13 +1647,13 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginBottom: 9,
     },
     modalSubtitle: {
         fontSize: 14,
-        color: '#666666',
+        color: '#5B6475',
         textAlign: 'center',
         lineHeight: 20,
         marginBottom: 18,
@@ -1656,7 +1661,7 @@ const styles = StyleSheet.create({
     modalSectionLabel: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 9,
     },
     // "Additional Payment Approved" modal (Figma: 13px bold title, two 150x40 gradient buttons 23px apart).
@@ -1664,13 +1669,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 23,
         paddingBottom: 32,
-        borderRadius: 10,
+        borderRadius: 24,
     },
     modalTitleApproved: {
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
-        color: '#414141',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginBottom: 23,
     },
@@ -1679,8 +1684,8 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         width: 150,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1694,37 +1699,37 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         lineHeight: 25,
-        color: '#414141',
+        color: '#0B1B4D',
         marginBottom: 7,
     },
     formModalLabel: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         marginBottom: 7,
     },
     formModalAmountInput: {
         minHeight: 35,
         width: 100,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         backgroundColor: '#FFFDFD',
         paddingHorizontal: 12,
         paddingVertical: 0,
         fontSize: 13,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 16,
     },
     formModalTextArea: {
         minHeight: 80,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         backgroundColor: '#FFFDFD',
         padding: 12,
         fontSize: 13,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 21,
     },
     gradientButtonSpaced: {
@@ -1740,14 +1745,14 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '700',
         lineHeight: 28,
-        color: '#414141',
+        color: '#0B1B4D',
         textAlign: 'center',
         marginBottom: 7,
     },
     warningMessage: {
         fontSize: 13,
         lineHeight: 22,
-        color: '#5B5959',
+        color: '#5B6475',
         textAlign: 'center',
         marginBottom: 32,
     },
@@ -1766,8 +1771,8 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         minWidth: 160,
         borderWidth: 1,
-        borderColor: '#DDDDDD',
-        borderRadius: 20,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         paddingVertical: 12,
         paddingHorizontal: 28,
         alignItems: 'center',
@@ -1777,51 +1782,51 @@ const styles = StyleSheet.create({
     modalPillButtonText: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#111111',
+        color: '#0B1B4D',
     },
     reasonInput: {
         borderWidth: 1,
-        borderColor: '#DDDDDD',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         minHeight: 100,
         padding: 14,
         fontSize: 15,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 16,
     },
     negotiateTitle: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#414141',
+        color: '#0B1B4D',
         marginBottom: 16,
     },
     negotiateLabel: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#414141',
+        color: '#0B1B4D',
         marginBottom: 7,
     },
     negotiateMessageInput: {
         minHeight: 110,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         backgroundColor: '#FFFDFD',
         padding: 12,
         fontSize: 14,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 16,
     },
     negotiateAmountInput: {
         minHeight: 42,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
+        borderColor: '#E3E8F2',
         borderRadius: 10,
         backgroundColor: '#FFFDFD',
         paddingHorizontal: 12,
         paddingVertical: 0,
         fontSize: 14,
-        color: '#333333',
+        color: '#0B1B4D',
         marginBottom: 21,
     },
     negotiateConfirmButton: {
@@ -1829,8 +1834,8 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         minWidth: 90,
         borderWidth: 1,
-        borderColor: '#B1A8A8',
-        borderRadius: 10,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         backgroundColor: '#FFFDFD',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1839,8 +1844,8 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-end',
         minWidth: 90,
         borderWidth: 1,
-        borderColor: '#DDDDDD',
-        borderRadius: 16,
+        borderColor: '#E3E8F2',
+        borderRadius: 22,
         paddingVertical: 9,
         paddingHorizontal: 25,
         alignItems: 'center',

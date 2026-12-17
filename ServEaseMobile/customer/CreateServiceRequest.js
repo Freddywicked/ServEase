@@ -53,7 +53,7 @@ const getCategoryIcon = (category) => {
 const CURRENT_STEP = 1;
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const MAX_PHOTOS = 4;
 const MAX_VIDEOS = 1;
@@ -812,22 +812,22 @@ const CreateServiceRequest = ({ navigation }) => {
                             <View style={styles.calendarHeaderRow}>
                                 <TouchableOpacity
                                     onPress={handlePrevAppointmentMonth}
-                                    style={styles.closeButton}
+                                    style={styles.monthArrow}
                                     accessibilityRole="button"
                                     accessibilityLabel="Previous month"
                                 >
-                                    <ChevronLeftIcon width={20} height={20} color={COLORS.navy} />
+                                    <ChevronLeftIcon width={22} height={22} color={COLORS.navy} />
                                 </TouchableOpacity>
                                 <Text style={styles.calendarMonthYear}>
                                     {MONTH_NAMES[viewedAppointmentMonth]} {viewedAppointmentYear}
                                 </Text>
                                 <TouchableOpacity
                                     onPress={handleNextAppointmentMonth}
-                                    style={styles.closeButton}
+                                    style={styles.monthArrow}
                                     accessibilityRole="button"
                                     accessibilityLabel="Next month"
                                 >
-                                    <ChevronRightIcon width={20} height={20} color={COLORS.navy} />
+                                    <ChevronRightIcon width={22} height={22} color={COLORS.navy} />
                                 </TouchableOpacity>
                             </View>
 
@@ -841,30 +841,44 @@ const CreateServiceRequest = ({ navigation }) => {
                                 {appointmentCalendarDays.map((day, index) => {
                                     const isSelected = day !== null && day === draftAppointmentDay;
                                     const isDisabled = day === null || isPastDay(day);
+                                    const isToday = day !== null
+                                        && toIsoDate(viewedAppointmentYear, viewedAppointmentMonth, day) === todayIso;
                                     return (
                                         <TouchableOpacity
                                             key={`${index}-${day}`}
                                             disabled={isDisabled}
-                                            style={[styles.dayCell, isSelected && styles.dayCellSelected]}
+                                            style={styles.dayCell}
                                             onPress={() => handleSelectAppointmentDay(day)}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                                         >
-                                            {day !== null && (
-                                                <Text
-                                                    style={[
-                                                        styles.dayCellText,
-                                                        isSelected && styles.dayCellTextSelected,
-                                                        isDisabled && styles.dayCellTextDisabled,
-                                                    ]}
+                                            {isSelected ? (
+                                                <LinearGradient
+                                                    colors={GRADIENT}
+                                                    start={{ x: 0, y: 0 }}
+                                                    end={{ x: 1, y: 0 }}
+                                                    style={styles.dayCircle}
                                                 >
-                                                    {day}
-                                                </Text>
-                                            )}
+                                                    <Text style={[styles.dayCellText, styles.dayCellTextSelected]}>{day}</Text>
+                                                </LinearGradient>
+                                            ) : day !== null ? (
+                                                <View style={[styles.dayCircle, isToday && styles.dayCircleToday]}>
+                                                    <Text style={[styles.dayCellText, isDisabled && styles.dayCellTextDisabled]}>{day}</Text>
+                                                </View>
+                                            ) : null}
                                         </TouchableOpacity>
                                     );
                                 })}
                             </View>
 
-                            <Text style={styles.modalSectionLabel}>Select time</Text>
+                            <View style={styles.timeHeader}>
+                                <Text style={styles.selectTimeTitle}>
+                                    {draftAppointmentDay === null
+                                        ? 'Select a date'
+                                        : new Date(viewedAppointmentYear, viewedAppointmentMonth, draftAppointmentDay)
+                                            .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                                </Text>
+                            </View>
                             <View style={styles.timeSlotRow}>
                                 {APPOINTMENT_TIME_SLOTS.map((slot) => {
                                     const isSelected = slot.value === draftAppointmentTime;
@@ -874,21 +888,11 @@ const CreateServiceRequest = ({ navigation }) => {
                                             key={slot.value}
                                             disabled={isDisabled}
                                             onPress={() => setDraftAppointmentTime(slot.value)}
+                                            style={[styles.timeChip, isSelected && styles.timeChipSelected, isDisabled && styles.timeChipDisabled]}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                                         >
-                                            {isSelected ? (
-                                                <LinearGradient
-                                                    colors={GRADIENT}
-                                                    start={{ x: 0, y: 0 }}
-                                                    end={{ x: 1, y: 0 }}
-                                                    style={styles.timeSlotPill}
-                                                >
-                                                    <Text style={styles.timeSlotTextSelected}>{slot.label}</Text>
-                                                </LinearGradient>
-                                            ) : (
-                                                <View style={[styles.timeSlotPill, styles.timeSlotPillInactive, isDisabled && styles.timeSlotPillDisabled]}>
-                                                    <Text style={[styles.timeSlotText, isDisabled && styles.timeSlotTextDisabled]}>{slot.label}</Text>
-                                                </View>
-                                            )}
+                                            <Text style={[styles.timeChipText, isSelected && styles.timeChipTextSelected]}>{slot.label}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -1426,7 +1430,7 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     weekdayLabel: {
-        flex: 1,
+        width: '14.28%',
         textAlign: 'center',
         fontSize: 12,
         color: COLORS.muted,
@@ -1437,17 +1441,24 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
     },
     dayCell: {
-        width: `${100 / 7}%`,
-        aspectRatio: 1,
+        width: '14.28%',
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 999,
     },
-    dayCellSelected: {
-        backgroundColor: COLORS.blue,
+    dayCircle: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    dayCircleToday: {
+        borderWidth: 2,
+        borderColor: COLORS.blue,
     },
     dayCellText: {
-        fontSize: 15,
+        fontSize: 14,
         color: COLORS.text,
     },
     dayCellTextSelected: {
@@ -1460,39 +1471,28 @@ const styles = StyleSheet.create({
     timeSlotRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: 16,
+        justifyContent: 'space-between',
+        marginTop: 8,
+        marginBottom: 8,
     },
-    timeSlotPill: {
+    monthArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    timeHeader: { marginTop: 14 },
+    selectTimeTitle: { fontSize: 15, fontWeight: '700', color: COLORS.text },
+    timeChip: {
+        width: '23.5%',
         height: 44,
-        borderRadius: 22,
-        paddingHorizontal: 18,
-        marginRight: 8,
-        marginBottom: 10,
+        marginBottom: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E3E8F2',
+        backgroundColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
     },
-    timeSlotPillInactive: {
-        borderWidth: 1.5,
-        borderColor: COLORS.inputBorder,
-        backgroundColor: COLORS.card,
-    },
-    timeSlotPillDisabled: {
-        backgroundColor: '#F4F5F8',
-        borderColor: '#ECEFF5',
-    },
-    timeSlotText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: COLORS.text,
-    },
-    timeSlotTextDisabled: {
-        color: COLORS.disabledText,
-    },
-    timeSlotTextSelected: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#FFFFFF',
-    },
+    timeChipSelected: { borderWidth: 2, borderColor: COLORS.navy, backgroundColor: COLORS.blueTint },
+    timeChipDisabled: { opacity: 0.4 },
+    timeChipText: { fontSize: 12, fontWeight: '600', color: COLORS.text },
+    timeChipTextSelected: { color: COLORS.navy },
     confirmButtonWrap: {
         alignSelf: 'stretch',
     },
