@@ -262,10 +262,10 @@ const RequestDetails = ({ navigation, route }) => {
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
-                <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <TouchableOpacity style={styles.backButton} onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <ChevronLeftIcon width={24} height={24} color="#0A1F7A" />
                 </TouchableOpacity>
-                <Text style={styles.header}>My Requests</Text>
+                <Text style={styles.header}>{detail?.hasOpenQuotation && !detail?.isClosed ? 'Quotation' : 'My Requests'}</Text>
 
                 {loading ? (
                     <ActivityIndicator color="#0057B8" style={styles.loadingIndicator} />
@@ -283,47 +283,54 @@ const RequestDetails = ({ navigation, route }) => {
                 ) : (
                     <>
                         <Text style={styles.requestNumber}>Request #{detail.requestNumber}</Text>
-                        <Text style={styles.senderLine}>{detail.providerName} sent a quotation</Text>
-                        <RequestSummaryContent detail={detail} />
-                        {!!detail.reason && <Text style={styles.reasonText}>{detail.reason}</Text>}
+                        <View style={styles.providerRow}>
+                            <View style={styles.avatar}>
+                                <Text style={styles.avatarText}>{String(detail.providerName || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</Text>
+                            </View>
+                            <View>
+                                <Text style={styles.providerName}>{detail.providerName}</Text>
+                                <Text style={styles.senderLine}>sent you a quotation</Text>
+                            </View>
+                        </View>
 
                         <View style={styles.lineItemsCard}>
                             {detail.lineItems.map((item) => (
                                 <View key={item.label} style={styles.lineItemRow}>
                                     <Text style={styles.lineItemLabel}>{item.label}</Text>
-                                    <Text style={styles.lineItemAmount}>{formatAmount(item.amount)}</Text>
+                                    <Text style={styles.lineItemAmount}>₱{formatAmount(item.amount)}</Text>
                                 </View>
                             ))}
                             <View style={styles.divider} />
                             <View style={styles.lineItemRow}>
                                 <Text style={styles.totalLabel}>Total</Text>
-                                <Text style={styles.totalAmount}>{formatAmount(detail.total)}</Text>
+                                <Text style={styles.totalAmount}>₱{formatAmount(detail.total)}</Text>
                             </View>
                         </View>
 
-                        <Text style={styles.noteText}>
-                            Note: If you accepted the quotation, you are required to pay {initialFeeSentence}.
-                        </Text>
-
-                        <View style={styles.actionRow}>
-                            <TouchableOpacity
-                                style={[styles.actionButton, styles.approveButton, acting && styles.actionButtonDisabled]}
-                                onPress={handleApprove}
-                                disabled={acting}
-                            >
-                                <Text style={styles.actionButtonText}>{acting ? 'Please wait…' : 'Approve'}</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.actionButton, styles.declineButton, acting && styles.actionButtonDisabled]}
-                                onPress={handleDecline}
-                                disabled={acting}
-                            >
-                                <Text style={styles.actionButtonText}>Decline</Text>
-                            </TouchableOpacity>
+                        <View style={styles.noteBox}>
+                            <Text style={styles.noteText}>
+                                {detail.initialFeePercent !== null && detail.initialFeePercent !== undefined
+                                    ? `If you approve, you pay a ${formatPercent(detail.initialFeePercent)}% initial fee (₱${formatAmount((Number(detail.total) * Number(detail.initialFeePercent)) / 100)}) of the total repair cost. The rest is paid after the repair.`
+                                    : `If you approve, you are required to pay ${initialFeeSentence}.`}
+                            </Text>
                         </View>
+                        {!!detail.reason && <Text style={styles.reasonText}>{detail.reason}</Text>}
+                        <RequestSummaryContent detail={detail} />
                     </>
                 )}
             </ScrollView>
+
+            {!loading && !loadError && detail && !detail.isClosed && detail.hasOpenQuotation ? (
+                <View style={styles.footer}>
+                    <TouchableOpacity style={[styles.approveButton, acting && styles.actionButtonDisabled]} onPress={handleApprove} disabled={acting}>
+                        <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                        <Text style={styles.actionButtonText}>{acting ? 'Please wait…' : 'Approve quotation'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.declineButton, acting && styles.actionButtonDisabled]} onPress={handleDecline} disabled={acting}>
+                        <Text style={styles.declineText}>Decline</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : null}
 
             {}
             <Modal visible={modalStep === 'approved'} transparent animationType="fade" onRequestClose={() => setModalStep(null)}>
@@ -384,6 +391,14 @@ const RequestDetails = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
+    declineText: { fontSize: 15, fontWeight: '600', color: '#B3261E' },
+    footer: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderColor: '#E6EAF2', paddingHorizontal: 20, paddingVertical: 14 },
+    noteBox: { backgroundColor: '#EAF1FB', borderRadius: 16, padding: 14, marginTop: 14 },
+    providerName: { fontSize: 15, fontWeight: '600', color: '#0B1B4D' },
+    avatarText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+    avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#0057B8', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    providerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 14 },
+    backButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: '#E3E8F2', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
     safeArea: {
         flex: 1,
         backgroundColor: '#F5F7FB',
@@ -400,14 +415,7 @@ const styles = StyleSheet.create({
         resizeMode: 'contain',
         marginBottom: 16,
     },
-    header: {
-        fontFamily: FONTS.roboto,
-        fontSize: 24,
-        fontWeight: '700',
-        lineHeight: 28,
-        color: '#0A1F7A',
-        marginBottom: 28,
-    },
+    header: { fontSize: 28, fontWeight: '700', color: '#0A1F7A', marginBottom: 6 },
     requestNumber: {
         fontSize: 16,
         fontWeight: '700',
@@ -494,55 +502,14 @@ const styles = StyleSheet.create({
         color: '#5B6475',
         marginBottom: 16,
     },
-    lineItemsCard: {
-        marginBottom: 18,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: '#E6EAF2',
-        backgroundColor: '#FFFFFF',
-    },
-    lineItemRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    lineItemLabel: {
-        fontSize: 13,
-        fontWeight: '700',
-        lineHeight: 22,
-        color: '#0B1B4D',
-    },
-    lineItemAmount: {
-        fontSize: 12,
-        lineHeight: 19,
-        color: '#5B6475',
-        textAlign: 'right',
-    },
-    totalLabel: {
-        fontSize: 13,
-        fontWeight: '700',
-        lineHeight: 22,
-        color: '#0B1B4D',
-    },
-    totalAmount: {
-        fontSize: 13,
-        fontWeight: '700',
-        lineHeight: 22,
-        color: '#5B6475',
-        textAlign: 'right',
-    },
-    divider: {
-        height: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        marginTop: 6,
-        marginBottom: 7,
-    },
-    noteText: {
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#5B6475',
-        marginBottom: 18,
-    },
+    lineItemsCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E6EAF2', borderRadius: 20, padding: 16 },
+    lineItemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+    lineItemLabel: { fontSize: 14, color: '#5B6475' },
+    lineItemAmount: { fontSize: 14, color: '#0B1B4D' },
+    totalLabel: { fontSize: 16, fontWeight: '700', color: '#0B1B4D' },
+    totalAmount: { fontSize: 16, fontWeight: '700', color: '#0B1B4D' },
+    divider: { height: 1, backgroundColor: '#E6EAF2', marginVertical: 6 },
+    noteText: { fontSize: 14, lineHeight: 21, color: '#1A3A6B' },
     actionRow: {
         flexDirection: 'row',
         justifyContent: 'flex-end',
@@ -558,21 +525,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    approveButton: {
-        backgroundColor: '#167713',
-    },
-    declineButton: {
-        backgroundColor: '#C62828',
-    },
+    approveButton: { height: 52, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    declineButton: { height: 52, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#F0C4C0', marginTop: 10 },
     actionButtonDisabled: {
         opacity: 0.6,
     },
-    actionButtonText: {
-        fontSize: 13,
-        lineHeight: 22,
-        color: '#FFFFFF',
-        fontWeight: '700',
-    },
+    actionButtonText: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
     loadingIndicator: {
         marginTop: 28,
     },

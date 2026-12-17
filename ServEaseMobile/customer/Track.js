@@ -440,39 +440,29 @@ const Track = ({ navigation, route }) => {
 
     const renderTimeline = (timeline, isPaid = false) => {
         const steps = timeline || [];
+        const isStepDone = (step) => !!step.done && (!isCompletedStep(step) || isPaid);
+        const current = [...steps].reverse().find((step) => !!step.done);
+        let note = null;
+        if (current) {
+            note = isCompletedStep(current) && !isPaid
+                ? 'Payment Pending'
+                : current.subtext || (current.timestamp ? formatDateTime(current.timestamp) : current.description);
+        }
         return (
-            <View style={styles.timelineWrap}>
-                {}
-                {steps.length > 1 && <View style={styles.timelineConnector} />}
-                {steps.map((step, index) => {
-                    const isCompleted = isCompletedStep(step);
-                    const isDone = !!step.done && (!isCompleted || isPaid);
-                    const providerCompleted = isCompleted && !!step.done && !isPaid;
-                    const isLast = index === steps.length - 1;
-                    const subtext = providerCompleted
-                        ? 'Payment Pending'
-                        : isDone && step.subtext
-                          ? step.subtext
-                          : isDone && step.timestamp
-                            ? formatDateTime(step.timestamp)
-                            : step.description;
-                    return (
-                        <View key={step.id ?? `${step.label}-${index}`} style={[styles.timelineRow, !isLast && styles.timelineRowSpaced]}>
-                            <View
-                                style={[
-                                    styles.timelineDot,
-                                    isDone ? styles.timelineDotDone : isCompleted && styles.timelineDotCompletedPending,
-                                ]}
-                            >
-                                {isDone && <CheckIcon width={12} height={12} color="#FFFFFF" />}
+            <View>
+                <View style={styles.stepRow}>
+                    {steps.map((step, index) => (
+                        <View key={step.id ?? `${step.label}-${index}`} style={styles.step}>
+                            {index > 0 && <View style={[styles.stepLine, styles.stepLineLeft]} />}
+                            {index < steps.length - 1 && <View style={[styles.stepLine, styles.stepLineRight]} />}
+                            <View style={[styles.stepDot, isStepDone(step) && styles.stepDotDone]}>
+                                <Text style={[styles.stepNumber, isStepDone(step) && styles.stepNumberDone]}>{index + 1}</Text>
                             </View>
-                            <View style={styles.timelineTextWrap}>
-                                <Text style={styles.timelineLabel}>{step.label}</Text>
-                                {!!subtext && <Text style={styles.timelineSubtext}>{subtext}</Text>}
-                            </View>
+                            <Text style={[styles.stepLabel, step === current && styles.stepLabelCurrent]}>{step.label}</Text>
                         </View>
-                    );
-                })}
+                    ))}
+                </View>
+                {!!note && <Text style={styles.stepNote}>{note}</Text>}
             </View>
         );
     };
@@ -534,18 +524,18 @@ const Track = ({ navigation, route }) => {
             >
                 <View style={styles.cardTopRow}>
                     <Text style={styles.requestNumber}>Request #{request.requestNumber}</Text>
-                    <View style={styles.badgeOrange}>
-                        <Text style={styles.badgeOrangeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Approve Quote?</Text>
+                    <View style={styles.badgeAction}>
+                        <Text style={styles.badgeActionText}>Action needed</Text>
                     </View>
                 </View>
                 <Text style={styles.sentToLine}>{request.providerName} sent a quotation</Text>
 
                 <View style={styles.lineItemRow}>
-                    <Text style={styles.lineItemLabel}>Labor Cost</Text>
+                    <Text style={styles.lineItemLabel}>Labor</Text>
                     <Text style={styles.lineItemAmount}>{formatPeso(request.laborCost)}</Text>
                 </View>
                 <View style={styles.lineItemRow}>
-                    <Text style={styles.lineItemLabel}>Parts Cost</Text>
+                    <Text style={styles.lineItemLabel}>Parts</Text>
                     <Text style={styles.lineItemAmount}>{formatPeso(request.partsCost)}</Text>
                 </View>
                 <View style={styles.lineItemRow}>
@@ -557,6 +547,7 @@ const Track = ({ navigation, route }) => {
                     <Text style={styles.lineItemLabelBold}>Total</Text>
                     <Text style={styles.lineItemAmountBold}>{formatPeso(total)}</Text>
                 </View>
+                <Text style={styles.reviewLink}>Review quotation ›</Text>
             </TouchableOpacity>
         );
     };
@@ -621,6 +612,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handlePayAdditionalNow(asApprovedPayment(request))}
                             >
+                                    <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                                 <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Pay Now</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
@@ -628,7 +620,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handlePayAdditionalLater(asApprovedPayment(request))}
                             >
-                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Pay Later</Text>
+                                <Text style={[styles.paymentActionText, styles.neutralText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Pay Later</Text>
                             </TouchableOpacity>
                         </>
                     ) : (
@@ -638,6 +630,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handleApprovePayment(request)}
                             >
+                                    <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                                 <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Approve</Text>
                             </TouchableOpacity>
                             {request.canNegotiate !== false && !isNegotiationAnswered(request) && (
@@ -646,7 +639,7 @@ const Track = ({ navigation, route }) => {
                                     disabled={isBusy}
                                     onPress={() => handleNegotiatePayment(request)}
                                 >
-                                    <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Negotiate</Text>
+                                    <Text style={[styles.paymentActionText, styles.amberText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Negotiate</Text>
                                 </TouchableOpacity>
                             )}
                             <TouchableOpacity
@@ -654,7 +647,7 @@ const Track = ({ navigation, route }) => {
                                 disabled={isBusy}
                                 onPress={() => handleRejectPayment(request)}
                             >
-                                <Text style={styles.paymentActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Decline</Text>
+                                <Text style={[styles.paymentActionText, styles.dangerText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Decline</Text>
                             </TouchableOpacity>
                         </>
                     )}
@@ -662,7 +655,7 @@ const Track = ({ navigation, route }) => {
 
                 <View style={styles.cardDivider} />
                 <TouchableOpacity onPress={() => handleMessageProvider(request)} style={styles.messageButton}>
-                    <Text style={styles.messageButtonText}>Message</Text>
+                    <Text style={styles.messageButtonText}>Message {String(request.providerName || '').split(' ')[0]}</Text>
                 </TouchableOpacity>
             </View>
         );
@@ -1014,6 +1007,25 @@ const badgeTextBase = {
 };
 
 const styles = StyleSheet.create({
+    stepNote: { fontSize: 12, textAlign: 'center', marginTop: 8, color: '#5B6475' },
+    stepLabelCurrent: { fontWeight: '700', color: '#0A1F7A' },
+    stepLabel: { fontSize: 11, textAlign: 'center', marginTop: 6, color: '#5B6475' },
+    stepNumberDone: { color: '#FFFFFF' },
+    stepNumber: { fontSize: 12, fontWeight: '700', color: '#5B6475' },
+    stepDotDone: { borderColor: '#0A1F7A', backgroundColor: '#0A1F7A' },
+    stepDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: '#C9D1E0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+    stepLineRight: { right: 0 },
+    stepLineLeft: { left: 0 },
+    stepLine: { position: 'absolute', top: 12, width: '50%', height: 2, backgroundColor: '#D9DFEB' },
+    step: { flex: 1, alignItems: 'center' },
+    stepRow: { flexDirection: 'row', marginTop: 18 },
+    neutralText: { color: '#0A1F7A' },
+    dangerText: { color: '#B3261E' },
+    amberText: { color: '#8A5300' },
+    paymentActionLater: { borderWidth: 1.5, borderColor: '#C9D1E0', backgroundColor: '#FFFFFF' },
+    reviewLink: { fontSize: 14, fontWeight: '600', color: '#0057B8', marginTop: 12 },
+    badgeActionText: { fontSize: 12, fontWeight: '600', color: '#8A5300' },
+    badgeAction: { minHeight: 24, borderRadius: 999, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: '#FFF1D6' },
     safeArea: {
         flex: 1,
         backgroundColor: '#F5F7FB',
@@ -1285,29 +1297,10 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
     },
-    lineItemLabel: {
-        fontSize: 8,
-        fontWeight: '600',
-        lineHeight: 14,
-        color: '#0B1B4D',
-    },
-    lineItemAmount: {
-        fontSize: 8,
-        lineHeight: 14,
-        color: '#5B6475',
-    },
-    lineItemLabelBold: {
-        fontSize: 10,
-        fontWeight: '700',
-        lineHeight: 17,
-        color: '#0B1B4D',
-    },
-    lineItemAmountBold: {
-        fontSize: 10,
-        fontWeight: '700',
-        lineHeight: 17,
-        color: '#5B6475',
-    },
+    lineItemLabel: { fontSize: 14, lineHeight: 26, color: '#5B6475' },
+    lineItemAmount: { fontSize: 14, lineHeight: 26, color: '#0B1B4D' },
+    lineItemLabelBold: { fontSize: 16, fontWeight: '700', color: '#0B1B4D' },
+    lineItemAmountBold: { fontSize: 16, fontWeight: '700', color: '#0B1B4D' },
     scheduleDateTime: {
         fontSize: 16,
         fontWeight: '700',
@@ -1372,12 +1365,7 @@ const styles = StyleSheet.create({
         flex: 1,
         marginRight: 10,
     },
-    paymentNoticeTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        lineHeight: 17,
-        color: '#BB8157',
-    },
+    paymentNoticeTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', color: '#8A5300' },
     paymentNoticeReason: {
         fontSize: 11,
         lineHeight: 15,
@@ -1387,12 +1375,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         flexShrink: 0,
     },
-    paymentNoticeAmount: {
-        fontSize: 12,
-        fontWeight: '700',
-        lineHeight: 17,
-        color: '#0B1B4D',
-    },
+    paymentNoticeAmount: { fontSize: 24, fontWeight: '700', color: '#0B1B4D' },
     paymentNoticeCaption: {
         fontSize: 10,
         lineHeight: 14,
@@ -1403,90 +1386,21 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    paymentActionButton: {
-        flex: 1, // equal share of the card width, so 2 or 3 buttons always fit
-        minWidth: 0,
-        marginLeft: 8,
-        paddingHorizontal: 4,
-        height: 38,
-        borderWidth: 1,
-        borderColor: '#E3E8F2',
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    paymentActionApprove: {
-        backgroundColor: '#167713',
-        marginLeft: 0,
-    },
-    paymentActionNegotiate: {
-        backgroundColor: '#DEBF6A',
-    },
-    paymentActionDecline: {
-        backgroundColor: '#C62828',
-    },
-    paymentActionText: {
-        fontSize: 12,
-        fontWeight: '700',
-        lineHeight: 18,
-        textAlign: 'center',
-        color: '#FFFFFF',
-    },
-    messageButton: {
-        minHeight: 36,
-        alignSelf: 'flex-end',
-        minWidth: 90,
-        borderWidth: 1,
-        borderColor: '#E3E8F2',
-        backgroundColor: '#FFFDFD',
-        borderRadius: 22,
-        paddingHorizontal: 21,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    messageButtonText: {
-        fontSize: 13,
-        fontWeight: '700',
-        lineHeight: 22,
-        color: '#0B1B4D',
-    },
-    footerButtonRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap', // safety net: buttons drop to the next line instead of overlapping
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-    },
+    paymentActionButton: { flex: 1, minWidth: 0, height: 46, marginHorizontal: 4, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    paymentActionApprove: { flex: 1.3 },
+    paymentActionNegotiate: { borderWidth: 1.5, borderColor: '#EBC77A', backgroundColor: '#FFF8E6' },
+    paymentActionDecline: { borderWidth: 1.5, borderColor: '#F0C4C0', backgroundColor: '#FFFFFF' },
+    paymentActionText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
+    messageButton: { minHeight: 44, alignSelf: 'center', justifyContent: 'center' },
+    messageButtonText: { fontSize: 14, fontWeight: '600', color: '#0057B8' },
+    footerButtonRow: { flexDirection: 'row', flexWrap: 'wrap' },
     footerSecondRow: {
         marginTop: 14, // Figma: Message sits 12px under the View / Proceed row
     },
-    footerButton: {
-        minHeight: 36,
-        minWidth: 90,
-        marginLeft: FOOTER_BUTTON_GAP,
-        borderWidth: 1,
-        borderColor: '#E3E8F2',
-        backgroundColor: '#FFFDFD',
-        borderRadius: 22,
-        paddingHorizontal: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    footerButtonWide: {
-        minWidth: 120, // Figma: Proceed to Payment is 120 wide; height now grows with the text
-    },
+    footerButton: { flex: 1, height: 46, borderRadius: 14, borderWidth: 1, borderColor: '#C9D1E0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginHorizontal: 5 },
+    footerButtonWide: { flex: 1.4 },
     // Figma gradient button (90 x 30): the LinearGradient fills it, the label sits on top.
-    viewButton: {
-        minHeight: 36,
-        minWidth: 90,
-        marginLeft: FOOTER_BUTTON_GAP,
-        borderWidth: 1,
-        borderColor: '#E3E8F2',
-        borderRadius: 22,
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 14,
-    },
+    viewButton: { flex: 1, height: 46, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginHorizontal: 5 },
     viewButtonText: {
         fontSize: 13,
         fontWeight: '700',

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Image, Text, TouchableOpacity, ScrollView, Modal, StyleSheet, Alert, Linking, Platform, PermissionsAndroid } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
 import { captureRef } from 'react-native-view-shot';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { payForServiceRequest, getPaymentStatus, getPaymentDue } from '../api/servicerequest_api';
@@ -347,28 +348,29 @@ const Payment = ({ navigation, route }) => {
                     <ChevronLeftIcon width={24} height={24} color="#0A1F7A" />
                 </TouchableOpacity>
 
+                <Text style={styles.header}>Payment</Text>
+                <Text style={styles.amountCaption}>Amount to pay</Text>
                 <Text style={styles.amountText}>{formattedAmount}</Text>
+                <Text style={styles.amountCaption}>{stageCopy.type} · Request #{String(requestNumber).replace(/^#/, '')}</Text>
 
-                <Text style={styles.sectionLabel}>Select Payment Method</Text>
+                <Text style={styles.sectionLabel}>Select payment method</Text>
 
                 {PAYMENT_METHODS.map((method) => {
                     const isSelected = selectedMethod === method.id;
                     return (
                         <TouchableOpacity
                             key={method.id}
-                            style={styles.methodRow}
+                            style={[styles.methodRow, isSelected && styles.methodRowSelected]}
                             onPress={() => handleSelectMethod(method.id)}
                             activeOpacity={0.7}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: isSelected }}
                         >
-                            <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
-                                {isSelected ? <View style={styles.radioInner} /> : null}
+                            <View style={styles.methodIconBox}>
+                                {method.icon ? <Image source={method.icon} style={styles.methodIcon} resizeMode="contain" /> : null}
                             </View>
-                            {method.icon ? (
-                                <Image source={method.icon} style={styles.methodIcon} resizeMode="contain" />
-                            ) : (
-                                <View style={styles.methodIcon} />
-                            )}
                             <Text style={styles.methodLabel}>{method.label}</Text>
+                            <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]} />
                         </TouchableOpacity>
                     );
                 })}
@@ -383,20 +385,27 @@ const Payment = ({ navigation, route }) => {
                     </Text>
                 ) : null}
 
+            </ScrollView>
+            )}
+            {!receiptOnly && (
+            <View style={styles.footer}>
                 <TouchableOpacity
-                    style={[styles.continueButton, (isPaying || waitingForCheckout) && { opacity: 0.6 }]}
+                    style={[styles.continueButton, (!selectedMethod || isPaying || waitingForCheckout) && { opacity: 0.6 }]}
                     onPress={handleContinue}
-                    disabled={isPaying || waitingForCheckout}
+                    disabled={!selectedMethod || isPaying || waitingForCheckout}
                 >
+                    <LinearGradient colors={['#0057B8', '#00897B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
                     <Text style={styles.continueButtonText}>
                         {waitingForCheckout
-                            ? 'Waiting for payment… complete it in your browser'
+                            ? 'Complete payment in your browser'
                             : isPaying
                               ? 'Processing…'
-                              : 'Continue'}
+                              : selectedMethod === 'cash'
+                                ? 'Continue'
+                                : `Pay ${formattedAmount}`}
                     </Text>
                 </TouchableOpacity>
-            </ScrollView>
+            </View>
             )}
 
             <Modal visible={showProcessedModal} transparent animationType="fade" onRequestClose={handleCloseProcessedModal}>
@@ -447,6 +456,11 @@ const Payment = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
+    footer: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderColor: '#E6EAF2', paddingHorizontal: 20, paddingVertical: 14 },
+    methodIconBox: { width: 46, height: 30, borderRadius: 8, backgroundColor: '#EEF1F6', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    methodRowSelected: { borderColor: '#0057B8', backgroundColor: '#EAF1FB' },
+    amountCaption: { fontSize: 14, color: '#5B6475', textAlign: 'center' },
+    header: { fontSize: 28, fontWeight: '700', color: '#0A1F7A', marginTop: 12, marginBottom: 18 },
     safeArea: {
         flex: 1,
         backgroundColor: '#F5F7FB',
@@ -475,37 +489,11 @@ const styles = StyleSheet.create({
         height: 20,
         resizeMode: 'contain',
     },
-    amountText: {
-        fontSize: 26,
-        fontWeight: '800',
-        color: '#0B1B4D',
-        textAlign: 'center',
-        marginBottom: 28,
-    },
-    sectionLabel: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#1B2A8C',
-        marginBottom: 16,
-    },
-    methodRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 18,
-    },
-    radioOuter: {
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        borderWidth: 1.5,
-        borderColor: '#BBBBBB',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 14,
-    },
-    radioOuterSelected: {
-        borderColor: '#0057B8',
-    },
+    amountText: { fontSize: 42, fontWeight: '800', color: '#0B1B4D', textAlign: 'center' },
+    sectionLabel: { fontSize: 17, fontWeight: '700', color: '#0A1F7A', marginTop: 24, marginBottom: 10 },
+    methodRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#CBD3E3', borderRadius: 16, padding: 14, marginBottom: 10 },
+    radioOuter: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8A93A6' },
+    radioOuterSelected: { borderWidth: 6, borderColor: '#0057B8' },
     radioInner: {
         width: 9,
         height: 9,
@@ -517,30 +505,14 @@ const styles = StyleSheet.create({
         height: 20,
         marginRight: 10,
     },
-    methodLabel: {
-        fontSize: 14,
-        color: '#0B1B4D',
-    },
+    methodLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: '#0B1B4D' },
     unavailableNotice: {
         color: '#B91C1C',
         fontSize: 13,
         lineHeight: 18,
     },
-    continueButton: {
-        alignSelf: 'flex-end',
-        borderWidth: 1,
-        borderColor: '#E3E8F2',
-        borderRadius: 22,
-        paddingVertical: 10,
-        paddingHorizontal: 28,
-        backgroundColor: '#FFFFFF',
-        marginTop: 20,
-    },
-    continueButtonText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0B1B4D',
-    },
+    continueButton: { height: 52, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    continueButtonText: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.45)',
