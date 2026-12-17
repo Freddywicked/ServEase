@@ -1,17 +1,58 @@
-import React, { useState, useCallback } from 'react';
-import { View, Image, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, RefreshControl, Alert, Modal } from 'react-native';
+import React, { useState, useCallback, useMemo } from 'react';
+import {
+    View, Image, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, RefreshControl, Alert, Modal,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import LinearGradient from 'react-native-linear-gradient';
 import { getConversations, deleteConversation } from '../api/providerWork_api';
-import { COLORS } from '../constants/theme';
 import { openConversation, syncUnreadFromConversations } from '../utils/chatUnread';
 import { POLL_INTERVAL_MS, ROUTES, TEXT } from '../constants/messaging';
+import { SearchIcon, CloseIcon, MessageIcon } from '../assets/icons';
+
+// Local palette (this screen is self-contained on purpose).
+const C = {
+    bg: '#F5F7FB',
+    ink: '#0B1B4D',
+    navy: '#0A1F7A',
+    blue: '#0057B8',
+    teal: '#00897B',
+    muted: '#5B6475',
+    border: '#E3E8F2',
+    divider: '#EEF1F6',
+    tile: '#EAF1FB',
+    error: '#B3261E',
+};
+
+const TONES = {
+    green: { bg: '#E3F6EA', fg: '#176B3A' },
+    blue: { bg: '#E6EFFD', fg: '#1A4FA3' },
+    amber: { bg: '#FFF1D6', fg: '#8A5300' },
+    red: { bg: '#FDECEA', fg: '#B3261E' },
+    grey: { bg: '#E6EBF4', fg: '#4A5368' },
+};
+
+const getStatusTone = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (/(declin|reject|cancel)/.test(s)) return TONES.red;
+    if (/closed/.test(s)) return TONES.grey;
+    if (/(pending|await|quotation|negotiat|review)/.test(s)) return TONES.amber;
+    if (/(complete|paid|done|finish|active|approved|progress)/.test(s)) return TONES.green;
+    return TONES.blue;
+};
+
+const getInitials = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+};
 
 const MessageCustomer = ({ navigation }) => {
     const [conversations, setConversations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
+    const [query, setQuery] = useState('');
 
     const loadConversations = useCallback(async () => {
         try {
@@ -59,6 +100,18 @@ const MessageCustomer = ({ navigation }) => {
         }
     };
 
+    const searchTerm = query.trim().toLowerCase();
+    const visibleConversations = useMemo(() => {
+        if (!searchTerm) return conversations;
+        return conversations.filter((c) =>
+            [c.name, c.requestNumber, c.requestStatus, c.jobTitle, c.lastMessage]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase()
+                .includes(searchTerm),
+        );
+    }, [conversations, searchTerm]);
+
     const modal = (
         <Modal
             visible={!!deleteTarget}
@@ -76,6 +129,7 @@ const MessageCustomer = ({ navigation }) => {
                             onPress={() => setDeleteTarget(null)}
                             disabled={deleting}
                             activeOpacity={0.8}
+                            accessibilityRole="button"
                         >
                             <Text style={styles.deleteNoText}>No</Text>
                         </TouchableOpacity>
@@ -84,6 +138,7 @@ const MessageCustomer = ({ navigation }) => {
                             onPress={handleConfirmDelete}
                             disabled={deleting}
                             activeOpacity={0.8}
+                            accessibilityRole="button"
                         >
                             {deleting ? (
                                 <ActivityIndicator color="#FFFFFF" size="small" />
@@ -112,58 +167,108 @@ const MessageCustomer = ({ navigation }) => {
         });
     };
 
-    const renderMessageItem = ({ item }) => (
-        <TouchableOpacity
-            style={styles.card}
-            onPress={() => handleOpenConversation(item)}
-            onLongPress={() => setDeleteTarget(item)}
-            delayLongPress={400}
-        >
-            {item.avatarUrl ? (
-                <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
-            ) : (
-                <View style={styles.avatar} />
-            )}
-            <View style={styles.cardContent}>
-                <Text style={styles.senderName}>{item.name}</Text>
-                {!!item.requestNumber && (
-                    <Text style={styles.requestTag} numberOfLines={1}>
-                        Request #{item.requestNumber}
-                        {item.requestStatus ? ` · ${item.requestStatus}` : ''}
-                    </Text>
+    const renderMessageItem = ({ item }) => {
+        const tone = getStatusTone(item.requestStatus);
+        return (
+            <TouchableOpacity
+                style={styles.row}
+                onPress={() => handleOpenConversation(item)}
+                onLongPress={() => setDeleteTarget(item)}
+                delayLongPress={400}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}${item.hasUnread ? ', unread' : ''}`}
+                accessibilityHint="Long press to delete"
+            >
+                {item.avatarUrl ? (
+                    <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+                ) : (
+                    <LinearGradient
+                        colors={[C.blue, C.teal]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[styles.avatar, styles.avatarFallback]}
+                    >
+                        <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
+                    </LinearGradient>
                 )}
-                <Text style={styles.lastMessage} numberOfLines={1}>
-                    {item.lastMessage || TEXT.aboutRequest(item.id)}
-                </Text>
-            </View>
-            {item.hasUnread && <View style={styles.unreadDot} />}
-        </TouchableOpacity>
-    );
+                <View style={styles.cardContent}>
+                    <Text style={[styles.senderName, item.hasUnread && styles.senderNameUnread]} numberOfLines={1}>
+                        {item.name}
+                    </Text>
+                    {!!item.requestNumber && (
+                        <View style={styles.requestRow}>
+                            <Text style={styles.requestTag} numberOfLines={1}>Request #{item.requestNumber}</Text>
+                            {!!item.requestStatus && (
+                                <View style={[styles.statusChip, { backgroundColor: tone.bg }]}>
+                                    <Text style={[styles.statusChipText, { color: tone.fg }]}>{item.requestStatus}</Text>
+                                </View>
+                            )}
+                        </View>
+                    )}
+                    <Text style={[styles.lastMessage, item.hasUnread && styles.lastMessageUnread]} numberOfLines={1}>
+                        {item.lastMessage || TEXT.aboutRequest(item.id)}
+                    </Text>
+                </View>
+                {item.hasUnread && <View style={styles.unreadDot} />}
+            </TouchableOpacity>
+        );
+    };
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <FlatList
-                data={conversations}
+                data={visibleConversations}
                 keyExtractor={(item) => item.id}
                 renderItem={renderMessageItem}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
                 ListHeaderComponent={
                     <View>
-                        <Text style={styles.header}>{TEXT.messagesTitle}</Text>
+                        <Text style={styles.header} accessibilityRole="header">{TEXT.messagesTitle}</Text>
+                        <View style={styles.searchBar}>
+                            <SearchIcon width={20} height={20} color={C.muted} />
+                            <TextInput
+                                style={styles.searchInput}
+                                value={query}
+                                onChangeText={setQuery}
+                                placeholder="Search conversations"
+                                placeholderTextColor="#727272"
+                                returnKeyType="search"
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                accessibilityLabel="Search conversations"
+                            />
+                            {query.length > 0 && (
+                                <TouchableOpacity
+                                    onPress={() => setQuery('')}
+                                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Clear search"
+                                >
+                                    <CloseIcon width={18} height={18} color={C.muted} />
+                                </TouchableOpacity>
+                            )}
+                        </View>
                         {loadFailed && (
                             <TouchableOpacity onPress={loadConversations}>
                                 <Text style={styles.errorText}>{TEXT.loadConversationsFailed}</Text>
                             </TouchableOpacity>
                         )}
-                        {loading && <ActivityIndicator color={COLORS.accent} style={styles.loader} />}
+                        {loading && <ActivityIndicator color={C.blue} style={styles.loader} />}
                     </View>
                 }
                 ListEmptyComponent={
                     !loading ? (
                         <View style={styles.emptyState}>
-                            <Text style={styles.emptyStateText}>{TEXT.noMessagesYet}</Text>
+                            <View style={styles.emptyIcon}>
+                                <MessageIcon width={28} height={28} color={C.blue} />
+                            </View>
+                            <Text style={styles.emptyStateText}>
+                                {searchTerm ? 'No matching conversations.' : TEXT.noMessagesYet}
+                            </Text>
                         </View>
                     ) : null
                 }
@@ -174,126 +279,183 @@ const MessageCustomer = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-    // Delete-message popup (Figma: "Message - Customer - Delete message modal")
+    // Delete-message popup
     deleteOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(211, 211, 211, 0.5)',
+        backgroundColor: 'rgba(11, 27, 77, 0.5)',
         justifyContent: 'center',
         alignItems: 'center',
-        paddingHorizontal: 32,
+        paddingHorizontal: 24,
     },
     deleteCard: {
         width: '100%',
-        maxWidth: 337,
+        maxWidth: 340,
         backgroundColor: '#FFFFFF',
-        borderRadius: 10,
-        paddingTop: 43,
-        paddingBottom: 48,
+        borderRadius: 24,
+        paddingTop: 28,
+        paddingBottom: 24,
+        paddingHorizontal: 24,
         alignItems: 'center',
     },
     deletePrompt: {
-        width: 205,
-        fontSize: 20,
-        lineHeight: 23,
-        color: '#414141',
+        fontSize: 18,
+        lineHeight: 26,
+        fontWeight: '600',
+        color: C.ink,
+        textAlign: 'center',
     },
     deleteButtonRow: {
         flexDirection: 'row',
-        marginTop: 46,
+        marginTop: 24,
+        alignSelf: 'stretch',
     },
     deleteButton: {
-        width: 85,
-        height: 35,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#B1A8A8',
+        flex: 1,
+        height: 48,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        marginHorizontal: 20,
+        marginHorizontal: 6,
     },
     deleteNoButton: {
-        backgroundColor: '#FFFDFD',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1.5,
+        borderColor: '#CBD3E3',
     },
     deleteYesButton: {
-        backgroundColor: COLORS.primary,
+        backgroundColor: C.error,
     },
     deleteNoText: {
         fontSize: 15,
-        fontWeight: '700',
-        color: '#414141',
+        fontWeight: '600',
+        color: C.ink,
     },
     deleteYesText: {
         fontSize: 15,
-        fontWeight: '700',
+        fontWeight: '600',
         color: '#FFFFFF',
     },
     safeArea: {
         flex: 1,
-        backgroundColor: COLORS.white,
+        backgroundColor: C.bg,
     },
     listContent: {
-        paddingHorizontal: 24,
-        paddingTop: 16,
+        paddingHorizontal: 20,
+        paddingTop: 28,
         paddingBottom: 24,
         flexGrow: 1,
     },
     header: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: COLORS.primary,
-        marginBottom: 20,
+        fontSize: 28,
+        lineHeight: 34,
+        fontWeight: '700',
+        color: C.navy,
+        marginBottom: 14,
+        letterSpacing: -0.28,
     },
-    loader: {
-        marginBottom: 12,
-    },
-    card: {
+    searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
+        height: 48,
+        paddingHorizontal: 16,
         borderWidth: 1,
-        borderColor: COLORS.border,
-        borderRadius: 10,
-        backgroundColor: COLORS.white,
-        padding: 16,
-        marginBottom: 14,
+        borderColor: C.border,
+        borderRadius: 24,
+        backgroundColor: '#FFFFFF',
+        marginBottom: 8,
+    },
+    searchInput: {
+        flex: 1,
+        marginLeft: 10,
+        paddingVertical: 0,
+        fontSize: 14,
+        color: C.ink,
+    },
+    loader: {
+        marginVertical: 12,
+    },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: C.divider,
     },
     avatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: COLORS.avatarPlaceholder,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: '#D9D9D9',
         marginRight: 14,
+    },
+    avatarFallback: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarText: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
     cardContent: {
         flex: 1,
+        minWidth: 0,
     },
     senderName: {
-        fontSize: 14,
+        fontSize: 15,
+        lineHeight: 20,
+        fontWeight: '600',
+        color: C.ink,
+    },
+    senderNameUnread: {
         fontWeight: '700',
-        color: COLORS.ink600,
+    },
+    requestRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 2,
     },
     requestTag: {
+        flexShrink: 1,
+        fontSize: 13,
+        lineHeight: 18,
+        fontWeight: '600',
+        color: C.navy,
+    },
+    statusChip: {
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        marginLeft: 8,
+    },
+    statusChipText: {
         fontSize: 11,
-        fontWeight: '700',
-        color: COLORS.primary,
-        marginTop: 2,
+        lineHeight: 14,
+        fontWeight: '600',
     },
     lastMessage: {
-        fontSize: 13,
-        color: COLORS.grey600,
+        fontSize: 14,
+        lineHeight: 20,
+        color: C.muted,
         marginTop: 2,
     },
+    lastMessageUnread: {
+        color: C.ink,
+        fontWeight: '600',
+    },
     unreadDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: COLORS.accent,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: C.blue,
         marginLeft: 10,
     },
     errorText: {
-        fontSize: 12,
-        color: COLORS.error,
+        fontSize: 13,
+        color: C.error,
         textAlign: 'center',
-        marginBottom: 12,
+        marginTop: 8,
+        marginBottom: 4,
     },
     emptyState: {
         flex: 1,
@@ -301,9 +463,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingTop: 80,
     },
+    emptyIcon: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: C.tile,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
     emptyStateText: {
-        fontSize: 13,
-        color: COLORS.grey400,
+        fontSize: 14,
+        lineHeight: 20,
+        color: C.muted,
         textAlign: 'center',
     },
 });

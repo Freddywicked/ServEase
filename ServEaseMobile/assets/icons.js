@@ -16,6 +16,7 @@ export { default as InfoIcon } from './info.svg';
 export { default as LaptopIcon } from './laptop-minimal.svg';
 export { default as LocateIcon } from './locate-fixed.svg';
 export { default as MapPinIcon } from './map-pin.svg';
+export { default as MessageIcon } from './message-circle.svg';
 export { default as PinIcon } from './map-pin.svg';
 export { default as PlusIcon } from './plus.svg';
 export { default as SearchIcon } from './search.svg';
