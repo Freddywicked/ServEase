@@ -12,7 +12,7 @@ import { fetchMyProviderProfile } from '../api/providerProfile';
 import { setActiveMode } from '../api/client';
 import { Avatar, COLORS, card } from '../components/profile_ui';
 import {
-  ArrowLeftRightIcon, ChevronRightIcon, LogOutIcon, SparkleIcon, TriangleAlertIcon, UserRoundIcon,
+  ArrowLeftRightIcon, ChevronRightIcon, LogOutIcon, SparkleIcon, TriangleAlertIcon, UserPenIcon,
 } from '../assets/icons';
 
 const mapProfile = (p = {}) => ({
@@ -107,7 +107,7 @@ export default function ServiceProviderProfile({ navigation }) {
   };
 
   const menu = [
-    { label: 'Edit Profile', Icon: UserRoundIcon, onPress: () => navigation.navigate('ServiceProviderEditProfile') },
+    { label: 'Edit Profile', Icon: UserPenIcon, onPress: () => navigation.navigate('ServiceProviderEditProfile') },
     { label: 'Switch as Customer', Icon: ArrowLeftRightIcon, onPress: switchToCustomer },
     { label: 'Report a Problem', Icon: TriangleAlertIcon, onPress: () => navigation.navigate('ReportProblemServiceProvider'), color: COLORS.warn, tint: COLORS.warnSoft },
     { label: 'Log out', Icon: LogOutIcon, onPress: logout, color: COLORS.danger, tint: COLORS.dangerSoft, textColor: COLORS.danger },

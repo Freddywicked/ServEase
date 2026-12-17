@@ -1,6 +1,7 @@
 // Place this file in the same folder as the lucide .svg files (e.g. src/assets/icons/).
 // Screens import from '../assets/icons'. If your folder differs, only this file needs to change.
 export { default as CalendarIcon } from './calendar.svg';
+export { default as BriefcaseBusinessIcon } from './briefcase-business.svg';
 export { default as CheckCircleIcon } from './circle-check.svg';
 export { default as CheckIcon } from './check.svg';
 export { default as ChevronLeftIcon } from './chevron-left.svg';
@@ -27,3 +28,4 @@ export { default as FlagIcon } from './flag.svg';
 export { default as LogOutIcon } from './log-out.svg';
 export { default as TriangleAlertIcon } from './triangle-exclamation-point.svg';
 export { default as UserRoundIcon } from './user-round.svg';
+export { default as UserPenIcon } from './user-pen.svg';

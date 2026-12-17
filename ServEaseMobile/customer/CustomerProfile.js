@@ -5,8 +5,8 @@ import { useAuth, VERIFIED_STATUS } from '../context/auth_context';
 import { setActiveMode } from '../api/client';
 import { Avatar, RoleChip, COLORS, card, roleLabelOf } from '../components/profile_ui';
 import {
-    ArrowLeftRightIcon, ChevronRightIcon, ClockIcon, LogOutIcon,
-    TriangleAlertIcon, UserRoundIcon, WrenchIcon,
+    ArrowLeftRightIcon, BriefcaseBusinessIcon, ChevronRightIcon, ClockIcon, LogOutIcon,
+    TriangleAlertIcon, UserPenIcon,
 } from '../assets/icons';
 
 export const SWITCH_TO_PROVIDER_LABEL = 'Switch as Service Provider';
@@ -71,11 +71,11 @@ const CustomerProfile = ({ navigation }) => {
     } else if (isApplicationPending) {
         providerRow = { Icon: ClockIcon, label: 'Application Under Review' };
     } else {
-        providerRow = { Icon: WrenchIcon, label: 'Apply as Service Provider', onPress: handleApplyAsServiceProvider };
+        providerRow = { Icon: BriefcaseBusinessIcon, label: 'Apply as Service Provider', onPress: handleApplyAsServiceProvider };
     }
 
     const menu = [
-        { Icon: UserRoundIcon, label: 'Edit Profile', onPress: handleEditProfile },
+        { Icon: UserPenIcon, label: 'Edit Profile', onPress: handleEditProfile },
         providerRow,
         { Icon: TriangleAlertIcon, label: 'Report a problem', onPress: handleReportProblem, color: COLORS.warn, tint: COLORS.warnSoft },
         { Icon: LogOutIcon, label: 'Log out', onPress: handleLogout, color: COLORS.danger, tint: COLORS.dangerSoft, textColor: COLORS.danger },

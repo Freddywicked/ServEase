@@ -1,4 +1,5 @@
 export { default as BellIcon } from './bell.svg';
+export { default as BriefcaseBusinessIcon } from './briefcase-business.svg';
 export { default as CalendarIcon } from './calendar.svg';
 export { default as CameraIcon } from './camera.svg';
 export { default as CheckCircleIcon } from './circle-check.svg';
@@ -26,5 +27,6 @@ export { default as SparkleIcon } from './sparkles.svg';
 export { default as SparklesIcon } from './sparkles.svg';
 export { default as StarIcon } from './star.svg';
 export { default as UploadIcon } from './arrow-up-from-line.svg';
+export { default as UserPenIcon } from './user-pen.svg';
 export { default as WalletIcon } from './wallet.svg';
 export { default as WrenchIcon } from './wrench.svg';
