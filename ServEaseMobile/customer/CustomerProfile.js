@@ -1,8 +1,13 @@
 import React from 'react';
-import { Alert, View, Image, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
+import { Alert, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, VERIFIED_STATUS } from '../context/auth_context';
 import { setActiveMode } from '../api/client';
+import { Avatar, RoleChip, COLORS, card, roleLabelOf } from '../components/profile_ui';
+import {
+    ArrowLeftRightIcon, ChevronRightIcon, ClockIcon, LogOutIcon,
+    TriangleAlertIcon, UserRoundIcon, WrenchIcon,
+} from '../assets/icons';
 
 export const SWITCH_TO_PROVIDER_LABEL = 'Switch as Service Provider';
 
@@ -12,7 +17,7 @@ const CustomerProfile = ({ navigation }) => {
     const name = user?.name || '';
     const email = user?.email || '';
     const address = user?.address || '';
-    const contactText = [user?.email, user?.phone_number].filter(Boolean).join(' | ');
+    const phone = user?.phone_number || '';
     const hasProviderAccount = provider?.verification_status === VERIFIED_STATUS;
     const isApplicationPending = provider?.verification_status === 'pending';
 
@@ -58,196 +63,85 @@ const CustomerProfile = ({ navigation }) => {
         ]);
     };
 
+    const details = [['Email', email], ['Phone', phone], ['Address', address]];
+
+    let providerRow;
+    if (hasProviderAccount) {
+        providerRow = { Icon: ArrowLeftRightIcon, label: SWITCH_TO_PROVIDER_LABEL, onPress: handleSwitchAccount };
+    } else if (isApplicationPending) {
+        providerRow = { Icon: ClockIcon, label: 'Application Under Review' };
+    } else {
+        providerRow = { Icon: WrenchIcon, label: 'Apply as Service Provider', onPress: handleApplyAsServiceProvider };
+    }
+
+    const menu = [
+        { Icon: UserRoundIcon, label: 'Edit Profile', onPress: handleEditProfile },
+        providerRow,
+        { Icon: TriangleAlertIcon, label: 'Report a problem', onPress: handleReportProblem, color: COLORS.warn, tint: COLORS.warnSoft },
+        { Icon: LogOutIcon, label: 'Log out', onPress: handleLogout, color: COLORS.danger, tint: COLORS.dangerSoft, textColor: COLORS.danger },
+    ];
+
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 <Text style={styles.headerTitle}>Profile</Text>
 
                 <View style={styles.profileHeader}>
-                    <Image
-                        source={user?.photoUrl ? { uri: user.photoUrl } : require('../assets/icon_profile_photo.png')}
-                        style={styles.avatar}
-                    />
+                    <Avatar uri={user?.photoUrl} name={name} size={84} />
                     <Text style={styles.name}>{name}</Text>
-                    {contactText ? <Text style={styles.contactText}>{contactText}</Text> : null}
+                    <RoleChip label={roleLabelOf(user?.role)} />
                 </View>
 
                 <View style={styles.detailsCard}>
                     <Text style={styles.detailsTitle}>Account Details</Text>
-                    <View style={styles.detailsRow}>
-                        <View style={styles.detailsColLeft}>
-                            <Text style={styles.detailsLabel}>Email Address</Text>
-                            <Text style={styles.detailsValue} numberOfLines={1}>{email || '—'}</Text>
+                    {details.map(([label, value], i) => (
+                        <View key={label} style={[styles.detailsRow, i < details.length - 1 && styles.divider]}>
+                            <Text style={styles.detailsLabel}>{label}</Text>
+                            <Text style={styles.detailsValue}>{value || '—'}</Text>
                         </View>
-                        <View style={styles.detailsColRight}>
-                            <Text style={styles.detailsLabel}>Address Details</Text>
-                            <Text style={styles.detailsValue} numberOfLines={1}>{address || '—'}</Text>
-                        </View>
-                    </View>
+                    ))}
                 </View>
 
-                <View style={styles.menuList}>
-                    <TouchableOpacity style={styles.menuItem} onPress={handleEditProfile}>
-                        <Image source={require('../assets/icon_edit_profile.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Edit Profile</Text>
-                    </TouchableOpacity>
-
-                    {hasProviderAccount ? (
+                <View style={styles.menuCard}>
+                    {menu.map(({ Icon, label, onPress, color = COLORS.blue, tint = COLORS.blueSoft, textColor }, i) => (
                         <TouchableOpacity
-                            style={styles.menuItem}
-                            onPress={handleSwitchAccount}
-                            accessibilityLabel={SWITCH_TO_PROVIDER_LABEL}
+                            key={label}
+                            style={[styles.menuItem, i < menu.length - 1 && styles.divider, !onPress && styles.menuItemPending]}
+                            onPress={onPress}
+                            disabled={!onPress}
+                            accessibilityRole="button"
+                            accessibilityLabel={label}
                         >
-                            <Image source={require('../assets/icon_switch_account.png')} style={styles.menuIcon} />
-                            <Text
-                                style={[styles.menuLabel, styles.switchMenuLabel]}
-                                numberOfLines={1}
-                                adjustsFontSizeToFit
-                                minimumFontScale={0.75}
-                            >
-                                {SWITCH_TO_PROVIDER_LABEL}
-                            </Text>
+                            <View style={[styles.menuIconBox, { backgroundColor: tint }]}>
+                                <Icon width={22} height={22} color={color} />
+                            </View>
+                            <Text style={[styles.menuLabel, textColor && { color: textColor }]}>{label}</Text>
+                            {onPress ? <ChevronRightIcon width={18} height={18} color={COLORS.chevron} /> : null}
                         </TouchableOpacity>
-                    ) : isApplicationPending ? (
-                        <View style={[styles.menuItem, styles.menuItemPending]}>
-                            <Image source={require('../assets/icon_form.png')} style={styles.menuIcon} />
-                            <Text style={styles.menuLabel}>Application Under Review</Text>
-                        </View>
-                    ) : (
-                        <TouchableOpacity style={styles.menuItem} onPress={handleApplyAsServiceProvider}>
-                            <Image source={require('../assets/icon_form.png')} style={styles.menuIcon} />
-                            <Text style={styles.menuLabel}>Apply as Service Provider</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    <TouchableOpacity style={styles.menuItem} onPress={handleReportProblem}>
-                        <Image source={require('../assets/icon_report.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Report a problem</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
-                        <Image source={require('../assets/icon_exit.png')} style={styles.menuIcon} />
-                        <Text style={styles.menuLabel}>Log out</Text>
-                    </TouchableOpacity>
+                    ))}
                 </View>
             </ScrollView>
         </SafeAreaView>
     );
 };
 
-const SF = Platform.OS === 'ios' ? undefined : 'SF Pro';
-
 const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    scrollContent: {
-        paddingHorizontal: 24,
-        paddingTop: 46,
-        paddingBottom: 120, // clears the static bottom navbar
-    },
-    headerTitle: {
-        fontFamily: 'Roboto',
-        fontSize: 24,
-        lineHeight: 28,
-        fontWeight: '700',
-        color: '#021E79',
-    },
-    profileHeader: {
-        alignItems: 'center',
-        marginTop: 8,
-        marginBottom: 16,
-    },
-    avatar: {
-        width: 101,
-        height: 101,
-        borderRadius: 50.5,
-        backgroundColor: '#D9D9D9',
-        marginBottom: 15,
-    },
-    name: {
-        fontFamily: SF,
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '700',
-        color: '#484040',
-        marginBottom: 2,
-    },
-    contactText: {
-        fontFamily: SF,
-        fontSize: 12,
-        lineHeight: 14,
-        color: '#484040',
-    },
-    detailsCard: {
-        minHeight: 81,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.46)',
-        borderRadius: 10,
-        backgroundColor: '#FDFFFF',
-        paddingHorizontal: 16,
-        paddingTop: 11,
-        paddingBottom: 10,
-    },
-    detailsTitle: {
-        fontFamily: 'Quicksand',
-        fontSize: 11,
-        lineHeight: 14,
-        fontWeight: '700',
-        color: '#292727',
-        marginBottom: 8,
-    },
-    detailsRow: {
-        flexDirection: 'row',
-    },
-    detailsColLeft: {
-        width: 142, // address column starts at x=184 in the Figma frame
-    },
-    detailsColRight: {
-        flex: 1,
-    },
-    detailsLabel: {
-        fontFamily: SF,
-        fontSize: 10,
-        lineHeight: 17,
-        color: '#484040',
-    },
-    detailsValue: {
-        fontFamily: SF,
-        fontSize: 10,
-        lineHeight: 17,
-        fontWeight: '700',
-        color: '#000000',
-    },
-    menuList: {
-        marginTop: 28,
-        paddingLeft: 7,
-    },
-    menuItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 6,
-    },
-    menuItemPending: {
-        opacity: 0.5,
-    },
-    menuIcon: {
-        width: 26,
-        height: 26,
-        resizeMode: 'contain',
-        marginRight: 17,
-    },
-    menuLabel: {
-        flexShrink: 1,
-        fontFamily: SF,
-        fontSize: 13,
-        lineHeight: 16,
-        color: '#484040',
-    },
-    switchMenuLabel: {
-        flex: 1,
-    },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 120 }, // clears the bottom navbar
+    headerTitle: { fontSize: 28, fontWeight: '700', color: COLORS.title, marginBottom: 10 },
+    profileHeader: { alignItems: 'center' },
+    name: { fontSize: 20, fontWeight: '700', color: COLORS.ink, marginTop: 10, marginBottom: 4 },
+    detailsCard: { ...card, marginTop: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+    detailsTitle: { fontSize: 16, fontWeight: '700', color: COLORS.ink },
+    detailsRow: { paddingVertical: 8 },
+    divider: { borderBottomWidth: 1, borderBottomColor: '#EEF1F6' },
+    detailsLabel: { fontSize: 12, color: COLORS.muted },
+    detailsValue: { fontSize: 15, fontWeight: '600', color: COLORS.ink, marginTop: 1 },
+    menuCard: { ...card, marginTop: 14, paddingHorizontal: 16 },
+    menuItem: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 14 },
+    menuItemPending: { opacity: 0.5 },
+    menuIconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    menuLabel: { flex: 1, fontSize: 15, fontWeight: '500', color: COLORS.ink },
 });
 
 export default CustomerProfile;

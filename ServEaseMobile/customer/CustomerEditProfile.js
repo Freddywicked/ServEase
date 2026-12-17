@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    View, Image, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
+    View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
     ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Modal, Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +8,9 @@ import LinearGradient from 'react-native-linear-gradient';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { useAuth } from '../context/auth_context';
 import { fetchMyProfile, updateMyProfile, uploadMyPhoto } from '../api/customerProfile';
+import { Avatar, RoleChip, COLORS, GRADIENT, roleLabelOf } from '../components/profile_ui';
+import { CameraIcon, ChevronLeftIcon } from '../assets/icons';
 
-const GRADIENT = ['#0255AF', '#04A5A5']; // same as LoginScreen
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CustomerEditProfile = ({ navigation }) => {
@@ -112,15 +113,7 @@ const CustomerEditProfile = ({ navigation }) => {
         }
     };
 
-    const avatarSource = newPhoto
-        ? { uri: newPhoto.uri }
-        : saved.photoUrl
-            ? { uri: saved.photoUrl }
-            : require('../assets/icon_profile_photo.png');
-
-    const roleLabel = user?.role
-        ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
-        : 'Customer';
+    const roleLabel = roleLabelOf(user?.role);
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -132,21 +125,33 @@ const CustomerEditProfile = ({ navigation }) => {
                     contentContainerStyle={styles.scrollContent}
                     keyboardShouldPersistTaps="handled"
                 >
-                    <Text style={styles.headerTitle}>Profile</Text>
+                    <TouchableOpacity
+                        style={styles.backButton}
+                        onPress={() => navigation.goBack()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Go back"
+                    >
+                        <ChevronLeftIcon width={22} height={22} color={COLORS.title} />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>Edit Profile</Text>
 
                     <View style={styles.identityRow}>
                         <TouchableOpacity
                             activeOpacity={0.8}
                             onPress={() => setPhotoModalVisible(true)}
+                            disabled={loading || saving}
                             accessibilityRole="button"
                             accessibilityLabel="Change profile photo"
                         >
-                            <Image source={avatarSource} style={styles.avatar} />
-                            <Image source={require('../assets/icon_edit_profile.png')} style={styles.avatarEditIcon} />
+                            <Avatar uri={newPhoto?.uri || saved.photoUrl} name={saved.name} size={96} />
+                            <View style={styles.cameraBadge}>
+                                <CameraIcon width={18} height={18} color="#FFFFFF" />
+                            </View>
                         </TouchableOpacity>
                         <View style={styles.identityText}>
                             <Text style={styles.name}>{saved.name}</Text>
-                            <Text style={styles.role}>{roleLabel}</Text>
+                            <Text style={styles.photoHint}>Tap the camera to change your photo</Text>
+                            <RoleChip label={roleLabel} />
                         </View>
                     </View>
 
@@ -160,7 +165,7 @@ const CustomerEditProfile = ({ navigation }) => {
                                 value={email}
                                 onChangeText={setEmail}
                                 placeholder="Email address"
-                                placeholderTextColor="#B0B0B0"
+                                placeholderTextColor="#6B7385"
                                 keyboardType="email-address"
                                 autoCapitalize="none"
                                 autoCorrect={false}
@@ -177,12 +182,13 @@ const CustomerEditProfile = ({ navigation }) => {
                                 value={address}
                                 onChangeText={setAddress}
                                 placeholder="Address"
-                                placeholderTextColor="#B0B0B0"
+                                placeholderTextColor="#6B7385"
                                 editable={!loading && !saving}
                             />
                         </View>
                     </View>
 
+                    <View style={styles.spacer} />
                     {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
                     <TouchableOpacity
@@ -200,7 +206,7 @@ const CustomerEditProfile = ({ navigation }) => {
                             {saving ? (
                                 <ActivityIndicator color="#FFFFFF" />
                             ) : (
-                                <Text style={styles.doneText}>Save</Text>
+                                <Text style={styles.doneText}>Save changes</Text>
                             )}
                         </LinearGradient>
                     </TouchableOpacity>
@@ -234,95 +240,38 @@ const CustomerEditProfile = ({ navigation }) => {
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    scrollContent: {
-        paddingHorizontal: 28,   // LoginScreen container padding
-        paddingTop: 24,
-        paddingBottom: 120,      // clears the static bottom navbar
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 120 }, // clears the bottom navbar
+    backButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
     },
-    headerTitle: {
-        fontSize: 26,            // LoginScreen title
-        fontWeight: '700',
-        color: '#1B2A8C',
-        marginBottom: 28,
+    headerTitle: { fontSize: 28, fontWeight: '700', color: COLORS.title, marginTop: 14 },
+    identityRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 16, marginBottom: 24 },
+    cameraBadge: {
+        position: 'absolute', right: -2, bottom: -2, width: 36, height: 36, borderRadius: 18,
+        borderWidth: 3, borderColor: COLORS.bg, backgroundColor: COLORS.blue,
+        alignItems: 'center', justifyContent: 'center',
     },
-    identityRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 32,
-    },
-    avatar: {
-        width: 90,
-        height: 90,
-        borderRadius: 45,
-        backgroundColor: '#D9D9D9',
-    },
-    avatarEditIcon: {
-        position: 'absolute',
-        right: 0,
-        bottom: 4,
-        width: 24,
-        height: 24,
-        resizeMode: 'contain',
-    },
-    identityText: {
-        marginLeft: 16,
-        flexShrink: 1,
-    },
-    name: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#333333',
-    },
-    role: {
-        fontSize: 14,
-        color: '#555555',
-        marginTop: 2,
-    },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#333333',
-        marginBottom: 14,
-    },
+    identityText: { flex: 1, alignItems: 'flex-start' },
+    name: { fontSize: 20, fontWeight: '700', color: COLORS.ink },
+    photoHint: { fontSize: 14, color: COLORS.muted, marginTop: 4, marginBottom: 6 },
+    sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.ink, marginBottom: 12 },
     field: { marginBottom: 16 },
     fieldLabel: {
-        fontSize: 11,            // LoginScreen label
-        fontWeight: '600',
-        color: '#555555',
-        letterSpacing: 1,
-        marginBottom: 6,
-        textTransform: 'uppercase',
+        fontSize: 12, fontWeight: '600', color: '#4A5368', letterSpacing: 1,
+        marginBottom: 6, textTransform: 'uppercase',
     },
     inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#F9F9F9',
-        paddingHorizontal: 14,
+        flexDirection: 'row', alignItems: 'center', height: 52, borderWidth: 1.5,
+        borderColor: '#CBD3E3', borderRadius: 14, backgroundColor: COLORS.surface, paddingHorizontal: 14,
     },
-    input: {
-        flex: 1,
-        paddingVertical: 12,
-        fontSize: 14,
-        color: '#333333',
-    },
-    errorText: {
-        color: '#E53935',
-        fontSize: 12,
-        textAlign: 'center',
-        marginBottom: 8,
-    },
-    gradientButton: { borderRadius: 12, overflow: 'hidden', marginTop: 8 },
+    input: { flex: 1, fontSize: 15, color: COLORS.ink },
+    spacer: { flex: 1, minHeight: 8 },
+    errorText: { color: COLORS.danger, fontSize: 13, textAlign: 'center', marginBottom: 8 },
+    gradientButton: { borderRadius: 16, overflow: 'hidden' },
     buttonDisabled: { opacity: 0.7 },
-    doneGradient: {
-        paddingVertical: 15,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 50,
-    },
+    doneGradient: { height: 54, alignItems: 'center', justifyContent: 'center' },
     doneText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
     modalBackdrop: {
         flex: 1,
@@ -340,7 +289,7 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#1B2A8C',
+        color: COLORS.title,
         paddingHorizontal: 24,
         marginBottom: 8,
     },

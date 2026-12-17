@@ -1,17 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, ScrollView, ActivityIndicator,
-  StyleSheet, Platform, StatusBar,
+  StyleSheet,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import RatingSummary from '../components/RatingSummary';
 import { getMyReviewSummary, getMyReviews } from '../api/reviews_api';
-
-const FONTS = {
-  robotoBold: 'Roboto-Bold',
-  robotoMedium: 'Roboto-Medium',
-  robotoRegular: 'Roboto-Regular',
-  sfPro: 'SFPro-Regular',
-};
+import { COLORS, card } from '../components/profile_ui';
+import { ChevronLeftIcon } from '../assets/icons';
 
 const FILTERS = [
   { key: 'all', label: 'All', rating: null },
@@ -83,19 +79,25 @@ export default function ProviderReviews({ navigation }) {
   const renderReview = ({ item }) => (
     <View style={styles.review}>
       <View style={styles.reviewRow}>
-        <View style={styles.avatar} />
-        <Text style={styles.reviewer} numberOfLines={1}>{item.reviewer_name}</Text>
-        <Text style={styles.date}>{formatDate(item.created_at)}</Text>
-      </View>
-      <View style={styles.stars}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Text key={n} style={[styles.reviewStar, { color: n <= item.rating ? '#FFDD03' : '#D9D9D9' }]}>★</Text>
-        ))}
+        <View style={styles.avatar}>
+          <Text style={styles.initial}>{(item.reviewer_name || '').trim().charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.who}>
+          <Text style={styles.reviewer} numberOfLines={1}>{item.reviewer_name}</Text>
+          <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+        </View>
+        <View style={styles.stars} accessible accessibilityLabel={`${item.rating} out of 5 stars`}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Text key={n} style={[styles.star, n <= item.rating && styles.starOn]}>★</Text>
+          ))}
+        </View>
       </View>
       {!!item.service_availed && (
-        <Text style={styles.service}>Service Availed: {item.service_availed}</Text>
+        <View style={styles.service}>
+          <Text style={styles.serviceText}>Service availed: {item.service_availed}</Text>
+        </View>
       )}
-      {!!item.comment && <Text style={styles.comment}>{item.comment}</Text>}
+      <Text style={item.comment ? styles.comment : styles.noComment}>{item.comment || 'No written review'}</Text>
     </View>
   );
 
@@ -103,10 +105,11 @@ export default function ProviderReviews({ navigation }) {
     <View>
       <TouchableOpacity
         onPress={() => navigation.goBack()}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         style={styles.back}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
       >
-        <View style={styles.chevron} />
+        <ChevronLeftIcon width={22} height={22} color={COLORS.title} />
       </TouchableOpacity>
       <Text style={styles.title}>Ratings & Reviews</Text>
 
@@ -129,6 +132,8 @@ export default function ProviderReviews({ navigation }) {
               activeOpacity={0.8}
               onPress={() => setFilter(f.key)}
               style={[styles.chip, active && styles.chipActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
             </TouchableOpacity>
@@ -139,7 +144,7 @@ export default function ProviderReviews({ navigation }) {
   );
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <FlatList
         data={reviews}
         keyExtractor={(item) => String(item.id)}
@@ -147,57 +152,59 @@ export default function ProviderReviews({ navigation }) {
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={styles.state} color="#183468" />
+            <ActivityIndicator style={styles.state} color={COLORS.title} />
           ) : (
             <Text style={styles.stateText}>{error || 'No reviews yet.'}</Text>
           )
         }
-        ListFooterComponent={loadingMore ? <ActivityIndicator style={styles.state} color="#183468" /> : null}
+        ListFooterComponent={loadingMore ? <ActivityIndicator style={styles.state} color={COLORS.title} /> : null}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
-const TOP = Platform.OS === 'ios' ? 62 : (StatusBar.currentHeight || 24) + 14;
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { paddingHorizontal: 19, paddingTop: TOP, paddingBottom: 120 }, // room for the navbar
-  back: { width: 24, height: 24, justifyContent: 'center', marginTop: 14 },
-  chevron: {
-    width: 11, height: 11, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: '#000',
-    transform: [{ rotate: '45deg' }], marginLeft: 4,
+  screen: { flex: 1, backgroundColor: COLORS.bg },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 120 }, // room for the navbar
+  back: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+    borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
   },
-  title: { fontSize: 26, fontWeight: '700', color: '#1B2A8C', marginTop: 16, marginLeft: 4 },
-  summaryCard: {
-    marginTop: 22, backgroundColor: '#FDFFFF', borderWidth: 1, borderColor: 'rgba(179,179,179,0.46)',
-    borderRadius: 10, paddingVertical: 14, paddingHorizontal: 12,
-  },
-  filters: { marginTop: 16, marginBottom: 12, flexGrow: 0 },
-  filtersContent: { paddingRight: 4 },
+  title: { fontSize: 28, fontWeight: '700', color: COLORS.title, marginTop: 12, marginBottom: 14 },
+  summaryCard: { ...card, padding: 16 },
+  filters: { marginVertical: 14, flexGrow: 0 },
+  filtersContent: { gap: 8 },
   chip: {
-    height: 30, paddingHorizontal: 18, borderRadius: 16, borderWidth: 1, borderColor: '#C4BEBE',
-    backgroundColor: '#FFFFFF', justifyContent: 'center', marginRight: 8,
+    height: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: '#E3E8F2',
+    backgroundColor: COLORS.surface, justifyContent: 'center',
   },
-  chipActive: { backgroundColor: '#183468', borderColor: '#183468' },
-  chipText: { fontFamily: FONTS.robotoMedium, fontSize: 12, lineHeight: 14, color: '#032147' },
+  chipActive: { backgroundColor: COLORS.title, borderColor: COLORS.title },
+  chipText: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
   chipTextActive: { color: '#FFFFFF' },
-  review: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#BBBBBB', borderRadius: 14,
-    paddingVertical: 10, paddingHorizontal: 14, marginBottom: 16,
+  review: { ...card, padding: 16, marginBottom: 12 },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 42, height: 42, borderRadius: 21, backgroundColor: '#C9D1E0',
+    alignItems: 'center', justifyContent: 'center',
   },
-  reviewRow: { flexDirection: 'row', alignItems: 'center', height: 30 },
-  avatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#CACACA', marginRight: 8 },
-  reviewer: { flex: 1, fontFamily: FONTS.robotoBold, fontSize: 13, lineHeight: 15, color: '#032147' },
-  date: { fontFamily: FONTS.robotoRegular, fontSize: 11, lineHeight: 13, color: '#586880' },
-  stars: { flexDirection: 'row', marginTop: 5 },
-  reviewStar: { fontSize: 15, marginRight: 3 },
-  service: { fontFamily: FONTS.sfPro, fontSize: 10, lineHeight: 12, color: '#292727', marginTop: 5 },
-  comment: { fontFamily: FONTS.robotoRegular, fontSize: 10, lineHeight: 12, color: '#292727', marginTop: 5 },
+  initial: { fontSize: 14, fontWeight: '700', color: COLORS.title },
+  who: { flex: 1 },
+  reviewer: { fontSize: 15, fontWeight: '600', color: COLORS.ink },
+  date: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  stars: { flexDirection: 'row' },
+  star: { fontSize: 16, color: '#D5DAE5' },
+  starOn: { color: '#E2A82C' },
+  service: {
+    alignSelf: 'flex-start', backgroundColor: '#E6EFFD', borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 4, marginTop: 8,
+  },
+  serviceText: { fontSize: 12, fontWeight: '600', color: '#1A4FA3' },
+  comment: { fontSize: 14, lineHeight: 20, color: COLORS.ink, marginTop: 6 },
+  noComment: { fontSize: 13, fontStyle: 'italic', color: COLORS.muted, marginTop: 6 },
   state: { marginTop: 30 },
-  stateText: { textAlign: 'center', marginTop: 30, fontFamily: FONTS.robotoRegular, fontSize: 12, color: '#586880' },
+  stateText: { textAlign: 'center', marginTop: 30, fontSize: 14, color: COLORS.muted },
 });

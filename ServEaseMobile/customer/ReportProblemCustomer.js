@@ -1,6 +1,21 @@
 import React from 'react';
-import { Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLORS, card } from '../components/profile_ui';
+import { ChevronLeftIcon, ChevronRightIcon, FlagIcon, ShieldIcon, TriangleAlertIcon } from '../assets/icons';
+
+const OPTIONS = [
+    {
+        route: 'ReportSystemErrorCustomer', title: 'Report a system error',
+        text: 'Something in the app is not working as expected.',
+        Icon: TriangleAlertIcon, color: COLORS.warn, tint: COLORS.warnSoft,
+    },
+    {
+        route: 'ReportUserCustomer', title: 'Report a user',
+        text: 'A customer or service provider behaved badly.',
+        Icon: FlagIcon, color: COLORS.danger, tint: COLORS.dangerSoft,
+    },
+];
 
 const ReportProblemCustomer = ({ navigation, route }) => {
     const params = route?.params;
@@ -11,117 +26,59 @@ const ReportProblemCustomer = ({ navigation, route }) => {
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.goBack()}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     accessibilityRole="button"
                     accessibilityLabel="Go back"
                 >
-                    <Image source={require('../assets/icon_back_button.png')} style={styles.backIcon} />
+                    <ChevronLeftIcon width={22} height={22} color={COLORS.title} />
                 </TouchableOpacity>
 
                 <Text style={styles.headerTitle}>Report a Problem</Text>
-                <Text style={styles.question}>What type of report are you going to submit?</Text>
+                <Text style={styles.question}>What would you like to report?</Text>
 
-                <TouchableOpacity
-                    style={[styles.card, styles.systemCard]}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('ReportSystemErrorCustomer', params)}
-                >
-                    <Image source={require('../assets/icon_report_yellow.png')} style={styles.cardIcon} />
-                    <View style={styles.cardLabelWrap}>
-                        <Text style={styles.cardLabel} numberOfLines={1} adjustsFontSizeToFit>Report a System Error</Text>
-                    </View>
-                </TouchableOpacity>
+                {OPTIONS.map(({ route: target, title, text, Icon, color, tint }) => (
+                    <TouchableOpacity
+                        key={target}
+                        style={styles.option}
+                        activeOpacity={0.85}
+                        onPress={() => navigation.navigate(target, params)}
+                        accessibilityRole="button"
+                    >
+                        <View style={[styles.iconBox, { backgroundColor: tint }]}>
+                            <Icon width={26} height={26} color={color} />
+                        </View>
+                        <View style={styles.optionText}>
+                            <Text style={styles.optionTitle}>{title}</Text>
+                            <Text style={styles.optionSub}>{text}</Text>
+                        </View>
+                        <ChevronRightIcon width={20} height={20} color={COLORS.chevron} />
+                    </TouchableOpacity>
+                ))}
 
-                <TouchableOpacity
-                    style={[styles.card, styles.userCard]}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('ReportUserCustomer', params)}
-                >
-                    <Image source={require('../assets/icon_report_yellow.png')} style={styles.cardIcon} />
-                    <View style={styles.cardLabelWrap}>
-                        <Text style={styles.cardLabel} numberOfLines={1} adjustsFontSizeToFit>Report a User</Text>
-                    </View>
-                </TouchableOpacity>
+                <View style={styles.note}>
+                    <ShieldIcon width={18} height={18} color={COLORS.blue} />
+                    <Text style={styles.noteText}>Reports are sent to the ServEase team for review.</Text>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );
 };
 
-const SF = Platform.OS === 'ios' ? undefined : 'SF Pro';
-
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    scrollContent: {
-        paddingLeft: 24,
-        paddingRight: 32, // Figma cards are 346 wide on a 402 frame
-        paddingTop: 0,
-        paddingBottom: 140, // clears the static bottom navbar
-    },
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 140 }, // clears the bottom navbar
     backButton: {
-        marginTop: 4,
-        height: 32,
-        width: 32,
-        justifyContent: 'center',
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
     },
-    backIcon: {
-        width: 12,
-        height: 19,
-        resizeMode: 'contain',
-    },
-    headerTitle: {
-        marginTop: 10,
-        fontFamily: 'Roboto',
-        fontSize: 24,
-        lineHeight: 28,
-        fontWeight: '700',
-        color: '#021E79',
-    },
-    question: {
-        marginTop: 19,
-        fontFamily: 'Roboto',
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '500',
-        color: '#292727',
-    },
-    card: {
-        height: 135,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    systemCard: {
-        marginTop: 83,
-        backgroundColor: '#3B75B3',
-    },
-    userCard: {
-        marginTop: 42,
-        backgroundColor: '#04A5A5',
-    },
-    cardIcon: {
-        position: 'absolute',
-        left: 51,
-        top: '50%',
-        marginTop: -14,
-        width: 28,
-        height: 28,
-        resizeMode: 'contain',
-    },
-    // Starts after the icon (51 + 28 + gap) so long labels never run into it.
-    cardLabelWrap: {
-        alignSelf: 'stretch',
-        paddingLeft: 88,
-        paddingRight: 24,
-        alignItems: 'center',
-    },
-    cardLabel: {
-        fontFamily: SF,
-        fontSize: 16,
-        lineHeight: 19,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        textAlign: 'center',
-    },
+    headerTitle: { fontSize: 28, fontWeight: '700', color: COLORS.title, marginTop: 14 },
+    question: { fontSize: 16, color: COLORS.muted, marginTop: 6, marginBottom: 10 },
+    option: { ...card, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 18, marginTop: 14 },
+    iconBox: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    optionText: { flex: 1 },
+    optionTitle: { fontSize: 16, fontWeight: '600', color: COLORS.ink },
+    optionSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+    note: { flexDirection: 'row', gap: 8, marginTop: 22 },
+    noteText: { flex: 1, fontSize: 13, color: COLORS.muted },
 });
 
 export default ReportProblemCustomer;

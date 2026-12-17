@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    View, Image, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
+    View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
     ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Modal, Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,8 +12,9 @@ import {
     updateMyProviderProfile,
     uploadMyProviderPhoto,
 } from '../api/providerProfile';
+import { Avatar, COLORS, GRADIENT } from '../components/profile_ui';
+import { CameraIcon, ChevronLeftIcon } from '../assets/icons';
 
-const GRADIENT = ['#0255AF', '#04A5A5']; // same as LoginScreen
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TIME_REGEX = /^(0?[1-9]|1[0-2]):[0-5]\d$/;
 
@@ -103,8 +104,6 @@ const formatTypedTime = (text) => {
 };
 
 
-const Chevron = () => <View style={styles.chevron} />;
-
 const Field = ({ label, children }) => (
     <View style={styles.field}>
         <Text style={styles.fieldLabel}>{label}</Text>
@@ -112,37 +111,43 @@ const Field = ({ label, children }) => (
     </View>
 );
 
-const InputBox = (props) => (
-    <View style={styles.inputWrapper}>
-        <TextInput style={styles.input} placeholderTextColor="#B0B0B0" {...props} />
-    </View>
-);
-
-const OptionModal = ({ visible, title, options, selected, multi, onSelect, onClose }) => (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-        <Pressable style={styles.modalBackdrop} onPress={onClose}>
-            <Pressable style={styles.modalCard} onPress={() => {}}>
-                <Text style={styles.modalTitle}>{title}</Text>
-                {options.map((opt) => (
+const TimeField = ({ label, time, onTime, period, onPeriod, disabled }) => (
+    <Field label={label}>
+        <View style={styles.timeRow}>
+            <TextInput
+                style={[styles.inputWrapper, styles.timeInput]}
+                value={time}
+                onChangeText={(t) => onTime(formatTypedTime(t))}
+                placeholder="00:00"
+                placeholderTextColor="#6B7385"
+                keyboardType="number-pad"
+                maxLength={5}
+                editable={!disabled}
+                accessibilityLabel={label}
+            />
+            <View style={styles.segment}>
+                {PERIODS.map((p) => (
                     <TouchableOpacity
-                        key={String(opt.value)}
-                        style={styles.modalOptionRow}
-                        onPress={() => onSelect(opt.value)}
+                        key={p}
+                        style={[styles.segmentItem, period === p && styles.selected]}
+                        onPress={() => onPeriod(p)}
+                        disabled={disabled}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: period === p }}
                     >
-                        <Text style={styles.modalOptionText}>{opt.label}</Text>
-                        {selected.includes(opt.value) ? <Text style={styles.modalCheck}>✓</Text> : null}
+                        <Text style={[styles.choiceText, period === p && styles.selectedText]}>{p}</Text>
                     </TouchableOpacity>
                 ))}
-                {multi ? (
-                    <TouchableOpacity style={styles.modalOptionRow} onPress={onClose}>
-                        <Text style={[styles.modalOptionText, styles.modalDone]}>Done</Text>
-                    </TouchableOpacity>
-                ) : null}
-            </Pressable>
-        </Pressable>
-    </Modal>
+            </View>
+        </View>
+    </Field>
 );
 
+const InputBox = (props) => (
+    <View style={styles.inputWrapper}>
+        <TextInput style={styles.input} placeholderTextColor="#6B7385" {...props} />
+    </View>
+);
 
 const ServiceProviderEditProfile = ({ navigation }) => {
     const { refreshUser } = useAuth();
@@ -164,7 +169,6 @@ const ServiceProviderEditProfile = ({ navigation }) => {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [photoModalVisible, setPhotoModalVisible] = useState(false);
-    const [picker, setPicker] = useState(null); // 'days' | 'startPeriod' | 'endPeriod' | null
 
     useEffect(() => {
         let active = true;
@@ -284,12 +288,6 @@ const ServiceProviderEditProfile = ({ navigation }) => {
         }
     };
 
-    const avatarSource = newPhoto
-        ? { uri: newPhoto.uri }
-        : profile?.photoUrl
-            ? { uri: profile.photoUrl }
-            : require('../assets/icon_profile_photo.png');
-
     const disabled = loading || saving;
     const daysText = summarizeDays(selectedDays);
 
@@ -297,28 +295,32 @@ const ServiceProviderEditProfile = ({ navigation }) => {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-                    <Text style={styles.headerTitle}>Profile</Text>
+                    <TouchableOpacity
+                        style={styles.backButton}
+                        onPress={() => navigation.goBack()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Go back"
+                    >
+                        <ChevronLeftIcon width={22} height={22} color={COLORS.title} />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>Edit Profile</Text>
 
                     <View style={styles.identityRow}>
                         <TouchableOpacity
                             activeOpacity={0.8}
                             onPress={() => setPhotoModalVisible(true)}
+                            disabled={disabled}
                             accessibilityRole="button"
                             accessibilityLabel="Change profile photo"
                         >
-                            <Image source={avatarSource} style={styles.avatar} />
-                            <Image source={require('../assets/icon_edit.png')} style={styles.avatarEditIcon} />
+                            <Avatar uri={newPhoto?.uri || profile?.photoUrl} name={profile?.fullName} size={88} />
+                            <View style={styles.cameraBadge}>
+                                <CameraIcon width={18} height={18} color="#FFFFFF" />
+                            </View>
                         </TouchableOpacity>
                         <View style={styles.identityText}>
-                            <Text style={styles.name} numberOfLines={1}>{profile?.fullName || ''}</Text>
-                            {profile?.specialty ? (
-                                <Text style={styles.specialty} numberOfLines={1}>{profile.specialty}</Text>
-                            ) : null}
-                            {profile?.yearsExperience != null ? (
-                                <Text style={styles.experience}>
-                                    {profile.yearsExperience} {Number(profile.yearsExperience) === 1 ? 'year' : 'years'} experience
-                                </Text>
-                            ) : null}
+                            <Text style={styles.name}>{profile?.fullName || ''}</Text>
+                            <Text style={styles.photoHint}>Tap the camera to change your photo</Text>
                         </View>
                     </View>
 
@@ -349,70 +351,44 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                     {}
                     <Text style={[styles.sectionTitle, styles.sectionGap]}>Other Details</Text>
 
-                    <Field label="Availability">
-                        {}
-                        <TouchableOpacity
-                            style={[styles.box, styles.daysBox]}
-                            onPress={() => setPicker('days')}
-                            disabled={disabled}
-                            activeOpacity={0.7}
-                        >
-                            <Text
-                                style={daysText ? styles.boxText : styles.boxPlaceholder}
-                                numberOfLines={1}
-                            >
-                                {daysText || 'Select Days'}
-                            </Text>
-                            <Chevron />
-                        </TouchableOpacity>
-
-                        {}
-                        <View style={styles.hoursRow}>
-                            <TextInput
-                                style={[styles.box, styles.timeBox, styles.boxText]}
-                                value={startTime}
-                                onChangeText={(t) => setStartTime(formatTypedTime(t))}
-                                placeholder="00:00"
-                                placeholderTextColor="#B0B0B0"
-                                keyboardType="number-pad"
-                                maxLength={5}
-                                editable={!disabled}
-                            />
-                            <TouchableOpacity
-                                style={[styles.box, styles.periodBox]}
-                                onPress={() => setPicker('startPeriod')}
-                                disabled={disabled}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.boxText}>{startPeriod}</Text>
-                                <Chevron />
-                            </TouchableOpacity>
-
-                            <View style={styles.dashWrap}>
-                                <View style={styles.dash} />
-                            </View>
-
-                            <TextInput
-                                style={[styles.box, styles.timeBox, styles.boxText]}
-                                value={endTime}
-                                onChangeText={(t) => setEndTime(formatTypedTime(t))}
-                                placeholder="00:00"
-                                placeholderTextColor="#B0B0B0"
-                                keyboardType="number-pad"
-                                maxLength={5}
-                                editable={!disabled}
-                            />
-                            <TouchableOpacity
-                                style={[styles.box, styles.periodBox]}
-                                onPress={() => setPicker('endPeriod')}
-                                disabled={disabled}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.boxText}>{endPeriod}</Text>
-                                <Chevron />
-                            </TouchableOpacity>
+                    <Field label="Available days">
+                        <View style={styles.daysRow}>
+                            {DAYS.map((day, i) => {
+                                const on = selectedDays.includes(i);
+                                return (
+                                    <TouchableOpacity
+                                        key={day}
+                                        style={[styles.day, on && styles.selected]}
+                                        onPress={() => toggleDay(i)}
+                                        disabled={disabled}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={DAY_NAMES[i]}
+                                        accessibilityState={{ selected: on }}
+                                    >
+                                        <Text style={[styles.choiceText, on && styles.selectedText]}>{day.charAt(0)}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
+                        <Text style={styles.daysText}>{daysText || 'No days selected'}</Text>
                     </Field>
+
+                    <TimeField
+                        label="Opening time"
+                        time={startTime}
+                        onTime={setStartTime}
+                        period={startPeriod}
+                        onPeriod={setStartPeriod}
+                        disabled={disabled}
+                    />
+                    <TimeField
+                        label="Closing time"
+                        time={endTime}
+                        onTime={setEndTime}
+                        period={endPeriod}
+                        onPeriod={setEndPeriod}
+                        disabled={disabled}
+                    />
 
                     <Field label="Company Name">
                         <InputBox
@@ -449,36 +425,12 @@ const ServiceProviderEditProfile = ({ navigation }) => {
                             {saving ? (
                                 <ActivityIndicator color="#FFFFFF" />
                             ) : (
-                                <Text style={styles.doneText}>Save</Text>
+                                <Text style={styles.doneText}>Save changes</Text>
                             )}
                         </LinearGradient>
                     </TouchableOpacity>
                 </ScrollView>
             </KeyboardAvoidingView>
-
-            {}
-            <OptionModal
-                visible={picker === 'days'}
-                title="Available days"
-                options={DAY_NAMES.map((label, value) => ({ label, value }))}
-                selected={selectedDays}
-                multi
-                onSelect={toggleDay}
-                onClose={() => setPicker(null)}
-            />
-            {}
-            <OptionModal
-                visible={picker === 'startPeriod' || picker === 'endPeriod'}
-                title={picker === 'endPeriod' ? 'End time' : 'Start time'}
-                options={PERIODS.map((p) => ({ label: p, value: p }))}
-                selected={[picker === 'endPeriod' ? endPeriod : startPeriod]}
-                onSelect={(p) => {
-                    if (picker === 'endPeriod') setEndPeriod(p);
-                    else setStartPeriod(p);
-                    setPicker(null);
-                }}
-                onClose={() => setPicker(null)}
-            />
 
             {}
             <Modal
@@ -508,165 +460,54 @@ const ServiceProviderEditProfile = ({ navigation }) => {
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    scrollContent: {
-        paddingHorizontal: 28,   // LoginScreen container padding
-        paddingTop: 24,
-        paddingBottom: 120,      // clears the static bottom navbar
+    safeArea: { flex: 1, backgroundColor: COLORS.bg },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 120 }, // clears the bottom navbar
+    backButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface,
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
     },
-    headerTitle: {
-        fontSize: 26,            // LoginScreen title
-        fontWeight: '700',
-        color: '#1B2A8C',
-        marginBottom: 28,
+    headerTitle: { fontSize: 28, fontWeight: '700', color: COLORS.title, marginTop: 12 },
+    identityRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 14, marginBottom: 20 },
+    cameraBadge: {
+        position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17,
+        borderWidth: 3, borderColor: COLORS.bg, backgroundColor: COLORS.blue,
+        alignItems: 'center', justifyContent: 'center',
     },
-    identityRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 32,
-    },
-    avatar: {
-        width: 90,
-        height: 90,
-        borderRadius: 45,
-        backgroundColor: '#D9D9D9',
-    },
-    avatarEditIcon: {
-        position: 'absolute',
-        right: 0,
-        bottom: 4,
-        width: 24,
-        height: 24,
-        resizeMode: 'contain',
-    },
-    identityText: {
-        marginLeft: 16,
-        flex: 1,
-    },
-    name: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#333333',
-    },
-    specialty: {
-        fontSize: 14,
-        fontStyle: 'italic',
-        color: '#555555',
-        marginTop: 4,
-    },
-    experience: {
-        fontSize: 14,
-        color: '#555555',
-        marginTop: 2,
-    },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#333333',
-        marginBottom: 14,
-    },
-    sectionGap: {
-        marginTop: 12,
-    },
+    identityText: { flex: 1 },
+    name: { fontSize: 19, fontWeight: '700', color: COLORS.ink },
+    photoHint: { fontSize: 14, color: COLORS.muted, marginTop: 4 },
+    sectionTitle: { fontSize: 17, fontWeight: '700', color: COLORS.title, marginBottom: 10 },
+    sectionGap: { marginTop: 8 },
     field: { marginBottom: 16 },
     fieldLabel: {
-        fontSize: 11,            // LoginScreen label
-        fontWeight: '600',
-        color: '#555555',
-        letterSpacing: 1,
-        marginBottom: 6,
-        textTransform: 'uppercase',
+        fontSize: 12, fontWeight: '600', color: '#4A5368', letterSpacing: 1,
+        marginBottom: 6, textTransform: 'uppercase',
     },
     inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#F9F9F9',
-        paddingHorizontal: 14,
+        flexDirection: 'row', alignItems: 'center', height: 52, borderWidth: 1.5,
+        borderColor: '#CBD3E3', borderRadius: 14, backgroundColor: COLORS.surface, paddingHorizontal: 14,
     },
-    input: {
-        flex: 1,
-        paddingVertical: 12,
-        fontSize: 14,
-        color: '#333333',
+    input: { flex: 1, fontSize: 15, color: COLORS.ink },
+    daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
+    day: {
+        width: 40, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: '#CBD3E3',
+        backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center',
     },
-
-    // Availability: days on its own row, then [time][AM] — [time][PM]
-    box: {
-        height: 48,
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#F9F9F9',
+    daysText: { fontSize: 13, color: COLORS.muted, marginTop: 8 },
+    timeRow: { flexDirection: 'row', gap: 10 },
+    timeInput: { flex: 1, fontSize: 15, color: COLORS.ink },
+    segment: {
+        flexDirection: 'row', height: 52, borderWidth: 1.5, borderColor: '#CBD3E3',
+        borderRadius: 14, backgroundColor: COLORS.surface, padding: 3,
     },
-    boxText: {
-        fontSize: 14,
-        color: '#333333',
-    },
-    boxPlaceholder: {
-        fontSize: 14,
-        color: '#B0B0B0',
-    },
-    daysBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 14,
-    },
-    hoursRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 10,
-    },
-    timeBox: {
-        flex: 1,
-        marginRight: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 0,
-        textAlign: 'center',
-    },
-    periodBox: {
-        width: 64,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 10,
-    },
-    dashWrap: {
-        width: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dash: {
-        width: 10,
-        height: 1.5,
-        backgroundColor: '#888888',
-    },
-    chevron: {
-        width: 8,
-        height: 8,
-        borderRightWidth: 1.5,
-        borderBottomWidth: 1.5,
-        borderColor: '#888888',
-        transform: [{ rotate: '45deg' }, { translateY: -2 }],
-    },
-
-    errorText: {
-        color: '#E53935',
-        fontSize: 12,
-        textAlign: 'center',
-        marginBottom: 8,
-    },
-    gradientButton: { borderRadius: 12, overflow: 'hidden', marginTop: 8 },
+    segmentItem: { width: 52, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    selected: { backgroundColor: COLORS.title, borderColor: COLORS.title },
+    choiceText: { fontSize: 14, fontWeight: '600', color: COLORS.muted },
+    selectedText: { color: '#FFFFFF' },
+    errorText: { color: COLORS.danger, fontSize: 13, textAlign: 'center', marginBottom: 8 },
+    gradientButton: { borderRadius: 16, overflow: 'hidden', marginTop: 8 },
     buttonDisabled: { opacity: 0.7 },
-    doneGradient: {
-        paddingVertical: 15,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 50,
-    },
+    doneGradient: { height: 54, alignItems: 'center', justifyContent: 'center' },
     doneText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 
     // Dialogs
@@ -686,7 +527,7 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#1B2A8C',
+        color: COLORS.title,
         paddingHorizontal: 24,
         marginBottom: 8,
     },
@@ -700,15 +541,6 @@ const styles = StyleSheet.create({
     modalOptionText: {
         fontSize: 15,
         color: '#333333',
-    },
-    modalCheck: {
-        fontSize: 16,
-        color: '#1B2A8C',
-        fontWeight: '700',
-    },
-    modalDone: {
-        color: '#1B2A8C',
-        fontWeight: '700',
     },
 });
 

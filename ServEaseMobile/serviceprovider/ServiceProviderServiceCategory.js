@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { View, Image, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg, { Path, Rect } from 'react-native-svg';
+import {
+    CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon,
+    HomeIcon, LaptopIcon, PlusIcon, WrenchIcon,
+} from '../assets/icons';
 import RadiusSlider, { DEFAULT_PROVIDER_RADIUS_KM } from '../components/RadiusSlider';
 
 const SERVICE_CATEGORIES = [
@@ -19,6 +24,30 @@ const HOME_REPAIR_SERVICES = [
     'Appliance Repair',
     'General Handyman',
 ];
+
+const GRADIENT = ['#0057B8', '#00897B'];
+const START = { x: 0, y: 0 };
+const END = { x: 1, y: 0 };
+
+// Not in the icon set, so drawn here.
+const PhoneIcon = ({ size, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Rect x="7" y="2" width="10" height="20" rx="2" />
+        <Path d="M11 18h2" />
+    </Svg>
+);
+const MinusIcon = ({ size, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M5 12h14" />
+    </Svg>
+);
+
+const CATEGORY_ICONS = {
+    'IT-Related Device Repair': LaptopIcon,
+    'Phone Repair': PhoneIcon,
+    'Automotive Services': WrenchIcon,
+    'Home Repair Services': HomeIcon,
+};
 
 const ServiceProviderServiceCategory = ({ navigation, route }) => {
     const [selectedCategories, setSelectedCategories] = useState([]);
@@ -61,6 +90,10 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
 
     const removeOtherService = (service) => {
         setOtherServices((prev) => prev.filter((item) => item !== service));
+    };
+
+    const stepYears = (delta) => {
+        setYearsOfExperience((prev) => String(Math.min(99, Math.max(0, (Number(prev) || 0) + delta))));
     };
 
     const handleNext = () => {
@@ -110,55 +143,84 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
         });
     };
 
-    const renderCheckbox = (key, label, checked, onToggle) => (
-        <TouchableOpacity key={key} style={styles.checkboxRow} onPress={onToggle}>
-            <View style={styles.checkboxBox}>
-                <Image source={require('../assets/icon_checkbox.png')} style={styles.checkboxIcon} />
-                {checked && <Text style={styles.checkmark}>✓</Text>}
-            </View>
-            <Text style={styles.checkboxLabel}>{label}</Text>
-        </TouchableOpacity>
-    );
+    const renderCategory = (category) => {
+        const selected = selectedCategories.includes(category);
+        const Icon = CATEGORY_ICONS[category];
+        return (
+            <TouchableOpacity
+                key={category}
+                style={[styles.category, selected && styles.categorySelected]}
+                onPress={() => toggleCategory(category)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selected }}
+            >
+                <Icon width={26} height={26} size={26} color="#0057B8" />
+                <Text style={styles.categoryText}>{category}</Text>
+                {selected && (
+                    <View style={styles.categoryCheck}>
+                        <CheckIcon width={14} height={14} color="#FFFFFF" />
+                    </View>
+                )}
+            </TouchableOpacity>
+        );
+    };
+
+    const renderSegment = (value, label) => {
+        const selected = offersHomeServices === value;
+        return (
+            <TouchableOpacity
+                style={[styles.segment, selected && styles.segmentSelected]}
+                onPress={() => setOffersHomeServices(value)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+            >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+            </TouchableOpacity>
+        );
+    };
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView
-                contentContainerStyle={styles.container}
-                keyboardShouldPersistTaps="handled"
-            >
-                <Image source={require('../assets/logo_servease.png')} style={styles.logo} />
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+                <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => navigation.goBack()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                >
+                    <ChevronLeftIcon width={22} height={22} color="#0A1F7A" />
+                </TouchableOpacity>
                 <Text style={styles.title}>Apply as Service Provider</Text>
-
                 <View style={styles.progressContainer}>
-                    <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+                    <LinearGradient colors={GRADIENT} start={START} end={END} style={styles.progressSegment} />
                     <View style={styles.progressSegment} />
                 </View>
+                <Text style={styles.stepText}>Step 1 of 2 · Service details</Text>
 
-                <Text style={styles.sectionTitle}>Service Category</Text>
+                <Text style={styles.sectionTitle}>Service category</Text>
+                <Text style={[styles.hint, styles.categoryHint]}>Select all that apply.</Text>
+                <View style={styles.categoryGrid}>{SERVICE_CATEGORIES.map(renderCategory)}</View>
 
-                {SERVICE_CATEGORIES.map((category) =>
-                    renderCheckbox(category, category, selectedCategories.includes(category), () => toggleCategory(category))
-                )}
-
-                <View style={styles.companyField}>
-                    <Text style={styles.label}>COMPANY NAME</Text>
+                <View style={styles.field}>
+                    <Text style={styles.label}>Company name</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="Company/Work Name (write Freelance if none)"
-                        placeholderTextColor="#B0B0B0"
+                        placeholder="Company or work name"
+                        placeholderTextColor="#6B7385"
                         value={companyName}
                         onChangeText={setCompanyName}
                         autoCapitalize="words"
                         returnKeyType="next"
                     />
+                    <Text style={styles.hint}>Write "Freelance" if you are self-employed.</Text>
                 </View>
 
-                <View style={styles.companyField}>
-                    <Text style={styles.label}>WORK ADDRESS</Text>
+                <View style={styles.field}>
+                    <Text style={styles.label}>Work address</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="Work Address"
-                        placeholderTextColor="#B0B0B0"
+                        placeholder="Work address"
+                        placeholderTextColor="#6B7385"
                         value={companyAddress}
                         onChangeText={setCompanyAddress}
                         autoCapitalize="words"
@@ -166,102 +228,131 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
                     />
                 </View>
 
-                <Text style={styles.subLabel}>WHAT SERVICES DO YOU PROVIDE?</Text>
+                <View style={styles.field}>
+                    <Text style={styles.label}>What services do you provide?</Text>
 
-                {}
-                {isHomeRepairSelected && (
-                    <View style={styles.dropdownWrapper}>
-                        <TouchableOpacity
-                            style={styles.dropdown}
-                            activeOpacity={0.8}
-                            onPress={() => setDropdownOpen((prev) => !prev)}
-                        >
-                            <Text
-                                style={[
-                                    styles.dropdownText,
-                                    homeRepairServices.length === 0 && styles.dropdownPlaceholder,
-                                ]}
-                                numberOfLines={1}
-                            >
-                                {homeRepairServices.length > 0 ? homeRepairServices.join(', ') : 'Services'}
-                            </Text>
-                            <Image
-                                source={require('../assets/icon_dropdown.png')}
-                                style={[styles.dropdownIcon, dropdownOpen && styles.dropdownIconOpen]}
-                            />
-                        </TouchableOpacity>
-
-                        {dropdownOpen && (
-                            <View style={styles.dropdownList}>
-                                {HOME_REPAIR_SERVICES.map((service) => {
-                                    const checked = homeRepairServices.includes(service);
-                                    return (
-                                        <TouchableOpacity
-                                            key={service}
-                                            style={styles.dropdownItem}
-                                            onPress={() => toggleHomeRepairService(service)}
-                                        >
-                                            <Text style={[styles.dropdownItemText, checked && styles.dropdownItemTextActive]}>
-                                                {service}
-                                            </Text>
-                                            {checked && <Text style={styles.dropdownItemCheck}>✓</Text>}
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                        )}
-                    </View>
-                )}
-
-                <View style={styles.addRow}>
-                    <TextInput
-                        style={[styles.input, styles.addInput]}
-                        placeholder="Other Services"
-                        placeholderTextColor="#B0B0B0"
-                        value={otherServiceInput}
-                        onChangeText={setOtherServiceInput}
-                        onSubmitEditing={addOtherService}
-                        returnKeyType="done"
-                    />
-                    <TouchableOpacity style={styles.addButton} onPress={addOtherService}>
-                        <Text style={styles.addButtonText}>Add</Text>
-                    </TouchableOpacity>
-                </View>
-
-                {otherServices.length > 0 && (
-                    <View style={styles.chipsContainer}>
-                        {otherServices.map((service) => (
+                    {isHomeRepairSelected && (
+                        <View style={styles.dropdownWrapper}>
                             <TouchableOpacity
-                                key={service}
-                                style={styles.chip}
-                                onPress={() => removeOtherService(service)}
+                                style={[styles.input, styles.dropdown]}
+                                activeOpacity={0.8}
+                                onPress={() => setDropdownOpen((prev) => !prev)}
+                                accessibilityRole="button"
+                                accessibilityState={{ expanded: dropdownOpen }}
                             >
-                                <Text style={styles.chipText}>{service}</Text>
-                                <Text style={styles.chipRemove}>✕</Text>
+                                <Text
+                                    style={[styles.dropdownText, homeRepairServices.length === 0 && styles.placeholder]}
+                                    numberOfLines={1}
+                                >
+                                    {homeRepairServices.length > 0 ? homeRepairServices.join(', ') : 'Home repair services'}
+                                </Text>
+                                <View style={{ transform: [{ rotate: dropdownOpen ? '-90deg' : '90deg' }] }}>
+                                    <ChevronRightIcon width={20} height={20} color="#0A1F7A" />
+                                </View>
                             </TouchableOpacity>
-                        ))}
+
+                            {dropdownOpen && (
+                                <View style={styles.dropdownList}>
+                                    {HOME_REPAIR_SERVICES.map((service) => {
+                                        const checked = homeRepairServices.includes(service);
+                                        return (
+                                            <TouchableOpacity
+                                                key={service}
+                                                style={styles.dropdownItem}
+                                                onPress={() => toggleHomeRepairService(service)}
+                                                accessibilityRole="checkbox"
+                                                accessibilityState={{ checked }}
+                                            >
+                                                <Text style={[styles.dropdownItemText, checked && styles.dropdownItemTextActive]}>
+                                                    {service}
+                                                </Text>
+                                                {checked && <CheckIcon width={18} height={18} color="#0057B8" />}
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            )}
+                        </View>
+                    )}
+
+                    <View style={styles.addRow}>
+                        <TextInput
+                            style={[styles.input, styles.addInput]}
+                            placeholder="Other services"
+                            placeholderTextColor="#6B7385"
+                            value={otherServiceInput}
+                            onChangeText={setOtherServiceInput}
+                            onSubmitEditing={addOtherService}
+                            returnKeyType="done"
+                        />
+                        <TouchableOpacity style={styles.addButton} onPress={addOtherService} accessibilityRole="button">
+                            <LinearGradient colors={GRADIENT} start={START} end={END} style={styles.addGradient}>
+                                <Text style={styles.addButtonText}>Add</Text>
+                            </LinearGradient>
+                        </TouchableOpacity>
                     </View>
-                )}
+
+                    {otherServices.length > 0 && (
+                        <View style={styles.chipsContainer}>
+                            {otherServices.map((service) => (
+                                <TouchableOpacity
+                                    key={service}
+                                    style={styles.chip}
+                                    onPress={() => removeOtherService(service)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Remove ${service}`}
+                                >
+                                    <Text style={styles.chipText}>{service}</Text>
+                                    <CloseIcon width={14} height={14} color="#0A1F7A" />
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    )}
+                </View>
 
                 <View style={styles.field}>
-                    <Text style={styles.label}>YEARS OF EXPERIENCE</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="0"
-                        placeholderTextColor="#B0B0B0"
-                        value={yearsOfExperience}
-                        onChangeText={(text) => setYearsOfExperience(text.replace(/[^0-9]/g, ''))}
-                        keyboardType="number-pad"
-                    />
+                    <Text style={styles.label}>Years of experience</Text>
+                    <View style={styles.stepperRow}>
+                        <TouchableOpacity
+                            style={styles.stepperButton}
+                            onPress={() => stepYears(-1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Decrease years"
+                        >
+                            <MinusIcon size={20} color="#0A1F7A" />
+                        </TouchableOpacity>
+                        <TextInput
+                            style={styles.stepperInput}
+                            placeholder="0"
+                            placeholderTextColor="#6B7385"
+                            value={yearsOfExperience}
+                            onChangeText={(text) => setYearsOfExperience(text.replace(/[^0-9]/g, ''))}
+                            keyboardType="number-pad"
+                            maxLength={2}
+                            accessibilityLabel="Years of experience"
+                        />
+                        <TouchableOpacity
+                            style={styles.stepperButton}
+                            onPress={() => stepYears(1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Increase years"
+                        >
+                            <PlusIcon width={20} height={20} color="#0A1F7A" />
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
-                <Text style={styles.subLabel}>DO YOU OFFER HOME SERVICES?</Text>
-                {renderCheckbox('home-yes', 'Yes', offersHomeServices === 'yes', () => setOffersHomeServices('yes'))}
-                {renderCheckbox('home-no', 'No', offersHomeServices === 'no', () => setOffersHomeServices('no'))}
+                <View style={styles.field}>
+                    <Text style={styles.label}>Do you offer home services?</Text>
+                    <View style={styles.segmented}>
+                        {renderSegment('yes', 'Yes')}
+                        {renderSegment('no', 'No')}
+                    </View>
+                </View>
 
                 {offersHomeServices === 'yes' && (
-                    <View style={{ marginTop: 8, marginBottom: 8 }}>
-                        <Text style={styles.subLabel}>HOW FAR WILL YOU TRAVEL FOR HOME SERVICE?</Text>
+                    <View style={styles.radiusCard}>
+                        <Text style={styles.radiusTitle}>How far will you travel?</Text>
                         <RadiusSlider
                             label="Home service range"
                             value={homeServiceRadiusKm}
@@ -270,14 +361,9 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
                     </View>
                 )}
 
-                <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-                    <LinearGradient
-                        colors={['#0255AF', '#04A5A5']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.nextButtonGradient}
-                    >
-                        <Text style={styles.nextButtonText}>Next</Text>
+                <TouchableOpacity style={styles.primaryButton} onPress={handleNext} accessibilityRole="button">
+                    <LinearGradient colors={GRADIENT} start={START} end={END} style={styles.primaryGradient}>
+                        <Text style={styles.primaryText}>Next</Text>
                     </LinearGradient>
                 </TouchableOpacity>
             </ScrollView>
@@ -286,237 +372,85 @@ const ServiceProviderServiceCategory = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
+    safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
+    container: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
+    backButton: {
+        width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF',
+        borderWidth: 1, borderColor: '#E3E8F2', alignItems: 'center', justifyContent: 'center',
     },
-    container: {
-        paddingHorizontal: 28,
-        paddingBottom: 40,
-    },
-    logo: {
-        width: 70,
-        height: 70,
-        resizeMode: 'contain',
-        alignSelf: 'center',
-        marginTop: 16,
-    },
-    title: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#1B2A8C',
-        textAlign: 'center',
-        marginTop: 8,
-        marginBottom: 20,
-    },
-    progressContainer: {
-        flexDirection: 'row',
-        marginBottom: 20,
-    },
-    progressSegment: {
-        flex: 1,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: '#E0E0E0',
-        marginHorizontal: 3,
-    },
-    progressSegmentActive: {
-        backgroundColor: '#0255AF',
-    },
-    sectionTitle: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: '#1B2A8C',
-        marginBottom: 14,
-    },
-    subLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#555555',
-        letterSpacing: 1,
-        marginTop: 12,
-        marginBottom: 10,
-    },
-    field: {
-        marginTop: 14,
-        marginBottom: 16,
-    },
-    companyField: {
-        marginTop: 10,
-        marginBottom: 8,
-    },
+    title: { fontSize: 26, fontWeight: '700', color: '#0A1F7A', textAlign: 'center', marginTop: 14 },
+    progressContainer: { flexDirection: 'row', gap: 8, marginTop: 14, marginBottom: 6 },
+    progressSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#DDE3EF' },
+    stepText: { fontSize: 14, color: '#5B6475', marginBottom: 14 },
+    sectionTitle: { fontSize: 18, fontWeight: '700', color: '#0A1F7A', marginBottom: 4 },
     label: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#555555',
-        letterSpacing: 1,
-        marginBottom: 6,
+        fontSize: 12, fontWeight: '600', color: '#4A5368', letterSpacing: 1,
+        textTransform: 'uppercase', marginBottom: 6,
     },
+    hint: { fontSize: 12, color: '#5B6475', marginTop: 6 },
+    primaryButton: { borderRadius: 16, overflow: 'hidden' },
+    primaryGradient: { height: 54, alignItems: 'center', justifyContent: 'center' },
+    primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+    categoryHint: { marginTop: 0, marginBottom: 10 },
+    categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 18 },
+    category: {
+        width: '48.5%', minHeight: 88, padding: 12, gap: 8, borderRadius: 16,
+        borderWidth: 1.5, borderColor: '#CBD3E3', backgroundColor: '#FFFFFF',
+    },
+    categorySelected: { borderColor: '#0057B8', backgroundColor: '#EAF1FB' },
+    categoryText: { fontSize: 14, fontWeight: '600', color: '#0B1B4D' },
+    categoryCheck: {
+        position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11,
+        backgroundColor: '#0057B8', alignItems: 'center', justifyContent: 'center',
+    },
+    field: { marginBottom: 14 },
     input: {
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#F9F9F9',
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        fontSize: 14,
-        color: '#333333',
+        minHeight: 52, borderWidth: 1.5, borderColor: '#CBD3E3', borderRadius: 14,
+        backgroundColor: '#FFFFFF', paddingHorizontal: 14, fontSize: 15, color: '#0B1B4D',
     },
-    checkboxRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    checkboxBox: {
-        width: 22,
-        height: 22,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 10,
-    },
-    checkboxIcon: {
-        width: 20,
-        height: 20,
-        resizeMode: 'contain',
-    },
-    checkmark: {
-        position: 'absolute',
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0255AF',
-    },
-    checkboxLabel: {
-        flex: 1,
-        fontSize: 13,
-        color: '#333333',
-    },
-
-    // Dropdown
-    dropdownWrapper: {
-        marginBottom: 12,
-    },
-    dropdown: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        borderWidth: 1,
-        borderColor: '#C9C9C9',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-    },
-    dropdownText: {
-        flex: 1,
-        fontSize: 14,
-        color: '#333333',
-        marginRight: 8,
-    },
-    dropdownPlaceholder: {
-        color: '#B0B0B0',
-    },
-    dropdownIcon: {
-        width: 16,
-        height: 16,
-        resizeMode: 'contain',
-    },
-    dropdownIconOpen: {
-        transform: [{ rotate: '180deg' }],
-    },
+    placeholder: { color: '#6B7385' },
+    dropdownWrapper: { marginBottom: 10 },
+    dropdown: { flexDirection: 'row', alignItems: 'center' },
+    dropdownText: { flex: 1, fontSize: 15, color: '#0B1B4D', marginRight: 8 },
     dropdownList: {
-        marginTop: 4,
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        paddingVertical: 6,
-        elevation: 3,
-        shadowColor: '#000000',
-        shadowOpacity: 0.08,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
+        marginTop: 6, borderWidth: 1, borderColor: '#E6EAF2', borderRadius: 14,
+        backgroundColor: '#FFFFFF', paddingVertical: 4,
     },
     dropdownItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
+        minHeight: 44, flexDirection: 'row', alignItems: 'center',
+        justifyContent: 'space-between', paddingHorizontal: 14,
     },
-    dropdownItemText: {
-        fontSize: 13,
-        color: '#333333',
-    },
-    dropdownItemTextActive: {
-        color: '#0255AF',
-        fontWeight: '600',
-    },
-    dropdownItemCheck: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0255AF',
-    },
-
-    // Other services + Add button
-    addRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    addInput: {
-        flex: 1,
-        marginRight: 10,
-    },
-    addButton: {
-        backgroundColor: '#2F353D',
-        borderRadius: 10,
-        paddingHorizontal: 22,
-        paddingVertical: 13,
-        elevation: 2,
-    },
-    addButtonText: {
-        color: '#FFFFFF',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    chipsContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        marginTop: 10,
-    },
+    dropdownItemText: { fontSize: 14, color: '#0B1B4D' },
+    dropdownItemTextActive: { color: '#0057B8', fontWeight: '600' },
+    addRow: { flexDirection: 'row', gap: 10 },
+    addInput: { flex: 1 },
+    addButton: { width: 88, borderRadius: 14, overflow: 'hidden' },
+    addGradient: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    addButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+    chipsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
     chip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#E8F1FB',
-        borderRadius: 16,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        marginRight: 8,
-        marginBottom: 8,
+        flexDirection: 'row', alignItems: 'center', gap: 8, height: 36,
+        paddingHorizontal: 12, borderRadius: 18, backgroundColor: '#EAF1FB',
     },
-    chipText: {
-        fontSize: 12,
-        color: '#0255AF',
+    chipText: { fontSize: 13, fontWeight: '600', color: '#0A1F7A' },
+    stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    stepperButton: {
+        width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: '#CBD3E3',
+        backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
     },
-    chipRemove: {
-        fontSize: 11,
-        color: '#0255AF',
-        marginLeft: 8,
+    stepperInput: {
+        minWidth: 56, padding: 0, textAlign: 'center', fontSize: 20, fontWeight: '700', color: '#0B1B4D',
     },
-
-    nextButton: {
-        borderRadius: 12,
-        overflow: 'hidden',
-        marginTop: 16,
+    segmented: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: '#E6EBF4' },
+    segment: { flex: 1, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    segmentSelected: { backgroundColor: '#FFFFFF', elevation: 2, shadowColor: '#0A1F7A', shadowOpacity: 0.15, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+    segmentText: { fontSize: 14, fontWeight: '600', color: '#4A5368' },
+    segmentTextSelected: { color: '#0A1F7A' },
+    radiusCard: {
+        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E6EAF2',
+        borderRadius: 20, padding: 16, marginBottom: 18,
     },
-    nextButtonGradient: {
-        paddingVertical: 15,
-        alignItems: 'center',
-    },
-    nextButtonText: {
-        color: '#FFFFFF',
-        fontSize: 16,
-        fontWeight: '600',
-    },
+    radiusTitle: { fontSize: 14, fontWeight: '600', color: '#0B1B4D', marginBottom: 8 },
 });
 
 export default ServiceProviderServiceCategory;
